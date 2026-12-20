@@ -66,39 +66,58 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit) {
 @Composable
 private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
     val p = LocalPal.current
-    Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Ember's settings, by touch; with the controller they are in the edit tools (Select)
-        Box(Modifier.size(32.dp).tap { onHint(Pad.SETTINGS) }, contentAlignment = Alignment.Center) { EIcon(Ic.Settings, p.sub, 18.dp) }
-        Spacer(Modifier.size(4.dp))
-        if (!narrow) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (kb.password) EIcon(Ic.Lock, p.accent, 13.dp) else Box(Modifier.size(8.dp).background(p.accent, RoundedCornerShape(3.dp)))
+    val l = kb.look
+    val edit = kb.layer == Layer.EDIT
+    fun h(pad: Pad, label: String) = Triple(when (pad) { Pad.START -> "Start"; Pad.SELECT -> "Select"; else -> l.letter(pad) }, label, pad)
+    val face = if (edit) listOf(h(Pad.CONFIRM, "Press"), h(Pad.X, "Delete"), h(Pad.Y, "Select"), h(Pad.BACK, "Letters"))
+    else listOf(h(Pad.CONFIRM, "Type"), h(Pad.X, "Delete"), h(Pad.Y, "Space"), h(Pad.BACK, "Close"))
+    val shoulders = if (edit) emptyList() else listOf(h(Pad.L1, "Shift"), h(Pad.R1, if (kb.layer == Layer.SYMBOLS) "ABC" else "?123"))
+    val start = h(Pad.START, kb.enter.label)
+
+    if (narrow) {
+        // an upright screen has no room for one long row, so the shoulder buttons get a row of their own
+        val cursor = if (kb.triggersCursor) listOf(h(Pad.L2, "‹"), h(Pad.R2, "›")) else emptyList()
+        Column(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 4.dp)) {
+            Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                SettingsGear(onHint)
                 Spacer(Modifier.size(8.dp))
-                val chip = when {
-                    kb.password -> "PASSWORD"
-                    kb.layer == Layer.SYMBOLS -> "SYMBOLS"
-                    kb.layer == Layer.EDIT -> if (kb.selecting) "EDIT TOOLS · SELECTING" else "EDIT TOOLS"
-                    else -> "LETTERS"
-                }
-                T(chip, size = 11.sp, color = p.sub, weight = FontWeight.SemiBold, maxLines = 1)
+                Hints(face, Modifier.weight(1f), onHint)
             }
+            Hints(shoulders + cursor + (if (edit) listOf(h(Pad.SELECT, "Edit tools")) else emptyList()) + start, Modifier.fillMaxWidth().height(32.dp), onHint)
+        }
+        return
+    }
+    Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        SettingsGear(onHint)
+        Spacer(Modifier.size(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (kb.password) EIcon(Ic.Lock, p.accent, 13.dp) else Box(Modifier.size(8.dp).background(p.accent, RoundedCornerShape(3.dp)))
+            Spacer(Modifier.size(8.dp))
+            val chip = when {
+                kb.password -> "PASSWORD"
+                kb.layer == Layer.SYMBOLS -> "SYMBOLS"
+                edit -> if (kb.selecting) "EDIT TOOLS · SELECTING" else "EDIT TOOLS"
+                else -> "LETTERS"
+            }
+            T(chip, size = 11.sp, color = p.sub, weight = FontWeight.SemiBold, maxLines = 1)
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            val enter = kb.enter.label
-            val hints: List<Triple<String, String, Pad>> = when (kb.layer) {
-                Layer.EDIT -> listOf(
-                    Triple("A", "Press", Pad.CONFIRM), Triple("X", "Delete", Pad.X), Triple("Y", "Select", Pad.Y),
-                    Triple("B", "Letters", Pad.BACK), Triple("Select", "Edit tools", Pad.SELECT), Triple("Start", enter, Pad.START),
-                )
-                else -> listOf(
-                    Triple("A", "Type", Pad.CONFIRM), Triple("X", "Delete", Pad.X), Triple("Y", "Space", Pad.Y),
-                    Triple("B", "Close", Pad.BACK), Triple("L1", "Shift", Pad.L1),
-                    Triple("R1", if (kb.layer == Layer.SYMBOLS) "ABC" else "?123", Pad.R1), Triple("Start", enter, Pad.START),
-                )
-            }
-            val shown = if (narrow) hints.filter { it.first in setOf("A", "X", "Y", "B", "Start") } else hints
-            shown.forEach { (key, label, pad) -> Hint(key, label) { onHint(pad) } }
+            val middle = if (edit) listOf(h(Pad.SELECT, "Edit tools")) else shoulders
+            (face + middle + start).forEach { (key, label, pad) -> Hint(key, label) { onHint(pad) } }
         }
+    }
+}
+
+/** Ember's settings, by touch; with the controller they are in the edit tools (Select). */
+@Composable
+private fun SettingsGear(onHint: (Pad) -> Unit) {
+    Box(Modifier.size(32.dp).tap { onHint(Pad.SETTINGS) }, contentAlignment = Alignment.Center) { EIcon(Ic.Settings, LocalPal.current.sub, 18.dp) }
+}
+
+@Composable
+private fun Hints(hints: List<Triple<String, String, Pad>>, modifier: Modifier, onHint: (Pad) -> Unit) {
+    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        hints.forEach { (key, label, pad) -> Hint(key, label, tight = true) { onHint(pad) } }
     }
 }

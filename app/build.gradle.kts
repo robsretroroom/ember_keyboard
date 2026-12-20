@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The name of this update, shared with Hearth and Cauldron. The settings show it, and the build puts it in the release title.
+val updateName = "Kindling"
+
 android {
     namespace = "app.hearth.ember"
     compileSdk = 35
@@ -13,8 +16,9 @@ android {
         // a keyboard is useful on older handhelds too, so Ember goes further back than Hearth
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "5").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.1.0-beta5"
+        versionCode = (System.getenv("VERSION_CODE") ?: "6").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.2.0"
+        buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
     }
 
     signingConfigs {
@@ -31,11 +35,14 @@ android {
 
     buildTypes {
         release {
+            buildConfigField("String", "HEARTH_PACKAGE", "\"app.hearth.home\"")
             isMinifyEnabled = false
             // Without the release key (a fork or a pull request) the APK is signed with the debug key, so it still installs.
             signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
         debug {
+            // Hearth's debug build has its own address; src/debug/AndroidManifest.xml makes it visible
+            buildConfigField("String", "HEARTH_PACKAGE", "\"app.hearth.home.debug\"")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
@@ -52,6 +59,37 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+}
+
+/** Copies LICENSE and NOTICE.md into the app, so the Licences pop-up always shows the same texts as the repo. */
+abstract class LicenceTexts : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val licence: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val notices: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val dir = out.get().asFile
+        licence.get().asFile.copyTo(dir.resolve("LICENSE"), overwrite = true)
+        notices.get().asFile.copyTo(dir.resolve("NOTICE.md"), overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<LicenceTexts>("${variant.name}LicenceTexts") {
+            licence.set(rootProject.file("LICENSE"))
+            notices.set(rootProject.file("NOTICE.md"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, LicenceTexts::out)
     }
 }
 

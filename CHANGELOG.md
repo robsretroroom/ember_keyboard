@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+Kindling: Hearth, Cauldron and Ember now share one look.
+
+- Match Hearth now gets Hearth's theme and accent straight from Hearth 0.2.0 or newer, without a folder or a backup, and follows every change. A second switch, "Use Hearth's button layout", does the same for the confirm button. Both are off on a new install; after an update, Ember keeps what you had.
+- A new setup: turn Ember on, take a short tour of the buttons, then try them in a field. You can take the tour again in the settings, under About.
+- Ember asks which button you confirm with and which letter is on it, and shows the right letters everywhere.
+- New settings, with the pages in a list on the left. If another keyboard is chosen, the settings stay open and lead you back.
+- On an upright screen, the keyboard also shows the hints for the shoulder buttons and Start.
+- Delete by touch keeps deleting while you hold it.
+- A double space no longer types a period in web and email address fields.
+- The last key is only remembered while "Start on the last key used" is on, and never from a password field.
+- A Licences pop-up under About, with the full licence text and notices.
+
 ## 0.1.0-beta5
 
 - Match Hearth reads Hearth's theme, accent and button layout from Hearth's newest backup. Pick Documents/Hearth once in Settings, Look; Ember can read that folder and nothing else.

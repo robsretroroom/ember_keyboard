@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun T(
@@ -126,6 +129,25 @@ fun Modifier.tap(onClick: () -> Unit): Modifier {
     return this.pointerInput(Unit) { detectTapGestures { current() } }
 }
 
+/** Like tap, but it acts at once and repeats while the finger stays on it, for Delete. */
+@Composable
+fun Modifier.holdTap(onClick: () -> Unit): Modifier {
+    val current by rememberUpdatedState(onClick)
+    return this.pointerInput(Unit) {
+        detectTapGestures(onPress = {
+            coroutineScope {
+                current()
+                val repeat = launch {
+                    delay(400)
+                    while (true) { current(); delay(60) }
+                }
+                tryAwaitRelease()
+                repeat.cancel()
+            }
+        })
+    }
+}
+
 /** A controller button as Hearth draws it: a round glyph with a soft shadow. */
 @Composable
 fun Glyph(key: String) {
@@ -140,13 +162,13 @@ fun Glyph(key: String) {
     ) { T(key, size = 11.sp, weight = FontWeight.SemiBold, align = TextAlign.Center) }
 }
 
-/** One hint of the bottom bar: the button and what it does. Hints can be tapped too. */
+/** One hint of the bottom bar: the button, or several as "L1+R1", and what it does. Hints can be tapped too. */
 @Composable
-fun Hint(key: String, label: String, onClick: (() -> Unit)? = null) {
+fun Hint(key: String, label: String, tight: Boolean = false, onClick: (() -> Unit)? = null) {
     val p = LocalPal.current
     val m = if (onClick != null) Modifier.clip(RoundedCornerShape(12.dp)).tap(onClick) else Modifier
-    Row(m.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Glyph(key)
+    Row(m.padding(horizontal = if (tight) 0.dp else 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
+        key.split("+").forEach { Glyph(it) }
         T(label, size = 12.sp, color = p.sub, weight = FontWeight.Medium, maxLines = 1)
     }
 }
@@ -164,7 +186,7 @@ fun KeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, on
             Modifier.fillMaxSize()
                 .shadow(if (focused) 6.dp else 1.5.dp, shape)
                 .clip(shape).background(bg)
-                .tap(onClick)
+                .then(if (k.act == Act.Delete) Modifier.holdTap(onClick) else Modifier.tap(onClick))
                 .semantics { contentDescription = k.description },
             contentAlignment = Alignment.Center,
         ) {

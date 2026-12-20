@@ -1,5 +1,6 @@
 package app.hearth.ember
 
+import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Handler
@@ -58,6 +59,15 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         savedState.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = Prefs(this)
+        HearthTheme.addListener(hearthChanged)
+    }
+
+    private val hearthChanged: () -> Unit = { kb.look = resolveLook(prefs) }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Android may have switched between light and dark
+        if (isInputViewShown && (prefs.matchHearth || prefs.hearthLayout)) HearthTheme.refresh(this, prefs)
     }
 
     override fun onCreateInputView(): View {
@@ -86,7 +96,9 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        kb.look = resolveLook(this, prefs)
+        kb.look = resolveLook(prefs)
+        if (prefs.matchHearth || prefs.hearthLayout) HearthTheme.show(this, this, prefs)
+        kb.triggersCursor = prefs.triggersCursor
         kb.keySize = prefs.keySize
         kb.showHints = prefs.showHints
         readField(info)
@@ -106,12 +118,16 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         stopStick()
-        if (kb.layer == Layer.LETTERS) prefs.lastKey = "${kb.row}:${kb.col}"
+        HearthTheme.hide(this, this)
+        // only for "Start on the last key used", and never from a password field: the key could be its last character
+        if (prefs.startLastKey && kb.layer == Layer.LETTERS && !kb.password) prefs.lastKey = "${kb.row}:${kb.col}"
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        HearthTheme.removeListener(hearthChanged)
+        HearthTheme.hide(this, this)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         super.onDestroy()
@@ -131,6 +147,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         kb.webField = cls == InputType.TYPE_CLASS_TEXT && variation in setOf(
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI,
         )
+        kb.plainText = cls == InputType.TYPE_CLASS_TEXT && !kb.password && !kb.webField
         val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
         val noAction = (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
         val multiLine = (info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
@@ -149,7 +166,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     // ---------------------------------------------------------------- controller
 
     private fun mapPad(code: Int): Pad? {
-        val n = kb.look.nintendo
+        val n = kb.look.confirmRight
         return when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> Pad.UP
             KeyEvent.KEYCODE_DPAD_DOWN -> Pad.DOWN
@@ -301,7 +318,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 updateAutoCaps()
             }
             Act.Space -> {
-                if (prefs.doubleSpace && !kb.password) {
+                if (prefs.doubleSpace && kb.plainText) {
                     val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: ""
                     if (before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
                         ic.deleteSurroundingText(1, 0)

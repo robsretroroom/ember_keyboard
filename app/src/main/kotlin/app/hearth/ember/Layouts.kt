@@ -69,7 +69,10 @@ class Kb {
     var enter by mutableStateOf(EnterInfo("Enter", Ic.Enter, null))
     var password by mutableStateOf(false)
     var webField by mutableStateOf(false)
-    var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), nintendo = false, fromHearth = false))
+    /** Ordinary text, where a double space may type a period: no password, web or email address, or number. */
+    var plainText by mutableStateOf(true)
+    var triggersCursor by mutableStateOf(true)
+    var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = false))
     var keySize by mutableIntStateOf(1)
     var showHints by mutableStateOf(true)
 

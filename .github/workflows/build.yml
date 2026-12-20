@@ -64,7 +64,11 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           VERSION=$(grep -oP 'versionName = System.getenv\("VERSION_NAME"\) \?: "\K[^"]+' app/build.gradle.kts)
-          echo "version $VERSION"
+          # the name of the update, such as "Kindling", only goes into the title: the tag and the files keep the plain number
+          NAME=$(grep -oP '^val updateName = "\K[^"]*' app/build.gradle.kts || true)
+          TITLE="Ember $VERSION"
+          if [ -n "$NAME" ]; then TITLE="$TITLE \"$NAME\""; fi
+          echo "version $VERSION, title: $TITLE"
           if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION already exists, left as it is"; exit 0; fi
           mkdir rel
           cp app/build/outputs/apk/release/*.apk "rel/Ember-$VERSION.apk"
@@ -80,7 +84,7 @@ jobs:
           } >> notes.md
           FLAGS="--latest"
           case "$VERSION" in *rc*|*beta*|*alpha*) FLAGS="--prerelease";; esac
-          gh release create "v$VERSION" "rel/Ember-$VERSION.apk" "rel/Ember-$VERSION.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "Ember $VERSION" --notes-file notes.md
+          gh release create "v$VERSION" "rel/Ember-$VERSION.apk" "rel/Ember-$VERSION.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "$TITLE" --notes-file notes.md
 
       # A normal download link for the newest commit, so the APK does not have to be fetched from the Actions page.
       - name: Put the newest build on a release

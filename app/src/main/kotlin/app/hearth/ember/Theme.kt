@@ -5,11 +5,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
 /** Hearth's palette, the same colours as in Hearth, so the keyboard looks like part of it. */
-class Pal(
+data class Pal(
     val bg: Color, val surface: Color, val surface2: Color,
     val text: Color, val sub: Color,
     val accent: Color, val onAccent: Color, val dark: Boolean,
     val btn: Color,
+    /** Thin borders. */
+    val line: Color,
 )
 
 val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
@@ -23,15 +25,15 @@ fun palette(mode: ThemeMode, accent: Int): Pal {
     return when (mode) {
         ThemeMode.LIGHT -> Pal(
             Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFDDD8CB), Color(0xFF1B1C1F), Color(0xFF5E6168),
-            lerp(base, Color.Black, 0.22f), Color(0xFF1B1409), false, Color(0xFFE9E5DA),
+            lerp(base, Color.Black, 0.22f), Color(0xFF1B1409), false, Color(0xFFE9E5DA), Color(0xFFDDD8CB),
         )
         ThemeMode.AMOLED -> Pal(
             Color(0xFF000000), Color(0xFF0B0C0E), Color(0xFF16181C), Color(0xFFF2F3F5), Color(0xFF8D919A),
-            base, Color(0xFF1B1409), true, Color(0xFF16181C),
+            base, Color(0xFF1B1409), true, Color(0xFF16181C), Color(0xFF16181C),
         )
         ThemeMode.DARK -> Pal(
             Color(0xFF14161B), Color(0xFF1D2026), Color(0xFF2A2E36), Color(0xFFF2F3F5), Color(0xFF9AA0AA),
-            base, Color(0xFF1B1409), true, Color(0xFF2A2E36),
+            base, Color(0xFF1B1409), true, Color(0xFF2A2E36), Color(0xFF2A2E36),
         )
     }
 }

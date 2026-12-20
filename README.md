@@ -4,7 +4,9 @@ A controller-first keyboard for Android, in [Hearth](https://github.com/robsretr
 
 Ember types anywhere on your handheld: browsers, app stores, sign-in screens, emulators. Every key is reachable with the D-pad or the left stick, and touch works too.
 
-> **Early release.** Ember is new and has only been tested on a Retroid Pocket G2. Please report what works and what does not.
+So far, Ember has been tested on a Retroid Pocket G2. Please report what works and what does not.
+
+The layout is English QWERTY only: there are no letters such as ä, ö, ü or ß yet, and no word suggestions.
 
 ## Buttons
 
@@ -20,6 +22,8 @@ Ember types anywhere on your handheld: browsers, app stores, sign-in screens, em
 | Select | Edit tools | Back to the letters |
 | Start | Enter, Search, Next or Done | Enter, Search, Next or Done |
 
+If you confirm with B, the pairs A and B, and X and Y, swap places. The setup asks once, and the hints on the keyboard then show the letters of your device.
+
 The edit tools move the cursor, select text, jump by word, copy, cut, paste, undo and redo.
 
 ## Private by design
@@ -30,14 +34,19 @@ Ember asks for no internet access, so nothing you type can leave your device. It
 
 1. Open the [Releases page](../../releases) and download `Ember-<version>.apk`.
 2. Check the download against the `.sha256` file next to it.
-3. Install it, open Ember and follow the three setup steps. With root, one button does the first two.
+3. Install it and open Ember. The setup turns the keyboard on, shows you the buttons and lets you try them. With root, one button turns it on.
 
 Ember needs Android 8.0 or newer.
 
 ## With Hearth
 
-When **Match Hearth** is on, Ember uses Hearth's theme, accent colour and button layout. This needs a Hearth version that shares them; with an older Hearth, Ember uses its own settings.
+Ember can follow Hearth 0.2.0 or newer. There are two switches, both off on a new install:
+
+- **Match Hearth** uses Hearth's theme and accent colour.
+- **Use Hearth's button layout** confirms with the same button as Hearth.
+
+Hearth tells Ember directly, so there is no folder to pick and no extra permission. Ember only reads, and sends nothing to Hearth. Your own theme, accent and confirm button stay saved and come back when you turn a switch off.
 
 ## Licence
 
-GNU General Public License v3.0. See [LICENSE](LICENSE).
+GNU General Public License v3.0. See [LICENSE](LICENSE). Third-party notices are in [NOTICE.md](NOTICE.md).

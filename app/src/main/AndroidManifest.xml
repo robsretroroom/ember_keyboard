@@ -4,10 +4,9 @@
     <!-- Ember asks for no internet access: nothing you type can leave the device. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- to read Hearth's theme, accent and button layout when "Match Hearth" is on -->
+    <!-- to ask Hearth for its theme and button layout; Ember only reads them -->
     <queries>
         <package android:name="app.hearth.home" />
-        <package android:name="app.hearth.home.debug" />
     </queries>
 
     <application

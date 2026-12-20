@@ -2,6 +2,7 @@ package app.hearth.ember
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
@@ -9,40 +10,93 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 
-/** Ember's own screen: the setup steps, then the settings. Works with a controller like Hearth does. */
+/** The pages of the setup, in order. HEARTH only comes when Hearth answers. */
+enum class SetupStep { WELCOME, TURN_ON, HEARTH, CONFIRM, LETTER, TOUR_TYPE, TOUR_SHORTCUTS, TOUR_EDIT, TRY, READY }
+
+/** Ember's own screen: the setup on the first start, the settings from then on. Works with a controller like Hearth does. */
 class SettingsActivity : ComponentActivity() {
     lateinit var prefs: Prefs
 
-    /** Goes up whenever something outside Compose may have changed (Android's keyboard list, Hearth's look). */
+    /** Goes up whenever something outside Compose may have changed (Android's keyboard list, Hearth's answer). */
     var tick by mutableIntStateOf(0)
     var tab by mutableIntStateOf(0)
-    var forceSetup by mutableStateOf(false)
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), false, false))
 
-    /** While set, the next press of the bottom or right face button tells Ember which one confirms. */
-    var learning by mutableStateOf<((Int) -> Unit)?>(null)
+    /** The page of the setup, or null for the settings. */
+    var step by mutableStateOf<SetupStep?>(null)
+        private set
+    /** The tour or the confirm button was opened from the settings, and ends there. */
+    var fromSettings by mutableStateOf(false)
+        private set
+    private var trail by mutableStateOf<List<SetupStep>>(emptyList())
+    private var wasReady = false
+
+    /** The Licences pop-up is open. It then takes every button, see licencesKey. */
+    var licences by mutableStateOf(false)
+    /** Scrolls the open pop-up: -1 up or 1 down, and whether the button is being held. */
+    var licencesScroll: ((Int, Boolean) -> Unit)? = null
+    /** Goes up with each button press in the pop-up, so its Close button takes the focus back after a touch. */
+    var licencesPress by mutableIntStateOf(0)
 
     val imeId: String get() = ComponentName(this, EmberIme::class.java).flattenToShortString()
 
-    fun enabled(): Boolean = getSystemService(InputMethodManager::class.java).enabledInputMethodList.any { it.id == imeId }
+    fun enabled(): Boolean = (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).enabledInputMethodList.any { it.id == imeId }
     fun selected(): Boolean = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) == imeId
+    private fun ready() = enabled() && selected()
+
+    private val hearthChanged: () -> Unit = { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        if (savedInstanceState != null) {
+            step = SetupStep.entries.getOrNull(savedInstanceState.getInt("step", -1))
+            trail = savedInstanceState.getIntArray("trail").orEmpty().toList().mapNotNull { SetupStep.entries.getOrNull(it) }
+            fromSettings = savedInstanceState.getBoolean("fromSettings")
+            tab = savedInstanceState.getInt("tab")
+        } else if (!prefs.setupDone) step = SetupStep.WELCOME
+        HearthTheme.addListener(hearthChanged)
         refresh()
         setContent { EmberApp(this) }
     }
 
+    private fun IntArray?.orEmpty(): IntArray = this ?: IntArray(0)
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("step", step?.ordinal ?: -1)
+        outState.putIntArray("trail", trail.map { it.ordinal }.toIntArray())
+        outState.putBoolean("fromSettings", fromSettings)
+        outState.putInt("tab", tab)
+    }
+
     override fun onResume() {
         super.onResume()
+        HearthTheme.show(this, this, prefs)
         refresh()
+    }
+
+    override fun onPause() {
+        HearthTheme.hide(this, this)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        HearthTheme.removeListener(hearthChanged)
+        super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Android may have switched between light and dark
+        HearthTheme.refresh(this, prefs)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -52,33 +106,100 @@ class SettingsActivity : ComponentActivity() {
     }
 
     fun refresh() {
-        HearthBackup.read(this, prefs, force = true)
-        look = resolveLook(this, prefs)
+        look = resolveLook(prefs)
         tick++
+        // as soon as Ember is the keyboard, the setup goes on by itself
+        val ready = ready()
+        if (step == SetupStep.TURN_ON && ready && !wasReady) next()
+        wasReady = ready
     }
 
-    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-            prefs.hearthFolder = uri.toString()
-            HearthBackup.forget()
-            refresh()
+    /** The bars of the screen in the colours of the theme, with icons that can be read on them. */
+    @Suppress("DEPRECATION")
+    fun colorBars(pal: Pal) {
+        window.statusBarColor = pal.bg.toArgb()
+        window.navigationBarColor = pal.bg.toArgb()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !pal.dark
+            isAppearanceLightNavigationBars = !pal.dark
         }
     }
 
-    /** Android's folder picker, opened at Documents/Hearth. Ember can then read that folder and nothing else. */
-    fun pickHearthFolder() {
-        try { folderPicker.launch(HearthBackup.initialFolder) } catch (_: Exception) {
-            Toast.makeText(this, "No folder picker on this device", Toast.LENGTH_SHORT).show()
+    // ---------------------------------------------------------------- setup
+
+    private fun go(to: SetupStep) {
+        // back never stops at "Turn on" again once that is done
+        step?.let { if (it != SetupStep.TURN_ON || !ready()) trail = trail + it }
+        if (to == SetupStep.READY) prefs.setupDone = true
+        step = to
+    }
+
+    fun next() {
+        when (step) {
+            SetupStep.WELCOME -> if (ready()) afterTurnOn() else go(SetupStep.TURN_ON)
+            SetupStep.TURN_ON -> afterTurnOn()
+            // with Hearth's button layout there is no need to ask which button confirms, only what is printed on it
+            SetupStep.HEARTH -> go(if (prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty()) SetupStep.LETTER else SetupStep.CONFIRM)
+            SetupStep.CONFIRM -> go(SetupStep.LETTER)
+            SetupStep.LETTER -> if (fromSettings) openSettings() else go(SetupStep.TOUR_TYPE)
+            SetupStep.TOUR_TYPE -> go(SetupStep.TOUR_SHORTCUTS)
+            SetupStep.TOUR_SHORTCUTS -> go(SetupStep.TOUR_EDIT)
+            SetupStep.TOUR_EDIT -> go(SetupStep.TRY)
+            SetupStep.TRY -> if (fromSettings) openSettings() else go(SetupStep.READY)
+            SetupStep.READY -> finish()
+            null -> {}
         }
     }
+
+    private fun afterTurnOn() = go(if (HearthTheme.status == HearthTheme.Status.FOUND) SetupStep.HEARTH else SetupStep.CONFIRM)
+
+    val canGoBack: Boolean get() = step != null && (trail.isNotEmpty() || fromSettings)
+
+    fun back() {
+        val before = trail.lastOrNull()
+        if (before == null) { if (fromSettings) openSettings(); return }
+        trail = trail.dropLast(1)
+        step = before
+    }
+
+    fun skipTour() = go(SetupStep.TRY)
+
+    /** For the setup without a controller. */
+    fun onlyTouch() = if (fromSettings) openSettings() else go(SetupStep.TOUR_TYPE)
+
+    fun openSettings() {
+        trail = emptyList()
+        fromSettings = false
+        step = null
+        refresh()
+    }
+
+    fun openFromSettings(part: SetupStep) {
+        trail = emptyList()
+        fromSettings = true
+        step = part
+    }
+
+    private fun chooseConfirm(right: Boolean) {
+        prefs.confirmRight = right
+        if (fromSettings) prefs.hearthLayout = false
+        refresh()
+        next()
+    }
+
+    fun chooseLetter(letter: String) {
+        prefs.lettersSwapped = letter != (if (look.confirmRight) "B" else "A")
+        refresh()
+    }
+
+    // ---------------------------------------------------------------- Android's keyboard list
 
     fun openKeyboardSettings() {
         try { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) } catch (_: Exception) {}
     }
 
     fun showPicker() {
-        getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
     }
 
     /** With root, turn Ember on and make it the keyboard in one go. */
@@ -97,33 +218,51 @@ class SettingsActivity : ComponentActivity() {
         }.start()
     }
 
+    // ---------------------------------------------------------------- controller
+
+    private var confirmDown = 0
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
-        learning?.let { done ->
-            if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) {
-                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) done(code)
-                return true
+        val right = look.confirmRight
+        val confirm = if (right) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
+        val back = if (right) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
+        if (licences) return licencesKey(event, confirm, back)
+        val now = step
+        val aOrB = code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B
+
+        if (now == SetupStep.CONFIRM && aOrB) {
+            // the whole press belongs to this page, so it counts when the button is let go
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) confirmDown = code
+            if (event.action == KeyEvent.ACTION_UP && confirmDown == code) {
+                confirmDown = 0
+                chooseConfirm(code == KeyEvent.KEYCODE_BUTTON_B)
             }
+            return true
         }
-        val n = look.nintendo
-        val confirm = if (n) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
-        val back = if (n) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
+        // before Ember knows which button confirms, both do
+        val both = now == SetupStep.WELCOME || now == SetupStep.TURN_ON || now == SetupStep.HEARTH
+        // the confirm button acts like the centre of the D-pad, which every focused control understands
+        if (code == confirm || (both && aOrB)) return super.dispatchKeyEvent(
+            KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source),
+        )
         when (code) {
-            // the confirm button acts like the centre of the D-pad, which every focused control understands
-            confirm -> return super.dispatchKeyEvent(
-                KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source),
-            )
             back -> {
                 if (event.action == KeyEvent.ACTION_UP) onBackPressedDispatcher.onBackPressed()
                 return true
             }
-            // Start closes the settings from anywhere, like Done
+            // Start closes the settings from anywhere, like Done, and skips the tour
             KeyEvent.KEYCODE_BUTTON_START -> {
-                if (event.action == KeyEvent.ACTION_UP) finish()
+                if (event.action == KeyEvent.ACTION_UP) when (now) {
+                    null -> finish()
+                    SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> skipTour()
+                    SetupStep.TRY -> next()
+                    else -> {}
+                }
                 return true
             }
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> {
-                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                if (now == null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     val d = if (code == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1
                     tab = (tab + d + TABS.size) % TABS.size
                 }
@@ -131,6 +270,29 @@ class SettingsActivity : ComponentActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * The buttons while the Licences pop-up is open: up and down scroll, confirm (Close has the focus) and back close it.
+     * The rest do nothing, so Start and L1/R1 cannot change the settings behind it. Closing waits for the release,
+     * so no part of the press reaches the settings.
+     */
+    private fun licencesKey(event: KeyEvent, confirm: Int, back: Int): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) licencesScroll?.invoke(-1, event.repeatCount > 0)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) licencesScroll?.invoke(1, event.repeatCount > 0)
+            confirm, back, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                if (event.action == KeyEvent.ACTION_UP) licences = false
+            else -> {
+                // Android's own Back, the volume keys and so on keep working
+                val ours = KeyEvent.isGamepadButton(event.keyCode) || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                    event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || event.keyCode == KeyEvent.KEYCODE_TAB
+                if (!ours) return super.dispatchKeyEvent(event)
+            }
+        }
+        if (down) licencesPress++
+        return true
     }
 
     companion object {
