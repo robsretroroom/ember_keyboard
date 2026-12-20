@@ -6,13 +6,13 @@ Ember types anywhere on your handheld: browsers, app stores, sign-in screens, em
 
 So far, Ember has been tested on a Retroid Pocket G2. Please report what works and what does not.
 
-The layout is English QWERTY only: there are no letters such as ä, ö, ü or ß yet, and no word suggestions.
+The layout is English QWERTY. Hold a letter for its accents, such as ä, ö, ü, ß, é or ñ. Number and PIN fields get a large number pad. There are no word suggestions.
 
 ## Buttons
 
 | Button | Letters and symbols | Edit tools |
 |---|---|---|
-| A | Type the key | Press the key |
+| A | Type the key (hold a letter for its accents) | Press the key |
 | X | Delete (hold to keep deleting) | Delete |
 | Y | Space | Select on or off |
 | B | Close the keyboard | Back to the letters |
@@ -21,6 +21,8 @@ The layout is English QWERTY only: there are no letters such as ä, ö, ü or ß
 | L2 / R2 | Move the cursor | Move the cursor |
 | Select | Edit tools | Back to the letters |
 | Start | Enter, Search, Next or Done | Enter, Search, Next or Done |
+
+Holding the D-pad or the stick moves faster the longer you hold it, and the stick moves faster the further you tilt it. Up from the top row goes to the bottom one. Both can be turned off under Controller.
 
 If you confirm with B, the pairs A and B, and X and Y, swap places. The setup asks once, and the hints on the keyboard then show the letters of your device.
 

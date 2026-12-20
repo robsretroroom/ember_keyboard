@@ -47,13 +47,27 @@ data class K(
     val description: String = label,
 )
 
-enum class Layer { LETTERS, SYMBOLS, EDIT }
+enum class Layer { LETTERS, SYMBOLS, EDIT, NUMBERS }
 enum class ShiftState { OFF, AUTO, ONCE, LOCK }
 
 /** The Enter key for the field being typed into: its label, icon and editor action (null types a new line). */
 data class EnterInfo(val label: String, val icon: Ic, val action: Int?)
 
 private fun gap(w: Float) = K("", null, w)
+
+/** The letters with accented variants, the German ones first. Hold a letter to choose one. */
+private val variants = mapOf(
+    'a' to "äàáâæãåā", 'c' to "çćč", 'e' to "éèêëēėę", 'i' to "íìîïīį", 'l' to "ł", 'n' to "ñń",
+    'o' to "öóòôœøõō", 's' to "ßśš", 'u' to "üúùûū", 'y' to "ýÿ", 'z' to "žźż",
+)
+
+/** The variants of a letter, in the case of the letter; null when it has none. */
+fun accentsOf(label: String): List<String>? {
+    val c = label.singleOrNull() ?: return null
+    val list = variants[c.lowercaseChar()] ?: return null
+    // ß has no one-letter capital in most fonts' everyday use, so a capital S offers ẞ
+    return list.map { v -> if (c.isUpperCase()) (if (v == 'ß') "ẞ" else v.uppercase()) else v.toString() }
+}
 private fun chars(s: String) = s.map { K(it.toString(), Act.Text(it.toString())) }
 
 /**
@@ -75,11 +89,37 @@ class Kb {
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = false))
     var keySize by mutableIntStateOf(1)
     var showHints by mutableStateOf(true)
+    /** A phone number field: the number pad offers + and * instead of , and . */
+    var phone by mutableStateOf(false)
+    /** Up from the top row goes to the bottom one, and the other way round. */
+    var wrapRows by mutableStateOf(true)
+
+    /** The accents of the held letter, shown in place of the number row, and the chosen one. */
+    var accents by mutableStateOf<List<String>?>(null)
+    var accentIndex by mutableIntStateOf(0)
+
+    fun moveAccent(d: Int) {
+        val list = accents ?: return
+        accentIndex = (accentIndex + d + list.size) % list.size
+    }
 
     fun rows(): List<List<K>> = when (layer) {
         Layer.LETTERS -> letters()
         Layer.SYMBOLS -> symbols()
         Layer.EDIT -> edit()
+        Layer.NUMBERS -> numbers()
+    }
+
+    /** A big pad for numbers and PINs. ?123 leads to the symbols, and from there ABC to the letters. */
+    private fun numbers(): List<List<K>> {
+        val del = K("", Act.Delete, 1f, Ic.Delete, KStyle.Mod, "Delete")
+        return listOf(
+            chars("123") + K("-", Act.Text("-"), 1f, null, KStyle.Mod),
+            chars("456") + if (phone) K("+", Act.Text("+"), 1f, null, KStyle.Mod) else K(",", Act.Text(","), 1f, null, KStyle.Mod),
+            chars("789") + del,
+            listOf(K("?123", Act.Symbols, 1f, null, KStyle.Mod), K("0", Act.Text("0")),
+                if (phone) K("*", Act.Text("*")) else K(".", Act.Text(".")), K(enter.label, Act.Enter, 1f, enter.icon, KStyle.Accent)),
+        )
     }
 
     private fun enterKey() = K(enter.label, Act.Enter, 2f, enter.icon, KStyle.Accent)
@@ -156,8 +196,8 @@ class Kb {
     fun move(dx: Int, dy: Int): Boolean {
         val rs = rows()
         if (dy != 0) {
-            val target = row + dy
-            if (target !in rs.indices) return false
+            val target = if (wrapRows) (row + dy + rs.size) % rs.size else row + dy
+            if (target !in rs.indices || target == row) return false
             val x = center(rs[row], col.coerceIn(0, rs[row].size - 1))
             col = nearest(rs[target], x)
             row = target

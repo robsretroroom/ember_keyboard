@@ -36,6 +36,8 @@ class SettingsActivity : ComponentActivity() {
     var fromSettings by mutableStateOf(false)
         private set
     private var trail by mutableStateOf<List<SetupStep>>(emptyList())
+    /** The tilt of the tour's handheld on the page before, so the next page can tilt it on from there. */
+    var tourPitch: Float? = null
     private var wasReady = false
 
     /** The Licences pop-up is open. It then takes every button, see licencesKey. */
@@ -176,6 +178,7 @@ class SettingsActivity : ComponentActivity() {
 
     fun openFromSettings(part: SetupStep) {
         trail = emptyList()
+        tourPitch = null
         fromSettings = true
         step = part
     }

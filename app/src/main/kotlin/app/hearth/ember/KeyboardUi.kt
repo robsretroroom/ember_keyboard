@@ -31,7 +31,7 @@ enum class Pad { UP, DOWN, LEFT, RIGHT, CONFIRM, BACK, X, Y, L1, R1, L2, R2, SEL
 fun keyHeight(size: Int): Dp = when (size) { 0 -> 32.dp; 2 -> 42.dp; else -> 37.dp }
 
 @Composable
-fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit) {
+fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHold: (Int, Int) -> Unit = { _, _ -> }, onAccent: (Int) -> Unit = {}) {
     val p = kb.look.pal
     CompositionLocalProvider(LocalPal provides p) {
         BoxWithConstraints(
@@ -46,14 +46,33 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit) {
             ) {
                 val rows = kb.rows()
                 val h = keyHeight(kb.keySize)
-                // the edit tools have four rows; they share the height of the five letter rows so the keyboard never jumps
+                // the edit tools and the number pad have four rows; they share the height of the five letter rows so the keyboard never jumps
                 val editH = (h * 4) / 3
+                val pad = kb.layer == Layer.NUMBERS
+                val accents = kb.accents
                 rows.forEachIndexed { r, keys ->
-                    val rowH = if (kb.layer == Layer.EDIT && r < 3) editH else h
-                    Row(Modifier.fillMaxWidth()) {
+                    val rowH = when {
+                        kb.layer == Layer.EDIT && r < 3 -> editH
+                        pad -> (h * 5) / 4
+                        else -> h
+                    }
+                    if (r == 0 && accents != null) {
+                        // the accents of the held letter take the place of the number row
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            accents.forEachIndexed { i, v ->
+                                KeyCap(K(v, Act.Text(v), 1f, null, KStyle.On), i == kb.accentIndex, rowH, Modifier.widthIn(min = 44.dp, max = 64.dp).weight(1f, fill = false)) { onAccent(i) }
+                            }
+                        }
+                        return@forEachIndexed
+                    }
+                    // a number pad as wide as the letters would have keys far too wide to read at a glance
+                    Row((if (pad) Modifier.widthIn(max = 560.dp) else Modifier).fillMaxWidth().align(Alignment.CenterHorizontally)) {
                         keys.forEachIndexed { c, k ->
                             if (k.act == null) Spacer(Modifier.weight(k.w))
-                            else KeyCap(k, r == kb.row && c == kb.col, rowH, Modifier.weight(k.w)) { onKey(r, c) }
+                            else KeyCap(
+                                k, accents == null && r == kb.row && c == kb.col, rowH, Modifier.weight(k.w),
+                                onHold = if (accentsOf(k.label) != null) ({ onHold(r, c) }) else null,
+                            ) { onKey(r, c) }
                         }
                     }
                 }
@@ -69,9 +88,23 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
     val l = kb.look
     val edit = kb.layer == Layer.EDIT
     fun h(pad: Pad, label: String) = Triple(when (pad) { Pad.START -> "Start"; Pad.SELECT -> "Select"; else -> l.letter(pad) }, label, pad)
+    if (kb.accents != null) {
+        Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Hint("D-pad", "Choose") { }
+            Spacer(Modifier.size(6.dp))
+            Hint(l.letter(Pad.CONFIRM), "Type") { onHint(Pad.CONFIRM) }
+            Spacer(Modifier.size(6.dp))
+            Hint(l.letter(Pad.BACK), "Cancel") { onHint(Pad.BACK) }
+        }
+        return
+    }
     val face = if (edit) listOf(h(Pad.CONFIRM, "Press"), h(Pad.X, "Delete"), h(Pad.Y, "Select"), h(Pad.BACK, "Letters"))
     else listOf(h(Pad.CONFIRM, "Type"), h(Pad.X, "Delete"), h(Pad.Y, "Space"), h(Pad.BACK, "Close"))
-    val shoulders = if (edit) emptyList() else listOf(h(Pad.L1, "Shift"), h(Pad.R1, if (kb.layer == Layer.SYMBOLS) "ABC" else "?123"))
+    val shoulders = when {
+        edit -> emptyList()
+        kb.layer == Layer.NUMBERS -> listOf(h(Pad.R1, "?123"))
+        else -> listOf(h(Pad.L1, "Shift"), h(Pad.R1, if (kb.layer == Layer.SYMBOLS) "ABC" else "?123"))
+    }
     val start = h(Pad.START, kb.enter.label)
 
     if (narrow) {

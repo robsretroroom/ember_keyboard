@@ -81,7 +81,15 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             setViewTreeLifecycleOwner(this@EmberIme)
             setViewTreeViewModelStoreOwner(this@EmberIme)
             setViewTreeSavedStateRegistryOwner(this@EmberIme)
-            setContent { KeyboardView(kb, onKey = { r, c -> kb.row = r; kb.col = c; kb.focused()?.act?.let(::perform) }, onHint = ::pad) }
+            setContent {
+                KeyboardView(
+                    kb,
+                    onKey = { r, c -> kb.accents = null; kb.row = r; kb.col = c; kb.focused()?.act?.let(::perform) },
+                    onHint = ::pad,
+                    onHold = { r, c -> kb.row = r; kb.col = c; openAccents() },
+                    onAccent = { i -> kb.accentIndex = i; typeAccent() },
+                )
+            }
         }
         view = v
         return v
@@ -101,15 +109,18 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         kb.triggersCursor = prefs.triggersCursor
         kb.keySize = prefs.keySize
         kb.showHints = prefs.showHints
+        kb.wrapRows = prefs.wrapRows
+        kb.accents = null
         readField(info)
         if (!restarting) {
             kb.selecting = false
             val cls = info.inputType and InputType.TYPE_MASK_CLASS
-            kb.layer = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) Layer.SYMBOLS else Layer.LETTERS
+            kb.layer = if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) Layer.NUMBERS else Layer.LETTERS
             kb.shift = ShiftState.OFF
             val last = prefs.lastKey.split(":").mapNotNull { it.toIntOrNull() }
             if (prefs.startLastKey && last.size == 2 && kb.layer == Layer.LETTERS) { kb.row = last[0]; kb.col = last[1]; kb.clampFocus() }
             else if (kb.layer == Layer.LETTERS) kb.focusLetter("g")
+            else if (kb.layer == Layer.NUMBERS) { kb.row = 1; kb.col = 1 } // on the 5, in the middle of the pad
             else { kb.row = 1; kb.col = 4; kb.clampFocus() }
         }
         updateAutoCaps()
@@ -117,7 +128,10 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        stopStick()
+        stopHold()
+        handler.removeCallbacks(openHeld)
+        heldKey = null
+        kb.accents = null
         HearthTheme.hide(this, this)
         // only for "Start on the last key used", and never from a password field: the key could be its last character
         if (prefs.startLastKey && kb.layer == Layer.LETTERS && !kb.password) prefs.lastKey = "${kb.row}:${kb.col}"
@@ -148,6 +162,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI,
         )
         kb.plainText = cls == InputType.TYPE_CLASS_TEXT && !kb.password && !kb.webField
+        kb.phone = cls == InputType.TYPE_CLASS_PHONE
         val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
         val noAction = (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
         val multiLine = (info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
@@ -192,6 +207,27 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val p = mapPad(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2) sawTriggerKeys = true
         taken[keyCode] = event.downTime
+        val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
+        if (direction) {
+            // Ember repeats the move itself, so holding can speed it up; Android's own repeats are left out
+            if (event.repeatCount == 0) startHold(p, 1f)
+            return true
+        }
+        if (kb.accents != null && p == Pad.BACK) {
+            // closes the accents only; the release must not close the keyboard as well
+            if (event.repeatCount == 0) { kb.accents = null; backClosedAccents = true }
+            return true
+        }
+        if (p == Pad.CONFIRM && kb.accents == null) {
+            if (event.repeatCount > 0) return true
+            val k = kb.focused()
+            if (k != null && accentsOf(k.label) != null) {
+                // a letter with accents types when it is let go; held a little longer, it shows its accents instead
+                heldKey = keyCode
+                handler.postDelayed(openHeld, 400)
+                return true
+            }
+        }
         if (event.repeatCount > 0) {
             val repeats = p in setOf(Pad.UP, Pad.DOWN, Pad.LEFT, Pad.RIGHT) ||
                 (p == Pad.X && prefs.holdXRepeat) ||
@@ -207,14 +243,56 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val down = taken[keyCode]
         if (down != null && down == event.downTime) {
             taken.remove(keyCode)
+            val p = mapPad(keyCode)
+            if (p == held && (p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT)) stopHold()
+            if (heldKey == keyCode) {
+                heldKey = null
+                handler.removeCallbacks(openHeld)
+                // let go before the accents showed: an ordinary press
+                kb.focused()?.act?.let(::perform)
+                return true
+            }
+            if (p == Pad.BACK && backClosedAccents) { backClosedAccents = false; return true }
             if (mapPad(keyCode) == Pad.BACK && kb.layer != Layer.EDIT && isInputViewShown) requestHideSelf(0)
             return true
         }
         return super.onKeyUp(keyCode, event)
     }
 
+    // ---------------------------------------------------------------- accents
+
+    private var heldKey: Int? = null
+    private var backClosedAccents = false
+    private val openHeld = Runnable {
+        heldKey = null
+        openAccents()
+    }
+
+    private fun openAccents() {
+        val list = kb.focused()?.let { accentsOf(it.label) } ?: return
+        kb.accentIndex = 0
+        kb.accents = list
+        view?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    private fun typeAccent() {
+        val v = kb.accents?.getOrNull(kb.accentIndex) ?: return
+        kb.accents = null
+        perform(Act.Text(v))
+    }
+
     /** What a button does, from the controller or from a tapped hint. */
     fun pad(p: Pad) {
+        if (kb.accents != null) {
+            when (p) {
+                Pad.LEFT -> kb.moveAccent(-1)
+                Pad.RIGHT -> kb.moveAccent(1)
+                Pad.CONFIRM -> typeAccent()
+                Pad.UP, Pad.DOWN -> {}
+                else -> { kb.accents = null; if (p != Pad.BACK) pad(p) }
+            }
+            return
+        }
         val edit = kb.layer == Layer.EDIT
         when (p) {
             Pad.UP -> kb.move(0, -1)
@@ -235,22 +313,49 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         }
     }
 
-    // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open.
-    private var stickDir: Pad? = null
+    // ---------------------------------------------------------------- moving
+
+    // The direction being held (D-pad, hat or stick), since when, and how far the stick is tilted (1 for buttons).
+    private var held: Pad? = null
+    private var heldAt = 0L
+    private var tilt = 1f
     private var ltDown = false
     private var rtDown = false
-    private val repeatStick = object : Runnable {
+    private val repeatMove = object : Runnable {
         override fun run() {
-            val d = stickDir ?: return
+            val d = held ?: return
             pad(d)
-            handler.postDelayed(this, 90)
+            handler.postDelayed(this, nextDelay())
         }
     }
 
-    private fun stopStick() {
-        stickDir = null
-        handler.removeCallbacks(repeatStick)
+    /**
+     * The time to the next step. A slight tilt of the stick moves slowly and a full one fast; with "Speed up while
+     * holding" every hold also gets faster, from the first step to its full speed in a little over a second.
+     */
+    private fun nextDelay(): Long {
+        if (!prefs.speedUp) return 90L
+        val base = 220f + (110f - 220f) * ((tilt - 0.6f) / 0.4f).coerceIn(0f, 1f)
+        val faster = 1f - 0.6f * ((SystemClock.uptimeMillis() - heldAt) / 1200f).coerceIn(0f, 1f)
+        return maxOf(40f, base * faster).toLong()
     }
+
+    private fun startHold(p: Pad, t: Float) {
+        stopHold()
+        held = p
+        tilt = t
+        heldAt = SystemClock.uptimeMillis()
+        pad(p)
+        handler.postDelayed(repeatMove, 320)
+    }
+
+    private fun stopHold() {
+        held = null
+        handler.removeCallbacks(repeatMove)
+    }
+
+    // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open.
+    private var stickHeld = false
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (!isInputViewShown) return super.onGenericMotionEvent(event)
@@ -262,20 +367,17 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         val sx = if (prefs.stickMoves) event.getAxisValue(MotionEvent.AXIS_X) else 0f
         val sy = if (prefs.stickMoves) event.getAxisValue(MotionEvent.AXIS_Y) else 0f
+        val hat = abs(hx) > 0.5f || abs(hy) > 0.5f
         val dir: Pad? = when {
             abs(hx) > 0.5f || abs(hy) > 0.5f -> if (abs(hx) > abs(hy)) (if (hx < 0) Pad.LEFT else Pad.RIGHT) else (if (hy < 0) Pad.UP else Pad.DOWN)
             abs(sx) > 0.6f || abs(sy) > 0.6f -> if (abs(sx) > abs(sy)) (if (sx < 0) Pad.LEFT else Pad.RIGHT) else (if (sy < 0) Pad.UP else Pad.DOWN)
-            stickDir != null && (abs(sx) > 0.35f || abs(sy) > 0.35f) -> stickDir
+            stickHeld && held != null && (abs(sx) > 0.35f || abs(sy) > 0.35f) -> held
             else -> null
         }
-        if (dir != stickDir) {
-            stopStick()
-            if (dir != null) {
-                stickDir = dir
-                pad(dir)
-                handler.postDelayed(repeatStick, 380)
-            }
-        }
+        val t = if (hat) 1f else maxOf(abs(sx), abs(sy)).coerceAtMost(1f)
+        if (dir != null && dir == held) tilt = t
+        else if (dir != null) { startHold(dir, t); stickHeld = true }
+        else if (stickHeld) { stopHold(); stickHeld = false }
 
         if (!sawTriggerKeys && prefs.triggersCursor) {
             val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
@@ -349,7 +451,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 }
                 lastShiftAt = now
             }
-            Act.Symbols -> { kb.layer = Layer.SYMBOLS; kb.clampFocus() }
+            Act.Symbols -> { kb.layer = Layer.SYMBOLS; kb.accents = null; kb.clampFocus() }
             Act.Letters -> { kb.layer = Layer.LETTERS; kb.selecting = false; kb.clampFocus() }
             Act.EditTools -> {
                 kb.layer = if (kb.layer == Layer.EDIT) Layer.LETTERS else Layer.EDIT

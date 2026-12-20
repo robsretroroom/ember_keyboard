@@ -56,6 +56,9 @@ class Prefs(ctx: Context) {
     var holdXRepeat by bool("holdXRepeat", true)
     var stickMoves by bool("stickMoves", true)
     var triggersCursor by bool("triggersCursor", true)
+    /** Holding the D-pad or the stick moves faster the longer it is held. */
+    var speedUp by bool("speedUp", true)
+    var wrapRows by bool("wrapRows", true)
     var startLastKey by bool("startLastKey", false)
     /** Where the focus was, as "row:column"; only kept while startLastKey is on, and never from a password field. */
     var lastKey by str("lastKeyPosition", "")

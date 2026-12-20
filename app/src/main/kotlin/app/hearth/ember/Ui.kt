@@ -129,6 +129,14 @@ fun Modifier.tap(onClick: () -> Unit): Modifier {
     return this.pointerInput(Unit) { detectTapGestures { current() } }
 }
 
+/** Tap, and a long press for something else, such as the accents of a letter. */
+@Composable
+fun Modifier.tapOrHold(onClick: () -> Unit, onHold: () -> Unit): Modifier {
+    val tap by rememberUpdatedState(onClick)
+    val hold by rememberUpdatedState(onHold)
+    return this.pointerInput(Unit) { detectTapGestures(onTap = { tap() }, onLongPress = { hold() }) }
+}
+
 /** Like tap, but it acts at once and repeats while the finger stays on it, for Delete. */
 @Composable
 fun Modifier.holdTap(onClick: () -> Unit): Modifier {
@@ -175,7 +183,7 @@ fun Hint(key: String, label: String, tight: Boolean = false, onClick: (() -> Uni
 
 /** A key of the keyboard. The accent ring shows the controller focus; the key never changes size. */
 @Composable
-fun KeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun KeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
     val p = LocalPal.current
     val shape = RoundedCornerShape(9.dp)
     val bg = when (k.style) { KStyle.On, KStyle.Accent -> p.accent; else -> p.btn }
@@ -186,7 +194,13 @@ fun KeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, on
             Modifier.fillMaxSize()
                 .shadow(if (focused) 6.dp else 1.5.dp, shape)
                 .clip(shape).background(bg)
-                .then(if (k.act == Act.Delete) Modifier.holdTap(onClick) else Modifier.tap(onClick))
+                .then(
+                    when {
+                        k.act == Act.Delete -> Modifier.holdTap(onClick)
+                        onHold != null -> Modifier.tapOrHold(onClick, onHold)
+                        else -> Modifier.tap(onClick)
+                    },
+                )
                 .semantics { contentDescription = k.description },
             contentAlignment = Alignment.Center,
         ) {

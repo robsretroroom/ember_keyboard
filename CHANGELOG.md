@@ -4,6 +4,10 @@
 
 Kindling: Hearth, Cauldron and Ember now share one look.
 
+- Hold a letter for its accents: ä, ö, ü, ß, é, ñ and more. With the controller, hold the confirm button on the letter, choose with the D-pad and confirm. By touch, touch and hold the letter.
+- Number and PIN fields get a large number pad. ?123 leads to the symbols.
+- Moving gets faster the longer you hold the D-pad or the stick, and the stick moves faster the further you tilt it. Up from the top row goes to the bottom one, and the other way round. Both can be turned off under Controller.
+- In the tour, the handheld tilts towards you between the first two pages, so you see the shoulder buttons come into view.
 - The switches on the Typing, Controller and Sound & feel pages change again when you press them, the key click sound too.
 - The focus ring on the settings pages and in the choices no longer has a grey frame inside it, in light and in dark.
 - A settings page opens at its top again, instead of with its first row cut off.

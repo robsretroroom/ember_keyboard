@@ -1,6 +1,9 @@
 package app.hearth.ember
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -335,7 +338,7 @@ private fun ButtonLetter(a: SettingsActivity, wide: Boolean, side: Dp) {
 /** One button of the tour: where it is on the handheld, and what it does. */
 private class Item(val keys: String, val title: String, val text: String = "")
 
-private class TourPage(val lit: Set<Part>, val pitch: Float, val caps: Boolean, val items: List<Item>, val callouts: @Composable BoxScope.(Float) -> Unit)
+private class TourPage(val lit: Set<Part>, val pitch: Float, val caps: Boolean, val items: List<Item>, val callouts: @Composable BoxScope.(Float, Float, Float) -> Unit)
 
 private fun typeTour(l: Look): TourPage {
     val ok = l.letter(Pad.CONFIRM)
@@ -343,12 +346,12 @@ private fun typeTour(l: Look): TourPage {
     val space = l.letter(Pad.Y)
     val close = l.letter(Pad.BACK)
     return TourPage(
-        setOf(Part.DPAD, Part.STICK, Part.FACE), 30f, false,
+        setOf(Part.DPAD, Part.STICK, Part.FACE), 32f, false,
         listOf(
-            Item("D-pad", "Move between the keys", "The left stick works too"), Item(ok, "Type the key"), Item(del, "Delete", "Hold it to keep deleting"),
+            Item("D-pad", "Move between the keys", "Hold to go faster. The left stick works too"), Item(ok, "Type the key", "Hold it on a letter for ä, é and more"), Item(del, "Delete", "Hold it to keep deleting"),
             Item(space, "Space"), Item(close, "Close the keyboard"),
         ),
-    ) { s -> TypeCallouts(s, ok, del, space, close) }
+    ) { s, pitch, show -> TypeCallouts(s, pitch, show, ok, del, space, close) }
 }
 
 private val shortcutTour = TourPage(
@@ -357,7 +360,7 @@ private val shortcutTour = TourPage(
         Item("L1", "Capital letter", "Twice for caps lock"), Item("R1", "Symbols", "R1 again for letters"), Item("L2+R2", "Move the cursor", "One letter at a time"),
         Item("Select", "Edit tools", "On the next page"), Item("Start", "Enter", "Or Search, Next, Done"),
     ),
-) { s -> ShortcutCallouts(s) }
+) { s, pitch, show -> ShortcutCallouts(s, pitch, show) }
 
 @Composable
 private fun TourTitle(n: Int, title: String) {
@@ -376,6 +379,17 @@ private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequ
 @Composable
 private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wide: Boolean, side: Dp) {
     val first = rememberFirst()
+    // between the first two pages the handheld tilts towards you, so the shoulder buttons come into view; the labels follow once it stands still
+    val from = a.tourPitch ?: page.pitch
+    val pitch = remember { Animatable(from) }
+    val show = remember { Animatable(if (from == page.pitch) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        a.tourPitch = page.pitch
+        if (from != page.pitch) {
+            pitch.animateTo(page.pitch, tween(550, easing = FastOutSlowInEasing))
+            show.animateTo(1f, tween(200))
+        }
+    }
     if (wide) Column(Modifier.fillMaxSize().padding(horizontal = side)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { TourTitle(n, title) }
@@ -384,15 +398,15 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wid
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val s = minOf(maxWidth / 780.dp, maxHeight / 296.dp, 1.15f)
             // the labels around the handheld need this much room; on a smaller screen they become a list
-            if (s >= 0.92f) Box(Modifier.size(780.dp * s, 296.dp * s)) { page.callouts(this, s) }
+            if (s >= 0.92f) Box(Modifier.size(780.dp * s, 296.dp * s)) { page.callouts(this, s, pitch.value, show.value) }
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                HandheldPicture(page.lit, Modifier.weight(0.54f), page.pitch, page.caps)
+                HandheldPicture(page.lit, Modifier.weight(0.54f), pitch.value, page.caps)
                 Column(Modifier.weight(0.46f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { Items(page.items) }
             }
         }
     } else Column(Modifier.fillMaxSize().padding(horizontal = side)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
-            HandheldPicture(page.lit, Modifier.fillMaxWidth(), page.pitch, page.caps)
+            HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
             Spacer(Modifier.height(16.dp))
             TourTitle(n, title)
             Spacer(Modifier.height(12.dp))
@@ -419,9 +433,9 @@ private fun polyline(at: List<Offset>) = Path().apply { at.forEachIndexed { i, o
 // The labels around the handheld. Every place is in the units of a 780 x 296 drawing, which s scales to the screen.
 
 @Composable
-private fun BoxScope.TypeCallouts(s: Float, ok: String, del: String, space: String, close: String) {
+private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: String, del: String, space: String, close: String) {
     val p = LocalPal.current
-    val device = Handheld(32f, 0.91f, 387f, 158f)
+    val device = Handheld(pitch, 0.91f, 387f, 158f)
     val pad = device.at(-174f, -38f, 6f)
     val stick = device.at(-174f, 36f, 14f)
     val face = device.at(174f, -38f, 6f)
@@ -429,36 +443,36 @@ private fun BoxScope.TypeCallouts(s: Float, ok: String, del: String, space: Stri
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "A handheld with a line from each button to its label" }) {
         scale(s * density, s * density, Offset.Zero) {
             device.draw(this, setOf(Part.DPAD, Part.STICK, Part.FACE), p, false)
-            fun line(at: List<Offset>) = drawPath(polyline(at), p.accent, style = Stroke(1.5f))
+            fun line(at: List<Offset>) = drawPath(polyline(at), p.accent, alpha = show, style = Stroke(1.5f))
             for (o in listOf(pad, stick)) {
                 line(listOf(Offset(176f, o.y), o))
-                drawCircle(p.bg, 4f, o)
-                drawCircle(p.accent, 4f, o, style = Stroke(2f))
+                drawCircle(p.bg, 4f, o, alpha = show)
+                drawCircle(p.accent, 4f, o, alpha = show, style = Stroke(2f))
             }
-            drawOval(p.accent, Offset(face.x - 38, face.y - 34), Size(76f, 68f), style = Stroke(1.5f))
+            drawOval(p.accent, Offset(face.x - 38, face.y - 34), Size(76f, 68f), alpha = show, style = Stroke(1.5f))
             line(listOf(Offset(602f, face.y), Offset(face.x + 38, face.y)))
             line(listOf(Offset(602f, rows.first() - 14), Offset(602f, rows.last() + 14)))
         }
     }
-    Callout(s, true, pad.y, "D-pad", "Move", "From key to key")
-    Callout(s, true, stick.y, "Stick", "Move", "Works the same")
-    Callout(s, false, rows[0], ok, "Type the key")
-    Callout(s, false, rows[1], del, "Delete", "Hold to keep deleting")
-    Callout(s, false, rows[2], space, "Space")
-    Callout(s, false, rows[3], close, "Close the keyboard")
+    Callout(s, show, true, pad.y, "D-pad", "Move", "Hold to go faster")
+    Callout(s, show, true, stick.y, "Stick", "Move", "Tilt further for faster")
+    Callout(s, show, false, rows[0], ok, "Type the key", "Hold for ä, é and more")
+    Callout(s, show, false, rows[1], del, "Delete", "Hold to keep deleting")
+    Callout(s, show, false, rows[2], space, "Space")
+    Callout(s, show, false, rows[3], close, "Close the keyboard")
 }
 
 @Composable
-private fun BoxScope.ShortcutCallouts(s: Float) {
+private fun BoxScope.ShortcutCallouts(s: Float, pitch: Float, show: Float) {
     val p = LocalPal.current
-    val device = Handheld(50f, 0.91f, 390f, 158f)
+    val device = Handheld(pitch, 0.91f, 390f, 158f)
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "A handheld from above, with a line from each button to its label" }) {
         scale(s * density, s * density, Offset.Zero) {
             device.draw(this, setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), p, true)
             fun line(at: List<Offset>) {
-                drawPath(polyline(at), p.accent, style = Stroke(1.5f))
-                drawCircle(p.bg, 4f, at.last())
-                drawCircle(p.accent, 4f, at.last(), style = Stroke(2f))
+                drawPath(polyline(at), p.accent, alpha = show, style = Stroke(1.5f))
+                drawCircle(p.bg, 4f, at.last(), alpha = show)
+                drawCircle(p.accent, 4f, at.last(), alpha = show, style = Stroke(2f))
             }
             for ((sign, x) in listOf(-1f to 176f, 1f to 604f)) {
                 val back = device.at(sign * 165, -95f, -30f)
@@ -470,16 +484,16 @@ private fun BoxScope.ShortcutCallouts(s: Float) {
             }
         }
     }
-    Callout(s, true, 36f, "L2", "Cursor left")
-    Callout(s, true, 98f, "L1", "Capital letter", "Twice for caps lock")
-    Callout(s, true, 256f, "Select", "Edit tools", "On the next page")
-    Callout(s, false, 36f, "R2", "Cursor right")
-    Callout(s, false, 98f, "R1", "Symbols", "R1 again for letters")
-    Callout(s, false, 256f, "Start", "Enter", "Or Search, Done")
+    Callout(s, show, true, 36f, "L2", "Cursor left")
+    Callout(s, show, true, 98f, "L1", "Capital letter", "Twice for caps lock")
+    Callout(s, show, true, 256f, "Select", "Edit tools", "On the next page")
+    Callout(s, show, false, 36f, "R2", "Cursor right")
+    Callout(s, show, false, 98f, "R1", "Symbols", "R1 again for letters")
+    Callout(s, show, false, 256f, "Start", "Enter", "Or Search, Done")
 }
 
 @Composable
-private fun Callout(s: Float, left: Boolean, y: Float, key: String, title: String, text: String = "") {
+private fun Callout(s: Float, show: Float, left: Boolean, y: Float, key: String, title: String, text: String = "") {
     val p = LocalPal.current
     val words: @Composable () -> Unit = {
         Column(horizontalAlignment = if (left) Alignment.End else Alignment.Start) {
@@ -488,7 +502,7 @@ private fun Callout(s: Float, left: Boolean, y: Float, key: String, title: Strin
         }
     }
     Row(
-        Modifier.offset((if (left) 0f else 612f).dp * s, y.dp * s - 25.dp).size(170.dp * s, 50.dp),
+        Modifier.offset((if (left) 0f else 612f).dp * s, y.dp * s - 25.dp).size(170.dp * s, 50.dp).alpha(show),
         horizontalArrangement = Arrangement.spacedBy(10.dp, if (left) Alignment.End else Alignment.Start), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (left) words()

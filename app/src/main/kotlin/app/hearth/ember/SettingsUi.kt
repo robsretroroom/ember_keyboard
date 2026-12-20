@@ -457,7 +457,8 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
     val pr = a.prefs
     ToggleRow("Capital letter at the start of a sentence", "Shift turns on by itself where a sentence begins", pr.autoCaps, first, top) { pr.autoCaps = it; a.refresh() }
     ToggleRow("Double space types a period", "Space twice after a word adds “. ”", pr.doubleSpace) { pr.doubleSpace = it; a.refresh() }
-    InfoRow("Layout", "English, QWERTY. Symbols with R1, edit tools with Select.")
+    InfoRow("Layout", "English, QWERTY. Symbols with R1, edit tools with Select. Number fields get a number pad.")
+    InfoRow("Accents", "Hold ${a.look.letter(Pad.CONFIRM)} on a letter, or touch and hold it, for ä, ö, ü, ß, é and more.")
 }
 
 @Composable
@@ -484,6 +485,8 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () ->
     ToggleRow("Hold ${l.letter(Pad.X)} to keep deleting", null, pr.holdXRepeat) { pr.holdXRepeat = it; a.refresh() }
     ToggleRow("Left stick moves between keys", "Like the D-pad", pr.stickMoves) { pr.stickMoves = it; a.refresh() }
     ToggleRow("L2 and R2 move the cursor", "One letter at a time", pr.triggersCursor) { pr.triggersCursor = it; a.refresh() }
+    ToggleRow("Speed up while holding", "Holding the D-pad or the stick moves faster and faster. Off: always the same speed", pr.speedUp) { pr.speedUp = it; a.refresh() }
+    ToggleRow("Wrap round at the top and bottom", "Up from the top row goes to the bottom one", pr.wrapRows) { pr.wrapRows = it; a.refresh() }
     ToggleRow("Start on the last key used", "Otherwise the focus starts on G", pr.startLastKey) {
         pr.startLastKey = it
         if (!it) pr.lastKey = ""
