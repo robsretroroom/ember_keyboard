@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-beta3
+
+- The controller reaches every part of the settings and the setup: information rows and finished steps are focus stops too, and the first one scrolls back to the very top.
+- A focused row is always scrolled fully into view, focus ring included.
+- The chosen accent colour is clear: bigger, outlined and ticked, with the focus ring around it.
+- Setup: A opens the keyboard again in the test field after B closed it, and up and down leave the field.
+- Ember also recognises Hearth's debug build.
+
 ## 0.1.0-beta2
 
 - B closes the keyboard without also going back in the app underneath. Ember now keeps the release of every button it used, even after it closes.

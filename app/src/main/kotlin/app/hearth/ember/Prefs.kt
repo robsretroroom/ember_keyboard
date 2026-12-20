@@ -86,11 +86,14 @@ object HearthLink {
         null
     }
 
-    fun installed(ctx: Context): Boolean = try {
-        ctx.packageManager.getPackageInfo(PACKAGE, 0)
-        true
-    } catch (_: Exception) {
-        false
+    /** Hearth's release build, or its debug build from the rolling latest-debug release. */
+    fun installed(ctx: Context): Boolean = listOf(PACKAGE, "$PACKAGE.debug").any {
+        try {
+            ctx.packageManager.getPackageInfo(it, 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun systemDark(ctx: Context) =

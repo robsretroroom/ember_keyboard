@@ -7,6 +7,7 @@
     <!-- to read Hearth's theme, accent and button layout when "Match Hearth" is on -->
     <queries>
         <package android:name="app.hearth.home" />
+        <package android:name="app.hearth.home.debug" />
     </queries>
 
     <application
