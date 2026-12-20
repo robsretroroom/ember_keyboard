@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-beta4
+
+- Ember's settings from the keyboard: a Settings key in the edit tools (Select), and a gear to tap in the keyboard's bottom bar.
+- The controller focus no longer gets lost past the last row of a settings page: the preview keys and the L1/R1 glyphs are touch only.
+- The Back hint in the setup and the settings is a controller stop, with a focus ring.
+- The focus ring stays visible on a selected option such as Dark or Medium, and on accent buttons.
+
 ## 0.1.0-beta3
 
 - The controller reaches every part of the settings and the setup: information rows and finished steps are focus stops too, and the first one scrolls back to the very top.

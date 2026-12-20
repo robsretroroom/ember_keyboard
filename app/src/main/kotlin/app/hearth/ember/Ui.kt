@@ -3,8 +3,9 @@ package app.hearth.ember
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +82,7 @@ private val iconPaths = mapOf(
     Ic.Paste to "M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4h6v3H9z",
     Ic.Undo to "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",
     Ic.Redo to "M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3",
+    Ic.Settings to "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M19 12a7 7 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z",
     Ic.Lock to "M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4",
 )
 private val parsed = HashMap<Ic, Path>()
@@ -113,6 +116,16 @@ fun Logo(size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Touch only: a tap runs onClick, but the element never takes the controller focus.
+ * Hints, glyphs and keys use it, so the D-pad only ever lands on real controls.
+ */
+@Composable
+fun Modifier.tap(onClick: () -> Unit): Modifier {
+    val current by rememberUpdatedState(onClick)
+    return this.pointerInput(Unit) { detectTapGestures { current() } }
+}
+
 /** A controller button as Hearth draws it: a round glyph with a soft shadow. */
 @Composable
 fun Glyph(key: String) {
@@ -131,7 +144,7 @@ fun Glyph(key: String) {
 @Composable
 fun Hint(key: String, label: String, onClick: (() -> Unit)? = null) {
     val p = LocalPal.current
-    val m = if (onClick != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(remember { MutableInteractionSource() }, null, onClick = onClick) else Modifier
+    val m = if (onClick != null) Modifier.clip(RoundedCornerShape(12.dp)).tap(onClick) else Modifier
     Row(m.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Glyph(key)
         T(label, size = 12.sp, color = p.sub, weight = FontWeight.Medium, maxLines = 1)
@@ -151,7 +164,7 @@ fun KeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, on
             Modifier.fillMaxSize()
                 .shadow(if (focused) 6.dp else 1.5.dp, shape)
                 .clip(shape).background(bg)
-                .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+                .tap(onClick)
                 .semantics { contentDescription = k.description },
             contentAlignment = Alignment.Center,
         ) {

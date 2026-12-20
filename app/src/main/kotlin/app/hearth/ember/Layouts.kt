@@ -30,11 +30,12 @@ sealed interface Act {
     data object Undo : Act
     data object Redo : Act
     data object LineEnds : Act
+    data object Settings : Act
 }
 
 enum class KStyle { Normal, Mod, On, Accent }
 
-enum class Ic { Shift, ShiftOn, CapsLock, Delete, Left, Right, Up, Down, Enter, Search, Next, Check, Edit, Copy, Cut, Paste, Undo, Redo, Lock }
+enum class Ic { Shift, ShiftOn, CapsLock, Delete, Left, Right, Up, Down, Enter, Search, Next, Check, Edit, Copy, Cut, Paste, Undo, Redo, Lock, Settings }
 
 /** One key. A key without an action is an empty gap of its width. */
 data class K(
@@ -133,7 +134,8 @@ class Kb {
                 K("Select all", Act.SelectAll, t), K("Word ‹", Act.WordLeft, t), K("Word ›", Act.WordRight, t)),
             listOf(gap(1f), K("", Act.CursorDown, 1f, Ic.Down, KStyle.Mod, "Cursor down"), gap(1f), gap(0.3f),
                 K("Undo", Act.Undo, t, Ic.Undo), K("Redo", Act.Redo, t, Ic.Redo), K("Line start / end", Act.LineEnds, t)),
-            listOf(K("ABC", Act.Letters, 1.5f, null, KStyle.Mod), K("", Act.Space, 5f, null, KStyle.Normal, "Space"),
+            listOf(K("ABC", Act.Letters, 1.5f, null, KStyle.Mod), K("Settings", Act.Settings, 1.8f, Ic.Settings, KStyle.Mod),
+                K("", Act.Space, 3.2f, null, KStyle.Normal, "Space"),
                 K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"), enterKey()),
         )
     }

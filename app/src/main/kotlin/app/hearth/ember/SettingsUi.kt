@@ -134,7 +134,7 @@ fun FocusBox(
             .onFocusChanged { focused = it.isFocused }
             .then(if (elevated || focused) Modifier.shadow(if (focused) 6.dp else 1.5.dp, shape) else Modifier)
             .clip(shape).background(bg)
-            .then(if (focused) Modifier.border(2.dp, p.accent, shape) else Modifier)
+            .then(if (focused) Modifier.border(if (bg == p.accent) 3.dp else 2.dp, if (bg == p.accent) p.text else p.accent, shape) else Modifier)
             .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         content = content,
     )
@@ -229,7 +229,17 @@ fun SegRow(title: String, desc: String?, options: List<String>, selected: Int, e
 @Composable
 private fun HintBar(hints: List<Pair<String, String>>, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        hints.forEach { (k, l) -> Hint(k, l, if (k == "B") onBack else null); Spacer(Modifier.width(10.dp)) }
+        // hints that do something are controller stops too, with the same focus ring as every other control
+        hints.forEach { (k, l) ->
+            if (k == "B") {
+                FocusBox(onBack, shape = RoundedCornerShape(50), bg = Color.Transparent, elevated = false, reveal = false) {
+                    Box(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) { Hint(k, l) }
+                }
+            } else {
+                Box(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) { Hint(k, l) }
+            }
+            Spacer(Modifier.width(8.dp))
+        }
     }
 }
 
@@ -407,7 +417,7 @@ private fun SettingsScreen(a: SettingsActivity) {
                 T("Ember settings", size = 20.sp, weight = FontWeight.Bold)
             }
             Row(Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { a.tab = (a.tab + SettingsActivity.TABS.size - 1) % SettingsActivity.TABS.size }) { Glyph("L1") }
+                Box(Modifier.tap { a.tab = (a.tab + SettingsActivity.TABS.size - 1) % SettingsActivity.TABS.size }) { Glyph("L1") }
                 SettingsActivity.TABS.forEachIndexed { i, name ->
                     val on = i == a.tab
                     FocusBox({ a.tab = i }, Modifier.height(34.dp), RoundedCornerShape(50), bg = if (on) p.accent else Color.Transparent, elevated = false) {
@@ -415,7 +425,7 @@ private fun SettingsScreen(a: SettingsActivity) {
                             color = if (on) p.onAccent else p.sub, maxLines = 1)
                     }
                 }
-                Box(Modifier.clickable(remember { MutableInteractionSource() }, null) { a.tab = (a.tab + 1) % SettingsActivity.TABS.size }) { Glyph("R1") }
+                Box(Modifier.tap { a.tab = (a.tab + 1) % SettingsActivity.TABS.size }) { Glyph("R1") }
             }
             Row(Modifier.weight(1f).padding(horizontal = 28.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 val scroll = remember(a.tab) { ScrollState(0) }

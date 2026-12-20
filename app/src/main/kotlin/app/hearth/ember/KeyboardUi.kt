@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** The buttons of the controller, already mapped to Ember's meaning (CONFIRM is A in Hearth's words). */
-enum class Pad { UP, DOWN, LEFT, RIGHT, CONFIRM, BACK, X, Y, L1, R1, L2, R2, SELECT, START }
+enum class Pad { UP, DOWN, LEFT, RIGHT, CONFIRM, BACK, X, Y, L1, R1, L2, R2, SELECT, START, SETTINGS }
 
 fun keyHeight(size: Int): Dp = when (size) { 0 -> 32.dp; 2 -> 42.dp; else -> 37.dp }
 
@@ -67,6 +67,9 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit) {
 private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Ember's settings, by touch; with the controller they are in the edit tools (Select)
+        Box(Modifier.size(32.dp).tap { onHint(Pad.SETTINGS) }, contentAlignment = Alignment.Center) { EIcon(Ic.Settings, p.sub, 18.dp) }
+        Spacer(Modifier.size(4.dp))
         if (!narrow) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (kb.password) EIcon(Ic.Lock, p.accent, 13.dp) else Box(Modifier.size(8.dp).background(p.accent, RoundedCornerShape(3.dp)))

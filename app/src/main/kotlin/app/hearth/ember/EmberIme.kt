@@ -214,6 +214,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.R2 -> if (prefs.triggersCursor) perform(Act.CursorRight)
             Pad.SELECT -> perform(Act.EditTools)
             Pad.START -> perform(Act.Enter)
+            Pad.SETTINGS -> perform(Act.Settings)
         }
     }
 
@@ -286,6 +287,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     }
 
     fun perform(a: Act) {
+        if (a == Act.Settings) {
+            requestHideSelf(0)
+            startActivity(android.content.Intent(this, SettingsActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
         val ic = currentInputConnection ?: return
         feedback(a)
         when (a) {
@@ -347,6 +353,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Act.Undo -> key(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
             Act.Redo -> key(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
             Act.LineEnds -> lineEnds()
+            Act.Settings -> {} // handled above, before the text field is needed
         }
     }
 
