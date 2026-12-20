@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-beta2
+
+- B closes the keyboard without also going back in the app underneath. Ember now keeps the release of every button it used, even after it closes.
+
 ## 0.1.0-beta1
 
 The first version.

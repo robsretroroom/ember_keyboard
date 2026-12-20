@@ -45,8 +45,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     private var view: View? = null
     private val handler = Handler(Looper.getMainLooper())
 
-    /** Buttons whose press Ember took, so their release is taken too. */
-    private val taken = HashSet<Int>()
+    /**
+     * Buttons whose press Ember took, with the press time, so their release is taken too, even after the keyboard
+     * has closed. Without this the app underneath would get the release of B or Start and go back or act on it.
+     */
+    private val taken = HashMap<Int, Long>()
     private var lastShiftAt = 0L
     private var sawTriggerKeys = false
 
@@ -104,7 +107,6 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         super.onFinishInputView(finishingInput)
         stopStick()
         if (kb.layer == Layer.LETTERS) prefs.lastKey = "${kb.row}:${kb.col}"
-        taken.clear()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
     }
 
@@ -172,19 +174,25 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         if (!isInputViewShown) return super.onKeyDown(keyCode, event)
         val p = mapPad(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2) sawTriggerKeys = true
-        taken.add(keyCode)
+        taken[keyCode] = event.downTime
         if (event.repeatCount > 0) {
             val repeats = p in setOf(Pad.UP, Pad.DOWN, Pad.LEFT, Pad.RIGHT) ||
                 (p == Pad.X && prefs.holdXRepeat) ||
                 ((p == Pad.L2 || p == Pad.R2) && prefs.triggersCursor)
             if (!repeats) return true
         }
-        pad(p)
+        // B closes the keyboard when it is let go, so the whole press stays with Ember
+        if (p != Pad.BACK || kb.layer == Layer.EDIT) pad(p)
         return true
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (taken.remove(keyCode)) return true
+        val down = taken[keyCode]
+        if (down != null && down == event.downTime) {
+            taken.remove(keyCode)
+            if (mapPad(keyCode) == Pad.BACK && kb.layer != Layer.EDIT && isInputViewShown) requestHideSelf(0)
+            return true
+        }
         return super.onKeyUp(keyCode, event)
     }
 
