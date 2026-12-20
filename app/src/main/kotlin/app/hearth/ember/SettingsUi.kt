@@ -210,12 +210,13 @@ private fun SetupScreen(a: SettingsActivity, enabled: Boolean, selected: Boolean
     LaunchedEffect(enabled, selected) { runCatching { first.requestFocus() } }
     val step = when { !enabled -> 0; !selected -> 1; else -> 2 }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val panelW = maxWidth * 0.36f
         val wide = maxWidth > 640.dp
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.weight(1f)) {
                 if (wide) {
                     Column(
-                        Modifier.width(maxWidth * 0.36f).fillMaxHeight().background(p.surface),
+                        Modifier.width(panelW).fillMaxHeight().background(p.surface),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Logo(128.dp)
