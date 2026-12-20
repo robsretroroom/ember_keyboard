@@ -226,13 +226,15 @@ fun SegRow(title: String, desc: String?, options: List<String>, selected: Int, e
     }
 }
 
+private fun hint(key: String, label: String, action: (() -> Unit)? = null): Triple<String, String, (() -> Unit)?> = Triple(key, label, action)
+
+/** The bottom bar. A hint with an action is a controller stop too, with the same focus ring as every other control. */
 @Composable
-private fun HintBar(hints: List<Pair<String, String>>, onBack: () -> Unit) {
+private fun HintBar(hints: List<Triple<String, String, (() -> Unit)?>>) {
     Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        // hints that do something are controller stops too, with the same focus ring as every other control
-        hints.forEach { (k, l) ->
-            if (k == "B") {
-                FocusBox(onBack, shape = RoundedCornerShape(50), bg = Color.Transparent, elevated = false, reveal = false) {
+        hints.forEach { (k, l, action) ->
+            if (action != null) {
+                FocusBox(action, shape = RoundedCornerShape(50), bg = Color.Transparent, elevated = false, reveal = false) {
                     Box(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) { Hint(k, l) }
                 }
             } else {
@@ -324,7 +326,7 @@ private fun SetupScreen(a: SettingsActivity, enabled: Boolean, selected: Boolean
                     if (step == 2) TryField(first)
                 }
             }
-            HintBar(listOf("A" to "Choose", "B" to "Back")) { a.onBackPressedDispatcher.onBackPressed() }
+            HintBar(listOf(hint("A", "Choose"), hint("B", "Back") { a.onBackPressedDispatcher.onBackPressed() }))
         }
     }
 }
@@ -415,6 +417,9 @@ private fun SettingsScreen(a: SettingsActivity) {
                 Logo(34.dp)
                 Spacer(Modifier.width(12.dp))
                 T("Ember settings", size = 20.sp, weight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                // settings save as they change, so leaving is only "Done"
+                Pill("Done", primary = true) { a.finish() }
             }
             Row(Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.tap { a.tab = (a.tab + SettingsActivity.TABS.size - 1) % SettingsActivity.TABS.size }) { Glyph("L1") }
@@ -439,10 +444,10 @@ private fun SettingsScreen(a: SettingsActivity) {
                         else -> AboutTab(a, first, top)
                     }
                 }
-                if (wide && a.tab == 0) Preview()
+                if (wide && a.tab == 0) Preview(a.prefs.keySize)
                 if (wide && a.tab == 2) ButtonList()
             }
-            HintBar(listOf("A" to "Change", "B" to "Back")) { a.onBackPressedDispatcher.onBackPressed() }
+            HintBar(listOf(hint("A", "Change"), hint("B", "Back") { a.onBackPressedDispatcher.onBackPressed() }, hint("Start", "Done") { a.finish() }))
         }
     }
 }
@@ -450,15 +455,21 @@ private fun SettingsScreen(a: SettingsActivity) {
 @Composable
 private fun LookTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
     val pr = a.prefs
-    val hearth = remember(a.tick) { HearthLink.read(a) }
-    val installed = remember(a.tick) { HearthLink.installed(a) }
-    val fromHearth = pr.matchHearth && hearth != null
+    val live = remember(a.tick) { HearthLink.read(a) }
+    val backup = remember(a.tick) { HearthBackup.read(a, pr) }
+    val fromHearth = pr.matchHearth && (live != null || backup != null)
     val desc = when {
-        hearth != null -> "Use Hearth’s theme and accent colour"
-        installed -> "This Hearth can’t share its colours yet. Ember uses its own until Hearth is updated."
-        else -> "Hearth isn’t installed, so Ember uses its own colours"
+        live != null -> "Uses Hearth’s theme and accent colour"
+        backup != null -> "Uses Hearth’s colours from its backup of ${HearthBackup.label(backup.name)}"
+        pr.hearthFolder.isNotEmpty() -> "No Hearth backup in that folder yet. Make one in Hearth’s settings, under Backup."
+        else -> "Choose Hearth’s folder below, and Ember reads Hearth’s colours from its newest backup"
     }
     ToggleRow("Match Hearth", desc, pr.matchHearth, first, top) { pr.matchHearth = it; a.refresh() }
+    ActionRow(
+        "Hearth’s folder",
+        if (pr.hearthFolder.isEmpty()) "Pick Documents/Hearth. Ember can read that folder and nothing else."
+        else "Documents/Hearth is picked. A new backup in Hearth updates Ember’s colours.",
+    ) { a.pickHearthFolder() }
     SegRow("Theme", null, listOf("Light", "Dark", "AMOLED"), pr.themeIndex, enabled = !fromHearth) { pr.themeIndex = it; a.refresh() }
     AccentRow(pr.accent, enabled = !fromHearth) { pr.accent = it; a.refresh() }
     SegRow("Key size", null, listOf("Small", "Medium", "Large"), pr.keySize) { pr.keySize = it; a.refresh() }
@@ -520,12 +531,12 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
 @Composable
 private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
     val pr = a.prefs
-    val hearth = remember(a.tick) { HearthLink.read(a) }
+    val hearth = remember(a.tick) { HearthLink.read(a) ?: HearthBackup.read(a, pr)?.look }
     val desc = when (pr.buttonLayout) {
         1 -> "Switch layout: confirm is the right button"
         2 -> "Xbox layout: confirm is the bottom button"
         else -> if (hearth != null) "Same as Hearth: " + (if (hearth.nintendo) "Switch layout, confirm on the right" else "Xbox layout, confirm at the bottom")
-        else "Hearth can’t share it yet: Xbox layout, confirm at the bottom"
+        else "Hearth’s layout is unknown until you pick Hearth’s folder (Look tab): Xbox layout for now"
     }
     SegRow("Button layout", desc, listOf("Hearth", "Switch", "Xbox"), pr.buttonLayout, focusRequester = first, onFocus = top) { pr.buttonLayout = it; a.refresh() }
     ActionRow("Find my confirm button", "Press the button you use to confirm, and Ember sets the layout") {
@@ -561,7 +572,7 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit
 }
 
 @Composable
-private fun Preview() {
+private fun Preview(keySize: Int) {
     val p = LocalPal.current
     Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         T("PREVIEW", size = 11.sp, color = p.sub, weight = FontWeight.SemiBold)
@@ -574,11 +585,11 @@ private fun Preview() {
             )
             rows.forEachIndexed { r, keys ->
                 Row(Modifier.fillMaxWidth()) {
-                    keys.forEachIndexed { c, k -> KeyCap(k, r == 1 && c == 2, 36.dp, Modifier.weight(k.w)) {} }
+                    keys.forEachIndexed { c, k -> KeyCap(k, r == 1 && c == 2, keyHeight(keySize), Modifier.weight(k.w)) {} }
                 }
             }
         }
-        T("Theme and accent come from Hearth while Match Hearth is on. Turn it off to pick your own.", size = 12.sp, color = p.sub, lineHeight = 17.sp)
+        T("Shown at the key size you chose. Theme and accent come from Hearth while Match Hearth is on; turn it off to pick your own.", size = 12.sp, color = p.sub, lineHeight = 17.sp)
     }
 }
 

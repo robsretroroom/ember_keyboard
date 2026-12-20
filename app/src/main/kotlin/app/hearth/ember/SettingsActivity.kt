@@ -9,6 +9,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,8 +52,25 @@ class SettingsActivity : ComponentActivity() {
     }
 
     fun refresh() {
+        HearthBackup.read(this, prefs, force = true)
         look = resolveLook(this, prefs)
         tick++
+    }
+
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            prefs.hearthFolder = uri.toString()
+            HearthBackup.forget()
+            refresh()
+        }
+    }
+
+    /** Android's folder picker, opened at Documents/Hearth. Ember can then read that folder and nothing else. */
+    fun pickHearthFolder() {
+        try { folderPicker.launch(HearthBackup.initialFolder) } catch (_: Exception) {
+            Toast.makeText(this, "No folder picker on this device", Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun openKeyboardSettings() {
@@ -97,6 +115,11 @@ class SettingsActivity : ComponentActivity() {
             )
             back -> {
                 if (event.action == KeyEvent.ACTION_UP) onBackPressedDispatcher.onBackPressed()
+                return true
+            }
+            // Start closes the settings from anywhere, like Done
+            KeyEvent.KEYCODE_BUTTON_START -> {
+                if (event.action == KeyEvent.ACTION_UP) finish()
                 return true
             }
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> {

@@ -40,6 +40,9 @@ class Prefs(ctx: Context) {
 
     var setupDone by bool("setupDone", false)
 
+    /** The Documents/Hearth folder the player picked, as a document tree address; "" until picked. */
+    var hearthFolder by str("hearthFolder", "")
+
     var theme: ThemeMode
         get() = ThemeMode.entries.getOrElse(themeIndex) { ThemeMode.DARK }
         set(v) { themeIndex = v.ordinal }
@@ -104,7 +107,8 @@ object HearthLink {
 data class Look(val pal: Pal, val nintendo: Boolean, val fromHearth: Boolean)
 
 fun resolveLook(ctx: Context, prefs: Prefs): Look {
-    val h = if (prefs.matchHearth || prefs.buttonLayout == 0) HearthLink.read(ctx) else null
+    // Hearth itself when it can share its look, otherwise Hearth's newest backup
+    val h = if (prefs.matchHearth || prefs.buttonLayout == 0) HearthLink.read(ctx) ?: HearthBackup.read(ctx, prefs)?.look else null
     val useHearthLook = prefs.matchHearth && h != null
     val theme = if (useHearthLook) h!!.theme else prefs.theme
     val accent = if (useHearthLook) h!!.accent else prefs.accent

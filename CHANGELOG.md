@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-beta5
+
+- Match Hearth reads Hearth's theme, accent and button layout from Hearth's newest backup. Pick Documents/Hearth once in Settings, Look; Ember can read that folder and nothing else.
+- The preview on the Look page shows the key size you chose.
+- Leaving the settings: a Done button at the top right, and Start closes them from anywhere (shown in the bottom bar). Everything saves as you change it.
+
 ## 0.1.0-beta4
 
 - Ember's settings from the keyboard: a Settings key in the edit tools (Select), and a gear to tap in the keyboard's bottom bar.
