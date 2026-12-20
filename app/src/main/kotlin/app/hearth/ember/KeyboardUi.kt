@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -56,15 +57,15 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                         pad -> (h * 5) / 4
                         else -> h
                     }
-                    if (r == 0 && accents != null) {
-                        // the accents of the held letter take the place of the number row
+                    // the accents of the held letter take the place of the number row. Written as if/else: a jump out of
+                    // this loop (return@forEachIndexed) makes Compose crash when the row appears or goes away.
+                    if (r == 0 && accents != null) key("accents") {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                             accents.forEachIndexed { i, v ->
                                 KeyCap(K(v, Act.Text(v), 1f, null, KStyle.On), i == kb.accentIndex, rowH, Modifier.widthIn(min = 44.dp, max = 64.dp).weight(1f, fill = false)) { onAccent(i) }
                             }
                         }
-                        return@forEachIndexed
-                    }
+                    } else key(r) {
                     // a number pad as wide as the letters would have keys far too wide to read at a glance
                     Row((if (pad) Modifier.widthIn(max = 560.dp) else Modifier).fillMaxWidth().align(Alignment.CenterHorizontally)) {
                         keys.forEachIndexed { c, k ->
@@ -74,6 +75,7 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                                 onHold = if (accentsOf(k.label) != null) ({ onHold(r, c) }) else null,
                             ) { onKey(r, c) }
                         }
+                    }
                     }
                 }
                 if (kb.showHints) HintBar(kb, narrow, onHint)
