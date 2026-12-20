@@ -311,8 +311,6 @@ private fun TopTab(name: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Page(a: SettingsActivity, first: FocusRequester, modifier: Modifier) {
     val scroll = remember(a.tab) { ScrollState(0) }
-    // the settings live outside Compose: reading tick redraws the page after every change
-    @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val top = rememberToTop(scroll)
     Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (a.tab) {
@@ -361,6 +359,8 @@ private fun noHearth(what: String) =
 
 @Composable
 private fun LookTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+    // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
+    @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
     val match = pr.matchHearth
     val missing = remember(a.tick) { HearthTheme.status == HearthTheme.Status.MISSING }
@@ -452,6 +452,8 @@ private fun Swatch(c: Color, selected: Boolean, enabled: Boolean, onClick: () ->
 
 @Composable
 private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+    // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
+    @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
     ToggleRow("Capital letter at the start of a sentence", "Shift turns on by itself where a sentence begins", pr.autoCaps, first, top) { pr.autoCaps = it; a.refresh() }
     ToggleRow("Double space types a period", "Space twice after a word adds “. ”", pr.doubleSpace) { pr.doubleSpace = it; a.refresh() }
@@ -460,6 +462,8 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
 
 @Composable
 private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+    // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
+    @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
     val l = a.look
     val status = remember(a.tick) { HearthTheme.status }
@@ -489,6 +493,8 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () ->
 
 @Composable
 private fun FeelTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+    // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
+    @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
     ToggleRow("Vibrate on each key", null, pr.haptics, first, top) { pr.haptics = it; a.refresh() }
     ToggleRow("Key click sound", "Uses Android’s keyboard sounds", pr.clickSound) { pr.clickSound = it; a.refresh() }
@@ -496,6 +502,8 @@ private fun FeelTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit)
 
 @Composable
 private fun AboutTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+    // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
+    @Suppress("UNUSED_VARIABLE") val tick = a.tick
     InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", first, top)
     val licences = remember { FocusRequester() }
     ActionRow("Licences", "The full licence text and notices", licences) { a.licences = true }
