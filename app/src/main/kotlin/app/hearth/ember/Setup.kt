@@ -206,8 +206,8 @@ private fun Welcome(a: SettingsActivity, wide: Boolean) {
         T("Ember has no internet access, so nothing you type can leave your device.", size = 13.sp, color = p.sub, lineHeight = 18.sp)
         Pill("Get started", primary = true, focusRequester = first) { a.next() }
     }
-    if (wide) Row(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(0.36f).fillMaxHeight().background(p.surface), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    if (wide) Row(Modifier.fillMaxSize().padding(start = 20.dp, top = 20.dp, bottom = 4.dp)) {
+        Column(Modifier.weight(0.36f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(p.surface), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Logo(128.dp)
             Spacer(Modifier.height(16.dp))
             T("Ember", size = 26.sp, weight = FontWeight.Bold)

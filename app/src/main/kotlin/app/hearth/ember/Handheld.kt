@@ -31,7 +31,22 @@ private class P3(val x: Float, val y: Float, val z: Float = 0f)
  * The tour's handheld, drawn at an angle: a slim device of no particular make, 440 units wide, that leans towards the
  * player. Its buttons carry no letters, because those differ between devices; the labels of the tour name them.
  */
+/** The colours of the device: a dark one for dark themes, a light grey one with dark buttons for light themes. */
+private class Shell(
+    val back: List<Color>, val body: Color, val edge: Color, val shoulderSide: Color, val shoulderTop: Color,
+    val side: Color, val cap: Color, val socket: Color, val stickRim: Color, val stickTop: Color, val stickDip: Color,
+) {
+    companion object {
+        private fun ramp(a: Long, b: Long) = (0..8).map { i -> androidx.compose.ui.graphics.lerp(Color(a), Color(b), i / 8f) }
+        val DARK = Shell(ramp(0xFF1E222A, 0xFF424955), Color(0xFF353B46), Color(0xFF5A616E), Color(0xFF15181D), Color(0xFF5B6371),
+            Color(0xFF0E1013), Color(0xFF1C1F25), Color(0xFF14161A), Color(0xFF22262D), Color(0xFF454B57), Color(0xFF3A3F49))
+        val LIGHT = Shell(ramp(0xFF8E949E, 0xFFC3C8D0), Color(0xFFD6DAE1), Color(0xFFA9AFB9), Color(0xFF8E949E), Color(0xFFEDEFF3),
+            Color(0xFF15181C), Color(0xFF30353D), Color(0xFFB7BCC5), Color(0xFF22262D), Color(0xFF454B57), Color(0xFF3A3F49))
+    }
+}
+
 class Handheld(pitch: Float, private val k: Float, private val cx: Float, private val cy: Float) {
+    private var sh = Shell.DARK
     private val s = sin(pitch * PI / 180).toFloat()
     private val c = cos(pitch * PI / 180).toFloat()
 
@@ -64,10 +79,10 @@ class Handheld(pitch: Float, private val k: Float, private val cx: Float, privat
     /** A button: its side, then its top. A lit side is the accent colour with a shadow over it. */
     private fun DrawScope.raised(height: Int, lit: Boolean, accent: Color, shape: (Float) -> List<P3>) {
         for (z in 0 until height step 2) {
-            fill(shape(z.toFloat()), if (lit) accent else SIDE)
+            fill(shape(z.toFloat()), if (lit) accent else sh.side)
             if (lit) fill(shape(z.toFloat()), SHADE)
         }
-        fill(shape(height.toFloat()), if (lit) accent else CAP)
+        fill(shape(height.toFloat()), if (lit) accent else sh.cap)
     }
 
     private fun DrawScope.label(x: Float, y: Float, text: String, size: Float, color: Color) {
@@ -90,13 +105,14 @@ class Handheld(pitch: Float, private val k: Float, private val cx: Float, privat
     }
 
     fun draw(scope: DrawScope, lit: Set<Part>, p: Pal, caps: Boolean) = with(scope) {
+        sh = if (p.dark) Shell.DARK else Shell.LIGHT
         // the body, from the back to the front
-        for (i in 0..8) fill(round(-220f, -88f, 220f, 88f, 42f, -32f + 4 * i), BACK[i])
+        for (i in 0..8) fill(round(-220f, -88f, 220f, 88f, 42f, -32f + 4 * i), sh.back[i])
         shoulder(Part.L2 in lit, p.accent, -200f, -130f, -40f, -19f, -95f)
         shoulder(Part.R2 in lit, p.accent, 130f, 200f, -40f, -19f, -95f)
         shoulder(Part.L1 in lit, p.accent, -208f, -112f, -16f, -3f, -92f)
         shoulder(Part.R1 in lit, p.accent, 112f, 208f, -16f, -3f, -92f)
-        fill(round(-220f, -88f, 220f, 88f, 42f), Color(0xFF353B46), Color(0xFF5A616E))
+        fill(round(-220f, -88f, 220f, 88f, 42f), sh.body, sh.edge)
         screen(p, caps)
 
         val cross = listOf(-7 to -22, 7 to -22, 7 to -7, 22 to -7, 22 to 7, 7 to 7, 7 to 22, -7 to 22, -7 to 7, -22 to 7, -22 to -7, -7 to -7)
@@ -113,23 +129,23 @@ class Handheld(pitch: Float, private val k: Float, private val cx: Float, privat
         for (i in 0..7) {
             val y = -58f + (top + 58f) * i / 7
             val shape = round(x0, z0, x1, z1, 6.5f).map { P3(it.x, y, it.y) }
-            if (i == 7) fill(shape, if (lit) accent else Color(0xFF5B6371))
+            if (i == 7) fill(shape, if (lit) accent else sh.shoulderTop)
             else {
-                fill(shape, if (lit) accent else Color(0xFF15181D))
+                fill(shape, if (lit) accent else sh.shoulderSide)
                 if (lit) fill(shape, SHADE)
             }
         }
     }
 
     private fun DrawScope.stick(x: Float, lit: Boolean, accent: Color) {
-        fill(circle(x, 36f, 23f), SOCKET)
-        for (z in 0 until 10 step 2) fill(circle(x, 36f, 11f, z.toFloat()), SIDE)
+        fill(circle(x, 36f, 23f), sh.socket)
+        for (z in 0 until 10 step 2) fill(circle(x, 36f, 11f, z.toFloat()), sh.side)
         for (z in listOf(10f, 12f)) {
-            fill(circle(x, 36f, 16f, z), if (lit) accent else Color(0xFF22262D))
+            fill(circle(x, 36f, 16f, z), if (lit) accent else sh.stickRim)
             if (lit) fill(circle(x, 36f, 16f, z), SHADE)
         }
-        fill(circle(x, 36f, 16f, 14f), if (lit) accent else Color(0xFF454B57))
-        fill(circle(x, 36f, 11f, 14f), if (lit) Color(0x24000000) else Color(0xFF3A3F49))
+        fill(circle(x, 36f, 16f, 14f), if (lit) accent else sh.stickTop)
+        fill(circle(x, 36f, 11f, 14f), if (lit) Color(0x24000000) else sh.stickDip)
     }
 
     /** Ember on the screen, in the colours of the theme. */
@@ -158,11 +174,7 @@ class Handheld(pitch: Float, private val k: Float, private val cx: Float, privat
     }
 
     private companion object {
-        val SIDE = Color(0xFF0E1013)
-        val CAP = Color(0xFF1C1F25)
-        val SOCKET = Color(0xFF14161A)
         val SHADE = Color(0x66000000)
-        val BACK = (0..8).map { i -> androidx.compose.ui.graphics.lerp(Color(0xFF1E222A), Color(0xFF424955), i / 8f) }
     }
 }
 

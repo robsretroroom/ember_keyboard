@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,7 +110,8 @@ fun Modifier.reveal(onFocus: () -> Unit = {}): Modifier = composed {
 @Composable
 fun rememberToTop(scroll: ScrollState): () -> Unit {
     val scope = rememberCoroutineScope()
-    return remember(scroll) { { scope.launch { scroll.animateScrollTo(0) } } }
+    // a frame later, so it takes over from the scroll that brings the focused row into view, instead of both stopping halfway
+    return remember(scroll) { { scope.launch { delay(32); scroll.animateScrollTo(0) } } }
 }
 
 /** A focusable surface: the accent ring shows the controller focus, as in Hearth. */
@@ -133,7 +135,8 @@ fun FocusBox(
             .then(if (reveal) Modifier.reveal(onFocus) else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
-            .then(if (elevated || focused) Modifier.shadow(if (focused) 6.dp else 1.5.dp, shape) else Modifier)
+            // a shadow under a see-through surface shows through it as a grey frame, so only solid surfaces get one
+            .then(if ((elevated || focused) && bg.alpha == 1f) Modifier.shadow(if (focused) 6.dp else 1.5.dp, shape) else Modifier)
             .clip(shape).background(bg)
             .then(if (focused) Modifier.border(if (bg == p.accent) 3.dp else 2.dp, if (bg == p.accent) p.text else p.accent, shape) else Modifier)
             .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
@@ -259,7 +262,7 @@ private fun SettingsScreen(a: SettingsActivity) {
             Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Logo(34.dp)
                 Spacer(Modifier.width(12.dp))
-                T("Ember settings", Modifier.weight(1f), size = 20.sp, weight = FontWeight.Bold, maxLines = 1)
+                T("Settings", Modifier.weight(1f), size = 20.sp, weight = FontWeight.Bold, maxLines = 1)
                 // settings save as they change, so leaving is only "Done"
                 Pill("Done", primary = true) { a.finish() }
             }
@@ -280,7 +283,7 @@ private fun SettingsScreen(a: SettingsActivity) {
             val l = a.look
             val page = if (wide) listOf(hint("L1+R1", "Page")) else emptyList()
             HintBar(
-                listOf(hint(l.letter(Pad.CONFIRM), "Change"), hint(l.letter(Pad.BACK), "Back") { a.onBackPressedDispatcher.onBackPressed() }) +
+                listOf(hint(l.letter(Pad.CONFIRM), "Choose"), hint(l.letter(Pad.BACK), "Back") { a.onBackPressedDispatcher.onBackPressed() }) +
                     page + hint("Start", "Done") { a.finish() },
             )
         }
@@ -308,6 +311,8 @@ private fun TopTab(name: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Page(a: SettingsActivity, first: FocusRequester, modifier: Modifier) {
     val scroll = remember(a.tab) { ScrollState(0) }
+    // the settings live outside Compose: reading tick redraws the page after every change
+    @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val top = rememberToTop(scroll)
     Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (a.tab) {

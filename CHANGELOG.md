@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1
+
+Kindling: Hearth, Cauldron and Ember now share one look.
+
+- The switches on the Typing, Controller and Sound & feel pages change again when you press them, the key click sound too.
+- The focus ring on the settings pages and in the choices no longer has a grey frame inside it, in light and in dark.
+- A settings page opens at its top again, instead of with its first row cut off.
+- The handheld in the setup and the tour is light grey in light themes.
+- The settings are called "Settings", as in Hearth, and the hint says "Choose" instead of "Change".
+- The welcome page shows the logo on a rounded card instead of a grey block.
+
 ## 0.2.0
 
 Kindling: Hearth, Cauldron and Ember now share one look.
