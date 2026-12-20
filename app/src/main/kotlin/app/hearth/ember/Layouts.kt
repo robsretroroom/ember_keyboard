@@ -1,0 +1,197 @@
+package app.hearth.ember
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlin.math.abs
+
+/** What a key does. */
+sealed interface Act {
+    data class Text(val s: String) : Act
+    data object Shift : Act
+    data object Delete : Act
+    data object Space : Act
+    data object Enter : Act
+    data object Symbols : Act
+    data object Letters : Act
+    data object EditTools : Act
+    data object CursorLeft : Act
+    data object CursorRight : Act
+    data object CursorUp : Act
+    data object CursorDown : Act
+    data object SelectToggle : Act
+    data object Copy : Act
+    data object Cut : Act
+    data object Paste : Act
+    data object SelectAll : Act
+    data object WordLeft : Act
+    data object WordRight : Act
+    data object Undo : Act
+    data object Redo : Act
+    data object LineEnds : Act
+}
+
+enum class KStyle { Normal, Mod, On, Accent }
+
+enum class Ic { Shift, ShiftOn, CapsLock, Delete, Left, Right, Up, Down, Enter, Search, Next, Check, Edit, Copy, Cut, Paste, Undo, Redo, Lock }
+
+/** One key. A key without an action is an empty gap of its width. */
+data class K(
+    val label: String,
+    val act: Act?,
+    val w: Float = 1f,
+    val icon: Ic? = null,
+    val style: KStyle = KStyle.Normal,
+    val description: String = label,
+)
+
+enum class Layer { LETTERS, SYMBOLS, EDIT }
+enum class ShiftState { OFF, AUTO, ONCE, LOCK }
+
+/** The Enter key for the field being typed into: its label, icon and editor action (null types a new line). */
+data class EnterInfo(val label: String, val icon: Ic, val action: Int?)
+
+private fun gap(w: Float) = K("", null, w)
+private fun chars(s: String) = s.map { K(it.toString(), Act.Text(it.toString())) }
+
+/**
+ * Everything the keyboard shows and where the controller focus is.
+ * The keys are rows of weighted keys; up and down go to the key whose centre is closest.
+ */
+class Kb {
+    var layer by mutableStateOf(Layer.LETTERS)
+    var shift by mutableStateOf(ShiftState.OFF)
+    var row by mutableIntStateOf(2)
+    var col by mutableIntStateOf(5)
+    var selecting by mutableStateOf(false)
+    var enter by mutableStateOf(EnterInfo("Enter", Ic.Enter, null))
+    var password by mutableStateOf(false)
+    var webField by mutableStateOf(false)
+    var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), nintendo = false, fromHearth = false))
+    var keySize by mutableIntStateOf(1)
+    var showHints by mutableStateOf(true)
+
+    fun rows(): List<List<K>> = when (layer) {
+        Layer.LETTERS -> letters()
+        Layer.SYMBOLS -> symbols()
+        Layer.EDIT -> edit()
+    }
+
+    private fun enterKey() = K(enter.label, Act.Enter, 2f, enter.icon, KStyle.Accent)
+    private fun editKey() = K("", Act.EditTools, 1f, Ic.Edit, KStyle.Mod, "Edit tools")
+    private fun arrows() = listOf(
+        K("", Act.CursorLeft, 1f, Ic.Left, KStyle.Mod, "Cursor left"),
+        K("", Act.CursorRight, 1f, Ic.Right, KStyle.Mod, "Cursor right"),
+    )
+
+    private fun letters(): List<List<K>> {
+        val upper = shift != ShiftState.OFF
+        fun ls(s: String) = s.map { val c = if (upper) it.uppercaseChar() else it; K(c.toString(), Act.Text(c.toString())) }
+        val shiftKey = when (shift) {
+            ShiftState.OFF -> K("", Act.Shift, 1.5f, Ic.Shift, KStyle.Mod, "Shift")
+            ShiftState.LOCK -> K("", Act.Shift, 1.5f, Ic.CapsLock, KStyle.On, "Caps lock")
+            else -> K("", Act.Shift, 1.5f, Ic.ShiftOn, KStyle.On, "Shift")
+        }
+        return listOf(
+            chars("1234567890"),
+            ls("qwertyuiop"),
+            listOf(gap(0.5f)) + ls("asdfghjkl") + gap(0.5f),
+            listOf(shiftKey) + ls("zxcvbnm") + K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
+            listOf(
+                K("?123", Act.Symbols, 1.5f, null, KStyle.Mod),
+                editKey(),
+                K(",", Act.Text(",")),
+                K("", Act.Space, 4f, null, KStyle.Normal, "Space"),
+                K(".", Act.Text(".")),
+            ) + arrows() + enterKey(),
+        )
+    }
+
+    private fun symbols(): List<List<K>> = listOf(
+        chars("1234567890"),
+        chars("@#\$_&-+()/"),
+        listOf(gap(0.5f)) + chars("*\"':;!?=%") + gap(0.5f),
+        chars("~`|\\[]{}<>") + K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
+        listOf(
+            K("ABC", Act.Letters, 1.5f, null, KStyle.On),
+            editKey(),
+            K(",", Act.Text(",")),
+            K("", Act.Space, 4f, null, KStyle.Normal, "Space"),
+            if (webField) K(".com", Act.Text(".com"), 1.4f) else K(".", Act.Text(".")),
+        ) + arrows() + enterKey(),
+    )
+
+    private fun edit(): List<List<K>> {
+        val t = 2.2f
+        return listOf(
+            listOf(gap(1f), K("", Act.CursorUp, 1f, Ic.Up, KStyle.Mod, "Cursor up"), gap(1f), gap(0.3f),
+                K("Copy", Act.Copy, t, Ic.Copy), K("Cut", Act.Cut, t, Ic.Cut), K("Paste", Act.Paste, t, Ic.Paste)),
+            listOf(K("", Act.CursorLeft, 1f, Ic.Left, KStyle.Mod, "Cursor left"),
+                K("Select", Act.SelectToggle, 1f, null, if (selecting) KStyle.On else KStyle.Mod),
+                K("", Act.CursorRight, 1f, Ic.Right, KStyle.Mod, "Cursor right"), gap(0.3f),
+                K("Select all", Act.SelectAll, t), K("Word ‹", Act.WordLeft, t), K("Word ›", Act.WordRight, t)),
+            listOf(gap(1f), K("", Act.CursorDown, 1f, Ic.Down, KStyle.Mod, "Cursor down"), gap(1f), gap(0.3f),
+                K("Undo", Act.Undo, t, Ic.Undo), K("Redo", Act.Redo, t, Ic.Redo), K("Line start / end", Act.LineEnds, t)),
+            listOf(K("ABC", Act.Letters, 1.5f, null, KStyle.Mod), K("", Act.Space, 5f, null, KStyle.Normal, "Space"),
+                K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"), enterKey()),
+        )
+    }
+
+    fun focused(): K? = rows().getOrNull(row)?.getOrNull(col)
+
+    private fun center(r: List<K>, i: Int): Float {
+        val total = r.sumOf { it.w.toDouble() }.toFloat()
+        var before = 0f
+        for (j in 0 until i) before += r[j].w
+        return (before + r[i].w / 2f) / total
+    }
+
+    /** Move the focus; returns false when there is nowhere to go. */
+    fun move(dx: Int, dy: Int): Boolean {
+        val rs = rows()
+        if (dy != 0) {
+            val target = row + dy
+            if (target !in rs.indices) return false
+            val x = center(rs[row], col.coerceIn(0, rs[row].size - 1))
+            col = nearest(rs[target], x)
+            row = target
+            return true
+        }
+        val r = rs[row]
+        var c = col
+        repeat(r.size) {
+            c = (c + dx + r.size) % r.size
+            if (r[c].act != null) { col = c; return true }
+        }
+        return false
+    }
+
+    private fun nearest(r: List<K>, x: Float): Int {
+        var best = 0
+        var bestD = Float.MAX_VALUE
+        r.forEachIndexed { i, k ->
+            if (k.act == null) return@forEachIndexed
+            val d = abs(center(r, i) - x)
+            if (d < bestD) { bestD = d; best = i }
+        }
+        return best
+    }
+
+    /** After the layer changes, keep the focus at about the same place, on a real key. */
+    fun clampFocus() {
+        val rs = rows()
+        val oldRow = rs.getOrNull(row)
+        row = row.coerceIn(0, rs.size - 1)
+        val x = if (oldRow != null && col in oldRow.indices) center(oldRow, col) else 0.5f
+        col = nearest(rs[row], x)
+    }
+
+    /** Focus the letters key with this label, such as "g". */
+    fun focusLetter(label: String) {
+        val rs = letters()
+        rs.forEachIndexed { r, keys ->
+            keys.forEachIndexed { c, k -> if (k.label.equals(label, ignoreCase = true) && k.act != null) { row = r; col = c; return } }
+        }
+    }
+}

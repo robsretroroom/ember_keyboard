@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo A: a glowing coal with two sparks. The keycap is the icon's background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group
+        android:pivotX="50"
+        android:pivotY="48"
+        android:scaleX="0.62"
+        android:scaleY="0.62"
+        android:translateY="2">
+        <path
+            android:fillColor="#FF7A45"
+            android:pathData="M24,66 L31,47 L52,38 L74,46 L77,64 L58,76 L36,76 Z" />
+        <path
+            android:fillColor="#FFB454"
+            android:pathData="M41,59 L46,50 L57,47 L64,55 L56,63 Z" />
+        <path
+            android:fillColor="#FFB454"
+            android:pathData="M61,27 A5,5 0 1,0 71,27 A5,5 0 1,0 61,27 Z" />
+        <path
+            android:fillColor="#FFB454"
+            android:pathData="M75,20 A3,3 0 1,0 81,20 A3,3 0 1,0 75,20 Z" />
+    </group>
+</vector>
