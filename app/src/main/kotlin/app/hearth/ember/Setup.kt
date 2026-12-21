@@ -358,7 +358,7 @@ private val shortcutTour = TourPage(
     setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), 50f, true,
     listOf(
         Item("L1", "Capital letter", "Twice for caps lock"), Item("R1", "Symbols", "R1 again for letters"), Item("L2+R2", "Move the cursor", "One letter at a time"),
-        Item("Select", "Edit tools", "On the next page"), Item("Start", "Enter", "Or Search, Next, Done"),
+        Item("Select", "Edit tools", "On the next page"), Item("Start", "Enter", "Or Search, Go, Done"),
     ),
 ) { s, pitch, show -> ShortcutCallouts(s, pitch, show) }
 
@@ -549,7 +549,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         Column {
             TourTitle(3, "Fix text with Select")
             Spacer(Modifier.height(6.dp))
-            T("Press Select to open the edit tools. Select, copy, cut, paste, undo, or jump by word. Select or ${a.look.letter(Pad.BACK)} brings the letters back.", size = 14.sp, color = p.sub, lineHeight = 20.sp)
+            T("Press Select to open the edit tools. Select, copy, cut, paste, undo, jump by word, or move to the next field of a form (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back.", size = 14.sp, color = p.sub, lineHeight = 20.sp)
         }
     }
     val sample: @Composable () -> Unit = {

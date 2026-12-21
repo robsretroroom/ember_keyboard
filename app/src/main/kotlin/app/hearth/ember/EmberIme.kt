@@ -171,8 +171,9 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             action == EditorInfo.IME_ACTION_SEARCH -> EnterInfo("Search", Ic.Search, action)
             action == EditorInfo.IME_ACTION_GO -> EnterInfo("Go", Ic.Next, action)
             action == EditorInfo.IME_ACTION_SEND -> EnterInfo("Send", Ic.Next, action)
-            action == EditorInfo.IME_ACTION_NEXT -> EnterInfo("Next", Ic.Next, action)
-            action == EditorInfo.IME_ACTION_PREVIOUS -> EnterInfo("Back", Ic.Left, action)
+            // "Next" and "Back" only move between fields, which the field keys (L3, R3) do now; Enter sends the form,
+            // as a real Enter key does in a browser. In an app that does not send forms it still moves to the next field.
+            action == EditorInfo.IME_ACTION_NEXT || action == EditorInfo.IME_ACTION_PREVIOUS -> EnterInfo("Enter", Ic.Enter, null)
             action == EditorInfo.IME_ACTION_DONE -> EnterInfo("Done", Ic.Check, action)
             else -> EnterInfo("Enter", Ic.Enter, null)
         }
@@ -198,6 +199,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             KeyEvent.KEYCODE_BUTTON_R2 -> Pad.R2
             KeyEvent.KEYCODE_BUTTON_SELECT -> Pad.SELECT
             KeyEvent.KEYCODE_BUTTON_START -> Pad.START
+            KeyEvent.KEYCODE_BUTTON_THUMBL -> Pad.L3
+            KeyEvent.KEYCODE_BUTTON_THUMBR -> Pad.R3
             else -> null
         }
     }
@@ -307,10 +310,31 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS) Act.Letters else Act.Symbols)
             Pad.L2 -> if (prefs.triggersCursor) perform(Act.CursorLeft)
             Pad.R2 -> if (prefs.triggersCursor) perform(Act.CursorRight)
+            Pad.L3 -> perform(Act.FieldBack)
+            Pad.R3 -> perform(Act.FieldNext)
             Pad.SELECT -> perform(Act.EditTools)
             Pad.START -> perform(Act.Enter)
             Pad.SETTINGS -> perform(Act.Settings)
         }
+    }
+
+    /**
+     * Moves to the next or previous field of a form. Where the app says it has one, Ember asks the app; otherwise
+     * (browsers, for example) it presses Tab or Shift+Tab, which moves between fields everywhere.
+     */
+    private fun field(next: Boolean) {
+        val ic = currentInputConnection ?: return
+        val opts = currentInputEditorInfo?.imeOptions ?: 0
+        val action = if (next) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_PREVIOUS
+        val flag = if (next) EditorInfo.IME_FLAG_NAVIGATE_NEXT else EditorInfo.IME_FLAG_NAVIGATE_PREVIOUS
+        if ((opts and flag) != 0 || (opts and EditorInfo.IME_MASK_ACTION) == action) {
+            ic.performEditorAction(action)
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        val meta = if (next) 0 else KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, meta))
+        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB, 0, meta))
     }
 
     // ---------------------------------------------------------------- moving
@@ -469,6 +493,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Act.SelectAll -> ic.performContextMenuAction(android.R.id.selectAll)
             Act.WordLeft -> wordMove(-1)
             Act.WordRight -> wordMove(1)
+            Act.FieldNext -> field(true)
+            Act.FieldBack -> field(false)
             Act.Undo -> key(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
             Act.Redo -> key(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
             Act.LineEnds -> lineEnds()

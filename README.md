@@ -19,14 +19,15 @@ The layout is English QWERTY. Hold a letter for its accents, such as ä, ö, ü,
 | L1 | Shift (twice for caps lock) | |
 | R1 | Symbols / letters | |
 | L2 / R2 | Move the cursor | Move the cursor |
+| L3 / R3 (press the sticks) | Previous / next field of a form | Previous / next field of a form |
 | Select | Edit tools | Back to the letters |
-| Start | Enter, Search, Next or Done | Enter, Search, Next or Done |
+| Start | Enter, Search, Go or Done (in a form Enter sends it) | Enter, Search, Go or Done |
 
 Holding the D-pad or the stick moves faster the longer you hold it, and the stick moves faster the further you tilt it. Up from the top row goes to the bottom one. Both can be turned off under Controller.
 
 If you confirm with B, the pairs A and B, and X and Y, swap places. The setup asks once, and the hints on the keyboard then show the letters of your device.
 
-The edit tools move the cursor, select text, jump by word, copy, cut, paste, undo and redo.
+The edit tools move the cursor, select text, jump by word, copy, cut, paste, undo and redo, and move between the fields of a form ("‹ Field" and "Field ›").
 
 ## Private by design
 
