@@ -164,7 +164,8 @@ class SettingsActivity : ComponentActivity() {
         step = before
     }
 
-    fun skipTour() = go(SetupStep.TRY)
+    // skipping leaves out the practice field as well: from the settings it goes back there, in the setup on to the last page
+    fun skipTour() = if (fromSettings) openSettings() else go(SetupStep.READY)
 
     /** For the setup without a controller. */
     fun onlyTouch() = if (fromSettings) openSettings() else go(SetupStep.TOUR_TYPE)
