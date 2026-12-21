@@ -1,0 +1,47 @@
+package app.hearth.ember.firelight
+
+import androidx.compose.ui.unit.dp
+
+// Firelight kit, part 1 of 6: the numbers.
+// These six files (FireSpec, FirePalette, FireFocus, FireSurfaces, FireHints, FireMarks) are the same in Hearth, Cauldron,
+// Ember and Wildfire; only the package line differs. Change them in Hearth first, copy them to the other three apps
+// unchanged and raise VERSION. tools/check-firelight.sh fails the build of an app whose copy differs from Hearth's.
+
+/** The measurements of the Firelight design, shared by all four apps. */
+object FireSpec {
+    const val VERSION = 1
+
+    // Focus of growing items: tiles, cards, covers.
+    /** How far a focused growing item grows past its edge, at most, on each side. One uniform scale: the longer side grows this much, the shorter side a little less, so text is never stretched. */
+    val GROW = 4.dp
+    /** The thin ring just outside a focused growing item. */
+    val RING = 1.dp
+    /** How far the glow of a focused growing item reaches past its edge. */
+    val GLOW = 8.dp
+
+    // Focus of dense items: keys, list rows, tabs, menu rows, text fields, buttons in a row.
+    /** The ring inside a focused dense item. Dense items do not grow and draw nothing outside themselves. */
+    val INNER_RING = 2.dp
+
+    /** The farthest any focus effect reaches past an item's edge: GROW + GLOW. */
+    val REACH = 12.dp
+    /** The space between growing items: twice REACH, so two neighbours' effects can never meet. */
+    val GAP = 24.dp
+    /** The least space between a growing item and the header, the hint bar or a screen edge. Also the padding of every grid and list, so a list does not cut the glow of its first or last row. */
+    val EDGE = 12.dp
+
+    /** Height of the header row and of the hint bar. */
+    val HEADER = 56.dp
+    val BAR = 56.dp
+
+    val TILE_RADIUS = 22.dp
+    val CARD_RADIUS = 20.dp
+    val ROW_RADIUS = 16.dp
+    val PILL_RADIUS = 999.dp
+
+    /** How long focus takes to settle, with animations on. */
+    const val FOCUS_MS = 120
+
+    /** Android version from which glass blurs. Every app that uses glass requires at least this one; Ember never uses glass. */
+    const val BLUR_SDK = 31
+}
