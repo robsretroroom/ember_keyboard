@@ -147,20 +147,34 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Licences:** a settings page under System, list rows, one per licence.
 - **Crash:** the error layout with Restart and Copy details. Nothing is sent anywhere.
 
-## Still to decide
+## Behaviour stays each app's own
 
-Decide these in Hearth, write them here, then build them.
+Firelight changes how things **look**, not how they **behave**. Each app's focus handling (which item has focus when
+a screen opens, where focus goes when you come back, how it moves between rows, what B does) was fixed app by app
+and works. Do not make it "the same" across apps: where the apps behave differently, they stay different. The same
+holds for navigation timing, controller handling and button mapping. `fireFocus` only draws the focus; it never
+decides where focus is. When a change to the look seems to need a change in behaviour, stop and ask first.
 
-- **Text size:** none of the apps follows Android's font size setting on purpose yet.
-- **Android's "Remove animations":** none of the apps follows it yet.
-- **Clock:** Hearth and Wildfire always show 24 hours; the phone's 12/24 hour setting is ignored.
-- **Button layout:** each app has its own Nintendo/Xbox setting; it should be one, set in Hearth.
-- **Languages:** only Cauldron is translated (from Lemuroid); the others are English.
-- **Screen shapes:** 4:3 and square handhelds, phones held upright, cutouts and rounded corners.
-- **TalkBack:** labels for icons, tiles and the hint bar.
-- **Focus memory:** which item has focus when a screen opens, and when you come back to it.
-- **Long names:** cut with "…" or scrolled when focused.
-- **Sounds:** one set of navigation sounds for all four apps.
-- **Page changes:** one transition and one duration for moving between screens.
-- **Missing artwork:** what a game with no cover or picture shows.
-- **Kit:** shared icons, buttons, keys, dialogs, setup frame and splash values move into the Firelight kit.
+## Further decisions
+
+- **Languages:** stay as they are: Cauldron keeps its translations, the others stay English.
+- **Text size:** follow Android's font size setting up to 1.3 times; above that, text stays at 1.3. Titles and
+  labels have a minimum height, never a fixed one, and cut long text with "…".
+- **Android's "Remove animations":** treated like the app's own Animations off: focus and grow snap, splash screens
+  are skipped, setup and tours show their end state. Only the look changes; the steps and the order stay.
+- **Clock:** follows the phone's 12 or 24 hour setting in every app that shows one.
+- **Button layout (Nintendo or Xbox):** each app keeps its own setting and its own mapping. The hint keys and the
+  on-screen controls show the letters that setting gives.
+- **Screen shapes:** layouts adapt the way they do today (Hearth's compact and upright rules stay). Firelight adds
+  one rule: the header, the hint bar and the 12 edge stay inside the safe area, away from cutouts and rounded corners.
+- **Focus memory:** each app keeps what it does today (see above).
+- **Long names:** one line, cut with "…". The focused item shows the full name, by scrolling it once after a short
+  pause, only with animations on.
+- **Sounds:** each app keeps the sounds it has and when it plays them.
+- **Page changes:** each app keeps its own transitions and timing; only their colours follow Firelight.
+- **Missing artwork:** a game without a cover shows a warm tile (`solid` with the warm light from below) with its
+  name in the serif; without a picture, the game page shows the room background.
+- **TalkBack:** every icon-only button, tile and hint gets a spoken label; the hint bar reads "A, Open" and so on.
+  Labels are added, nothing about focus changes.
+- **Kit:** shared icons, buttons, keys, dialogs, messages, setup frame and splash values move into the Firelight kit.
+  They draw; each app keeps wiring its own focus, keys and actions into them.
