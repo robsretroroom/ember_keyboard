@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 4 of 6: surfaces, the warm background and embers. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 4 of 16: surfaces, the warm background and embers. Same file in all four apps, see FireSpec.kt.
 
 /**
  * Glass: for tiles, panels and bars over content the app draws itself. Never over the game, a web page or inside the

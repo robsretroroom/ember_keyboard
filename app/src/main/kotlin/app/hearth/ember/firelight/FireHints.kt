@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 5 of 6: the hint row. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 5 of 16: the hint row. Same file in all four apps, see FireSpec.kt.
 
 /**
  * One controller hint: [key] as the badge shows it ("A", "Start", "L2/R2"), [label] its word, and [priority] which

@@ -21,17 +21,28 @@ smoked glass, a cream glow on the focused item, lit and unlit embers for on and 
 
 ## The Firelight kit
 
-Six files in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
-from the package line. Use them; do not rebuild their parts by hand.
+Sixteen files in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
+from the package line. Use them; do not rebuild their parts by hand. They only draw: none of them is focusable or
+decides where focus goes. Each app passes `focused` and puts its own focus handling in the modifier, as today.
 
 | File | What it holds |
 |---|---|
 | `FireSpec.kt` | Every measurement: focus (GROW 4, RING 1, GLOW 8, INNER_RING 2, REACH 12), GAP 24, EDGE 12, header and hint bar 56, corner radii, focus time. |
 | `FirePalette.kt` | `FirePal`, every colour of Dark, Light and AMOLED; `firePal(mode, accent)`; `fireModeOf(name, isDark)` for Hearth's theme names. |
-| `FireFocus.kt` | `Modifier.fireFocus(...)`: the one focus of all four apps, `Grow` or `Dense`. |
+| `FireFocus.kt` | `Modifier.fireFocus(...)`: the one focus look of all four apps, `Grow` or `Dense`. |
 | `FireSurfaces.kt` | `fireGlass`, `fireSolid`, `FireBackdrop` (background, artwork, warm light), `FireEmberDot`. |
 | `FireHints.kt` | `FireHintRow`: hints that are measured and dropped by priority, never guessed. |
 | `FireMarks.kt` | `FireMark`: the four logos in one colour, with the flame size for setup. |
+| `FireType.kt` | Text sizes, `fireTitle`/`fireText`/`fireCaps`, `LocalFireSerif` (each app provides Fraunces), `FireFontScale` (font size up to 1.3). |
+| `FireIcons.kt` | `FireIcons` (Hearth's icons, shared) and `FireIcon`. |
+| `FireButtons.kt` | `FireButton` (Glass, Solid, Accent, Quiet), `FireIconButton`, `FireRow` (list rows with icon, ember, sub line). |
+| `FireKeys.kt` | Hearth's key rows and sizes, `FireKey`. |
+| `FireDialog.kt` | `FireScrim`, `FireDialogCard`. |
+| `FireStates.kt` | `FireLoadingLine`, `FireMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
+| `FireMenus.kt` | `FireMenuPanel` (Start menu), `FirePopupMenu` (the small menu next to an item). |
+| `FireSetup.kt` | `FireSetupFrame`: logo with growing flame, steps as embers, STEP n OF m, buttons. |
+| `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
+| `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
 
 ## Screen layout
 
