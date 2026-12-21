@@ -60,6 +60,20 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      # The Firelight alpha (0.2.9.9): its own app that installs beside the normal one. Only from the firelight-kit
+      # branch, never released: the APKs are on the run's page.
+      - name: Build the Firelight alpha
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        run: gradle -Pfirelight=true assembleRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        with:
+          name: ember-firelight-alpha
+          path: |
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
       # A permanent release for every version number. An existing one is never touched, so older versions stay available.
       - name: Create the release for this version
         if: github.event_name != 'pull_request'

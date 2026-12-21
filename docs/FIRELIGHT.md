@@ -115,6 +115,18 @@ setup steps still to come are coals.
 - **App icons:** each white logo on a dark warm tile with the warm light from below, plus a one-colour version for
   Android's themed icons.
 
+## The Firelight alpha
+
+While the screens move to Firelight, the work is built as separate apps that install beside the normal ones:
+"Hearth Firelight alpha", "Cauldron Firelight alpha", "Ember Firelight alpha" and "Wildfire Firelight alpha", version
+0.2.9.9, packages ending in `.firelight`. They are built with `-Pfirelight=true` (`BuildConfig.FIRELIGHT`), only from the
+`firelight-kit` branch, and never released: the APKs are on the run's page of each build.
+
+- The alphas talk to each other: Hearth's alpha starts Cauldron's alpha (else the normal Cauldron), and the other
+  alphas match the Hearth alpha's theme.
+- They never offer the normal releases as updates.
+- They keep their own settings and data; they share only what lives in folders on the device, such as the games.
+
 ## Android versions
 
 Hearth, Cauldron and Wildfire need Android 12 (minSdk 31); Ember stays on Android 8 (minSdk 26) and never uses glass.
