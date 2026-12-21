@@ -41,7 +41,4 @@ object FireSpec {
 
     /** How long focus takes to settle, with animations on. */
     const val FOCUS_MS = 120
-
-    /** Android version from which glass blurs. Every app that uses glass requires at least this one; Ember never uses glass. */
-    const val BLUR_SDK = 31
 }

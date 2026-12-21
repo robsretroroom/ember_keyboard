@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -21,8 +20,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Glass: for tiles, panels and bars over content the app draws itself. Never over the game, a web page or inside the
- * keyboard: use [fireSolid] there. The blur comes from [FireBackdrop], which blurs one background layer for the whole
- * screen; glass itself only tints, so a screen full of tiles costs no more than one blur.
+ * keyboard: use [fireSolid] there. The softness comes from the blurred artwork in [FireBackdrop], one picture for the
+ * whole screen; glass itself only tints, so a screen full of tiles costs nothing extra.
  */
 fun Modifier.fireGlass(pal: FirePal, shape: Shape): Modifier =
     this.background(pal.glass, shape).border(1.dp, pal.line, shape)
@@ -39,20 +38,20 @@ fun Modifier.fireSolid(pal: FirePal, shape: Shape): Modifier =
  * own size, so Hearth's and Cauldron's Starting screens line up exactly at the handover only when both cover the full
  * screen.
  *
- * [art] is drawn sharp unless [artBlur] is above zero. Every app that shows art requires Android 12 (FireSpec.BLUR_SDK),
- * where Modifier.blur works.
+ * [art] is drawn as given. Blur it before, the way Hearth does: Coil's BlurTransformation with the Background blur
+ * setting (0 to 30), never Modifier.blur, which left dark bands and edges on some devices. Pass 0 on a game's own page,
+ * which shows its picture sharp.
  */
 @Composable
 fun FireBackdrop(
     pal: FirePal,
     modifier: Modifier = Modifier,
-    artBlur: Dp = 0.dp,
     art: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(modifier.fillMaxSize().background(pal.bg)) {
         if (art != null) {
-            Box(Modifier.fillMaxSize().then(if (artBlur > 0.dp) Modifier.blur(artBlur) else Modifier)) { art() }
+            Box(Modifier.fillMaxSize()) { art() }
             // the top of the artwork darkens, so the header always reads
             Box(
                 Modifier.fillMaxSize().background(
