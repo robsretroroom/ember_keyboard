@@ -38,7 +38,7 @@ from the package line. Use them; do not rebuild their parts by hand.
 Every screen, in every app:
 
 1. **Header**, 56 high: the logo (or tabs, or a back button) on the left; search, clock and battery on the right.
-2. **Content** in the middle, 28 from the sides, at least `FireSpec.EDGE` (12) below the header and above the bar.
+2. **Content** in the middle, 28 from the sides (16 on compact screens, as Hearth's `sidePad()`), at least `FireSpec.EDGE` (12) below the header and above the bar.
 3. **Hint bar**, 56 high: touch buttons on the left (Apps, view, Search settings), the controller hints on the right
    in a `FireHintRow`. Every hint is also a touch target.
 
@@ -109,9 +109,58 @@ setup steps still to come are coals.
 Hearth, Cauldron and Wildfire need Android 12 (minSdk 31); Ember stays on Android 8 (minSdk 26) and never uses glass.
 `NewApi` is fatal in lint in Hearth, Cauldron and Wildfire: a call to anything newer stops the build.
 
-## Not covered yet
+## Shared parts
 
-Decide these in Hearth, write them here, then build them: dialogs (pickers, sliders, text input, confirm), messages at
-the bottom, loading and empty screens, errors, search screens, the Start menus, Cauldron's on-screen controls, Ember's
-number, symbol and accent layers, Wildfire's find bar, downloads, permission questions and long-press menu, and the
-update, licence and crash screens. Shared icons, buttons, the setup frame and the splash values are planned for the kit.
+Decided for all four apps. Mockups: the canvas section "The parts every app shares".
+
+- **Dialogs:** one solid card in the middle, at most 560 wide, `scrim` behind it. Serif title, one or two lines of
+  text, buttons at the bottom right: Cancel first, then the main action in the accent. B always cancels. Focus starts
+  on the main action, and on Cancel when the action deletes something. Dialogs are solid everywhere.
+- **Pickers:** a dialog with list rows (`Dense` focus) and a lit ember on the current choice.
+- **Sliders:** Hearth's slider dialog (left and right change the value, tap or drag on touch).
+- **Text:** the shared keys (below). A field shows a 2 accent caret.
+- **Messages at the bottom:** one line on a solid pill, centred, 12 above the hint bar, 3 seconds, never takes focus,
+  only one at a time (a new one replaces the old). A lit ember for done, a coal for failed.
+- **Loading:** a 3 high accent line under the header. A whole-screen load shows the app's logo in `markDim` with
+  "Loading…". No spinners.
+- **Empty screens:** centred: the logo in `markDim`, a serif title, one sentence, one button that fixes it (it takes
+  focus, `Grow`), optionally a second one.
+- **Errors:** the same layout with a coal in place of the logo. The title says what happened, the sentence what to do;
+  buttons Try again and Back. The raw error only behind a Details button. Never a stack trace on screen.
+- **Search (Hearth, Cauldron, Wildfire):** the field takes the header's place. Hearth's own keys, shared by all three:
+  keys on the left, results beside them (below them on a screen held upright). Without a controller on a narrow
+  screen the phone's keyboard opens instead, as Hearth does today. Ember is for typing into web pages and other apps.
+- **Start menus:** a panel on the right, 360 wide, between the header and the hint bar, 12 from the edges. Glass over
+  the app's own screens, solid over a game or a web page. List rows with an icon. Start or B closes it.
+- **Long-press:** each app keeps its own long-press and decides what is in its menu; where long-press already means
+  something (Ember's accents, selecting text on a web page) it keeps that meaning. Where an app shows a menu, it uses
+  the shared look: a small solid card next to the item, list rows, focus on the first row.
+- **Find bar (Wildfire):** a solid bar under the header, the same field as search, "3 of 12", up and down, Close.
+- **Downloads (Wildfire):** list rows with the loading line in each row; a lit ember when done; a message when one
+  finishes.
+- **Permissions:** first our own dialog says why (Not now, Continue), then Android asks. When the answer is no, the
+  setting shows a coal and "Allow in Android settings".
+- **On-screen controls (Cauldron):** the hint keys' letters and shapes (round face buttons, pill shoulders, Start and
+  Select pills), outlined and see-through; a pressed button fills `focusFill`. Shown only on touch.
+- **Ember's layers:** the same key grid on every layer; the layer tabs in the top row, a lit ember on the active one.
+- **Update:** a dialog with the new and the current version, three short lines of what changed, Later and Update.
+- **Licences:** a settings page under System, list rows, one per licence.
+- **Crash:** the error layout with Restart and Copy details. Nothing is sent anywhere.
+
+## Still to decide
+
+Decide these in Hearth, write them here, then build them.
+
+- **Text size:** none of the apps follows Android's font size setting on purpose yet.
+- **Android's "Remove animations":** none of the apps follows it yet.
+- **Clock:** Hearth and Wildfire always show 24 hours; the phone's 12/24 hour setting is ignored.
+- **Button layout:** each app has its own Nintendo/Xbox setting; it should be one, set in Hearth.
+- **Languages:** only Cauldron is translated (from Lemuroid); the others are English.
+- **Screen shapes:** 4:3 and square handhelds, phones held upright, cutouts and rounded corners.
+- **TalkBack:** labels for icons, tiles and the hint bar.
+- **Focus memory:** which item has focus when a screen opens, and when you come back to it.
+- **Long names:** cut with "…" or scrolled when focused.
+- **Sounds:** one set of navigation sounds for all four apps.
+- **Page changes:** one transition and one duration for moving between screens.
+- **Missing artwork:** what a game with no cover or picture shows.
+- **Kit:** shared icons, buttons, keys, dialogs, setup frame and splash values move into the Firelight kit.
