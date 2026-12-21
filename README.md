@@ -49,6 +49,13 @@ Ember can follow Hearth 0.2.0 or newer. There are two switches, both off on a ne
 
 Hearth tells Ember directly, so there is no folder to pick and no extra permission. Ember only reads, and sends nothing to Hearth. Your own theme, accent and confirm button stay saved and come back when you turn a switch off.
 
+## Firelight
+
+This app uses Firelight, the design shared by Hearth, Cauldron, Ember and Wildfire. How every screen should look and
+behave is written down in [docs/FIRELIGHT.md](docs/FIRELIGHT.md); the shared building blocks (sizes, colours, focus,
+surfaces, hints and logos) are the Firelight kit in `app/src/main/kotlin/app/hearth/ember/firelight`. Both are the same in all four apps. Change them in
+Hearth first, then copy them unchanged to the others: the build checks this and fails when a copy differs.
+
 ## Licence
 
 GNU General Public License v3.0. See [LICENSE](LICENSE). Third-party notices are in [NOTICE.md](NOTICE.md).

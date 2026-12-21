@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks that this app's copy of the Firelight kit is the same as Hearth's.
+# Checks that this app's copy of the Firelight kit, and of the design guide docs/FIRELIGHT.md, is the same as Hearth's.
 # The kit is six files (FireSpec, FirePalette, FireFocus, FireSurfaces, FireHints, FireMarks) that Hearth, Cauldron,
 # Ember and Wildfire share; only their package line differs. Hearth's copy on its main branch is the original.
 #
@@ -26,10 +26,14 @@ for f in $FILES; do
     missing=1
   fi
 done
+if [ ! -f docs/FIRELIGHT.md ]; then
+  echo "Firelight: the design guide docs/FIRELIGHT.md is missing"
+  missing=1
+fi
 [ "$missing" -eq 0 ] || exit 1
 
 if [ "$SELF_REPO" = "robsretroroom/hearth_frontend" ] || [ "${FIRELIGHT_IS_HEARTH:-0}" = "1" ]; then
-  echo "Firelight kit: this is Hearth, the original. All six files are there."
+  echo "Firelight kit: this is Hearth, the original. All six files and the guide are there."
   exit 0
 fi
 
@@ -50,8 +54,21 @@ for f in $FILES; do
   fi
 done
 
+GUIDE_PATH="docs/FIRELIGHT.md"
+if ! curl -fsSL "$HEARTH_BASE/$REF/$GUIDE_PATH" -o "$tmp/guide.md" 2>/dev/null; then
+  if [ "$REF" = "main" ] || ! curl -fsSL "$HEARTH_BASE/main/$GUIDE_PATH" -o "$tmp/guide.md"; then
+    echo "Firelight: could not download Hearth's $GUIDE_PATH"
+    exit 1
+  fi
+fi
+if ! diff -u "$tmp/guide.md" "$GUIDE_PATH" > "$tmp/guide.diff"; then
+  echo "Firelight: $GUIDE_PATH differs from Hearth's copy:"
+  cat "$tmp/guide.diff"
+  differs=1
+fi
+
 if [ "$differs" -ne 0 ]; then
-  echo "Copy Hearth's Firelight kit into $KIT_DIR unchanged (keep only this app's package line)."
+  echo "Copy Hearth's Firelight kit into $KIT_DIR unchanged (keep only this app's package line), and Hearth's docs/FIRELIGHT.md unchanged."
   exit 1
 fi
-echo "Firelight kit: all six files match Hearth's."
+echo "Firelight: all six kit files and the guide match Hearth's."
