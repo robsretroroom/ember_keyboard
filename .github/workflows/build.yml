@@ -64,6 +64,10 @@ jobs:
       # branch, never released: the APKs are on the run's page.
       - name: Build the Firelight alpha
         if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle -Pfirelight=true assembleRelease --stacktrace
 
       - uses: actions/upload-artifact@v4
