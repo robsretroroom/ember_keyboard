@@ -25,7 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 14 of 24: the frame of every setup. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 14 of 25: the frame of every setup. Same file in all four apps, see FireSpec.kt.
 // On the left a glass panel with the app's logo, whose flame grows with each step, and the steps as embers (done lit,
 // the current one lit strongly, the rest coals); on the right "STEP n OF m", the title, a sentence, the step itself
 // (often FireOptionCards, two per row), then Back and Next under it. Every step's button says "Next"; only the last

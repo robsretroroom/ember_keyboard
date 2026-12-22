@@ -21,7 +21,7 @@ smoked glass, a cream glow on the focused item, lit and unlit embers for on and 
 
 ## The Firelight kit
 
-24 files in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
+25 files in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
 from the package line. Use them; do not rebuild their parts by hand. They only draw: none of them is focusable or
 decides where focus goes. Each app passes `focused` and puts its own focus handling in the modifiers, as today.
 
@@ -51,6 +51,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
 | `FireGamePage.kt` | `FireGamePage`, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
+| `FireSettings.kt` | `FireSettingsPage` (the pages behind the cards), `FireSettingRow`, `FireSettingGroup`, `FireSettingValue`, `FireSwatches`, `FireSettingBar`, `FireAboutPanel`, `fireSettingsTabs`; `FireLicences`. |
 
 ### Each app's own kit
 
@@ -94,6 +95,14 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 | Long-press menu | `FirePopupMenu` with `FireRow` |
 | Find bar | `FireWildfireFindBar` (wildfire) |
 | On-screen controls | `FireTouchControl` (cauldron) |
+| Settings pages (Look and sound, Controls, System, and each app's own) | `FireSettingsPage` with `FireSettingGroup` and `FireSettingRow` (values: `FireSettingValue`, `FireSwitch`, `FireSwatches`, `FireSettingBar`), `FireAboutPanel` |
+| Licences | `FireLicences` |
+| Ember — numbers and symbols, more symbols, accents | `FireEmberKeyboard` with `EmberNumbers`, `EmberSymbols`; `FireEmberAccents` with `EmberAccentsOf` (ember) |
+| Hearth — Showcase view | `FireHearthShowcase` (hearth) |
+| Wildfire — Downloads | `FireWildfireDownloads` (wildfire) |
+| Crash screen | `FireStateScreen` with `FireCoal`: Restart and Copy details; nothing is sent |
+| Splash — Cauldron, Wildfire | `FireSplashFrame` with the app's own logo animation |
+| Hearth home — 4:3 handheld, phone upright | `FireHearthHome` with `columns` 4 or 2, `side` 16, `tileHeight` 130 or 120; `FireHeader` and `FireBottomBar` take `side` too |
 
 ## Screen layout
 

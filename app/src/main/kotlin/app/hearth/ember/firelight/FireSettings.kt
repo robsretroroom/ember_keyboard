@@ -1,0 +1,212 @@
+package app.hearth.ember.firelight
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// Firelight kit, part 25 of 25: the pages behind the settings cards, and the licences. Same file in all four apps, see
+// FireSpec.kt. Header: the app's logo, "Settings", the app and the page; under it the pages as tabs with L1 and R1 (the
+// app's three, a line, then Look and sound, Controls, System). Left: the settings in a glass panel, grouped under small
+// capitals. Right: "About this setting", what the focused row does. A lit ember on a row is on or ready (update ready,
+// connected); a coal is off or missing (not allowed, no emulator). Bar: Search settings; A Change, B Back, L1/R1 Page.
+
+/** The six pages as tabs: the app's own three, a line, then the shared three. */
+fun fireSettingsTabs(own: List<FireCardSpec>): List<FireTab> =
+    own.take(3).map { FireTab(it.title) } + FireTab("", separator = true) + FireSettingsBottomRow.map { FireTab(it.title) }
+
+/** The index of a page in [fireSettingsTabs]: the line counts as an entry. */
+fun fireSettingsTabIndex(page: Int): Int = if (page < 3) page else page + 1
+
+@Composable
+fun FireSettingsPage(
+    app: FireApp,
+    appName: String,
+    pageName: String,
+    tabs: List<FireTab>,
+    activeTab: Int,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    side: Dp = 28.dp,
+    animate: Boolean = true,
+    headerRight: @Composable () -> Unit = {},
+    barLeft: @Composable RowScope.() -> Unit = {},
+    hints: List<FireHint> = listOf(FireHint("A", "Change"), FireHint("B", "Back"), FireHint("L1/R1", "Page")),
+    tabModifier: (Int) -> Modifier = { Modifier },
+    /** The panel at the right, usually a FireAboutPanel; null on narrow screens. */
+    about: (@Composable () -> Unit)?,
+    rows: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxSize()) {
+        FireHeader(side = side, right = { headerRight() }) { FireBrand(app, "Settings", pal, sub = "$appName \u00B7 $pageName") }
+        FireTabs(tabs, activeTab, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, animate = animate, tabModifier = tabModifier)
+        Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(8.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                content = rows,
+            )
+            about?.invoke()
+        }
+        FireBottomBar(pal, hints, side = side, left = barLeft)
+    }
+}
+
+/** A group's name above its rows, in small capitals. */
+@Composable
+fun FireSettingGroup(label: String, pal: FirePal) {
+    BasicText(label.uppercase(), Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 4.dp), style = fireCaps(pal.sub))
+}
+
+/**
+ * One setting: its name, a line under it, and at the right [right] (FireSettingValue, FireSwitch, FireSwatches,
+ * FireSettingBar). [ember]: a lit ember (on, ready, connected), a coal (off, not allowed, missing), or none. Dense focus.
+ * The right part reads [focused] to turn dark on the cream.
+ */
+@Composable
+fun FireSettingRow(
+    title: String,
+    pal: FirePal,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    sub: String? = null,
+    ember: Boolean? = null,
+    animate: Boolean = true,
+    onTap: (() -> Unit)? = null,
+    right: @Composable RowScope.() -> Unit = {},
+) {
+    val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, pal, animate)
+            .clip(shape)
+            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier)
+            .fireTap(title, onTap)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (ember != null) FireEmberDot(ember, pal)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            BasicText(title, style = fireText(FireType.ROW, if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, if (focused) pal.onFocusSub else pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = right)
+    }
+}
+
+/** What a setting is set to, with › when it opens a choice. */
+@Composable
+fun FireSettingValue(text: String, pal: FirePal, focused: Boolean, opens: Boolean = true) {
+    val c = if (focused) pal.onFocusSub else pal.sub
+    if (text.isNotEmpty()) BasicText(text, style = fireText(FireType.BODY, c), maxLines = 1)
+    if (opens) BasicText("\u203A", style = fireText(18.sp, c))
+}
+
+/** The accent colours to choose from; the chosen one ringed. */
+@Composable
+fun FireSwatches(colors: List<Color>, active: Int, pal: FirePal) {
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        colors.forEachIndexed { i, c ->
+            Box(
+                Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(c)
+                    .then(if (i == active) Modifier.border(2.dp, pal.onFocus, RoundedCornerShape(50)) else Modifier),
+            )
+        }
+    }
+}
+
+/** A value on a bar (Background blur 15, Vibration 60%). */
+@Composable
+fun FireSettingBar(fraction: Float, label: String, pal: FirePal, focused: Boolean) {
+    FireBarTrack(fraction, pal, if (focused) pal.onFocusSub.copy(alpha = 0.25f) else pal.text.copy(alpha = 0.16f), Modifier.width(160.dp))
+    BasicText(label, Modifier.width(40.dp), style = fireText(14.sp, if (focused) pal.onFocusSub else pal.sub, FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.End), maxLines = 1)
+}
+
+/** "About this setting": what the focused row does, and sometimes its main button ([extra]). 380 wide. */
+@Composable
+fun FireAboutPanel(title: String, text: String, pal: FirePal, modifier: Modifier = Modifier, extra: (@Composable ColumnScope.() -> Unit)? = null) {
+    Column(
+        modifier.width(380.dp).fillMaxHeight().fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BasicText("ABOUT THIS SETTING", style = fireCaps(pal.sub))
+        BasicText(title, style = fireTitle(FireType.CARD_TITLE, pal.text))
+        BasicText(text, style = fireText(FireType.BODY, pal.sub).copy(lineHeight = 24.sp))
+        extra?.invoke(this)
+    }
+}
+
+/** One licence: what it covers and which licence it is. */
+data class FireLicence(val name: String, val licence: String, val owner: String, val text: String)
+
+/**
+ * The licences page: the list at the left, the full text of the focused one at the right (solid, so long text reads
+ * well), R1 scrolls the text. [focused] is the focused licence; [rowModifier] wires the app's focus.
+ */
+@Composable
+fun FireLicences(
+    app: FireApp,
+    licences: List<FireLicence>,
+    focused: Int,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    side: Dp = 28.dp,
+    animate: Boolean = true,
+    headerRight: @Composable () -> Unit = {},
+    rowModifier: (Int) -> Modifier = { Modifier },
+    hints: List<FireHint> = listOf(FireHint("A", "Open"), FireHint("R1", "Scroll"), FireHint("B", "Back")),
+) {
+    Column(modifier.fillMaxSize()) {
+        FireHeader(side = side, right = { headerRight() }) { FireBrand(app, "Licences", pal, sub = "Settings \u00B7 System") }
+        Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(8.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                licences.forEachIndexed { i, l ->
+                    FireSettingRow(l.name, pal, i == focused, rowModifier(i), sub = l.licence, animate = animate) { FireSettingValue("", pal, i == focused) }
+                }
+            }
+            val l = licences.getOrNull(focused)
+            if (l != null) {
+                Column(
+                    Modifier.width(520.dp).fillMaxHeight().fireSolid(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    BasicText(l.name, style = fireTitle(FireType.CARD_TITLE, pal.text))
+                    BasicText(l.owner, style = fireText(FireType.SMALL, pal.sub))
+                    BasicText(l.text, Modifier.weight(1f).verticalScroll(rememberScrollState()), style = fireText(14.sp, pal.text.copy(alpha = 0.92f), FontWeight.Normal).copy(lineHeight = 23.sp))
+                }
+            }
+        }
+        FireBottomBar(pal, hints, side = side)
+    }
+}

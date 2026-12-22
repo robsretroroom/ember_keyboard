@@ -28,7 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 17 of 24: the hint bar at the bottom of every screen and the button badges. Same file in all four
+// Firelight kit, part 17 of 25: the hint bar at the bottom of every screen and the button badges. Same file in all four
 // apps, see FireSpec.kt.
 
 /**
@@ -79,7 +79,14 @@ fun FireHints(hints: List<FireHint>, pal: FirePal, modifier: Modifier = Modifier
  * settings), then the hints on the right. It sits on a warm band with a thin warm line and a soft glow above it.
  */
 @Composable
-fun FireBottomBar(pal: FirePal, hints: List<FireHint>, modifier: Modifier = Modifier, left: @Composable RowScope.() -> Unit = {}) {
+fun FireBottomBar(
+    pal: FirePal,
+    hints: List<FireHint>,
+    modifier: Modifier = Modifier,
+    /** 28 from the sides; 16 on compact screens. */
+    side: androidx.compose.ui.unit.Dp = 28.dp,
+    left: @Composable RowScope.() -> Unit = {},
+) {
     val band = when (pal.mode) {
         FireMode.Dark -> Color(0x8C140804)
         FireMode.Light -> Color(0xBFFFF6EC)
@@ -106,7 +113,7 @@ fun FireBottomBar(pal: FirePal, hints: List<FireHint>, modifier: Modifier = Modi
                 drawRect(band)
                 drawRect(edge, size = Size(size.width, 1.dp.toPx()))
             }
-            .padding(horizontal = 28.dp),
+            .padding(horizontal = side),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

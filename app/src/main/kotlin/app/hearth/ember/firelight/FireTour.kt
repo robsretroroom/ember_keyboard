@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 16 of 24: tours. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 16 of 25: tours. Same file in all four apps, see FireSpec.kt.
 // A tour dims the screen except a hole FireSpec.EDGE larger than the item it explains; the item shows its own normal
 // focus glow inside the hole, with no extra ring. Beside it, a solid card. Start skips the tour at any time and every
 // card shows "Skip tour" in the hints. Which items a tour shows, and its focus, stay each app's own.

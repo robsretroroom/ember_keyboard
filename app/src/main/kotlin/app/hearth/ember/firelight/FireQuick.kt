@@ -30,7 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 21 of 24: the quick menus (Hearth's, Wildfire's) and the switches and sliders of settings.
+// Firelight kit, part 21 of 25: the quick menus (Hearth's, Wildfire's) and the switches and sliders of settings.
 // Same file in all four apps, see FireSpec.kt.
 
 object FireQuickSpec {

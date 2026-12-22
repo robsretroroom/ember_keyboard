@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 10 of 24: the on-screen keys of search in Hearth, Cauldron and Wildfire. Same file in all four
+// Firelight kit, part 10 of 25: the on-screen keys of search in Hearth, Cauldron and Wildfire. Same file in all four
 // apps, see FireSpec.kt. The keys only draw; each app keeps its own key handling and focus (Hearth's: X deletes,
 // Y types a space, L1 shifts, Select clears).
 

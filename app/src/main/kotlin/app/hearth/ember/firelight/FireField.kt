@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 22 of 24: the text field (search, Wildfire's address and find bar) and the search screen with the
+// Firelight kit, part 22 of 25: the text field (search, Wildfire's address and find bar) and the search screen with the
 // shared keys (Hearth, Cauldron, Wildfire). Same file in all four apps, see FireSpec.kt.
 
 /**

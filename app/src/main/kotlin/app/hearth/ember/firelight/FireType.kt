@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 7 of 24: type. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 7 of 25: type. Same file in all four apps, see FireSpec.kt.
 
 /** The serif for titles. Each app provides its bundled Fraunces here; without it, the system serif. */
 val LocalFireSerif = staticCompositionLocalOf<FontFamily> { FontFamily.Serif }

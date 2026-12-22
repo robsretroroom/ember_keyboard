@@ -10,7 +10,7 @@
 set -euo pipefail
 
 KIT_DIR="${1:?usage: tools/check-firelight.sh KIT_FOLDER}"
-FILES="FireSpec FirePalette FireFocus FireSurfaces FireHints FireMarks FireType FireIcons FireButtons FireKeys FireDialog FireStates FireMenus FireSetup FireSplash FireTour FireBar FireHeader FireTiles FireCards FireQuick FireField FireGamePage FireStarting"
+FILES="FireSpec FirePalette FireFocus FireSurfaces FireHints FireMarks FireType FireIcons FireButtons FireKeys FireDialog FireStates FireMenus FireSetup FireSplash FireTour FireBar FireHeader FireTiles FireCards FireQuick FireField FireGamePage FireStarting FireSettings"
 HEARTH_BASE="${FIRELIGHT_HEARTH_BASE:-https://raw.githubusercontent.com/robsretroroom/hearth_frontend}"
 KIT_PATH="app/src/main/kotlin/app/hearth/home/ui/firelight"
 # Compare with Hearth's branch of the same name when there is one (so a change can be tried on a branch in all four apps

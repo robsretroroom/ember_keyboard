@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
 
-// Firelight kit, part 3 of 24: focus. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 3 of 25: focus. Same file in all four apps, see FireSpec.kt.
 
 /** Which focus an item gets. See FireSpec for the numbers. */
 enum class FireFocusKind {

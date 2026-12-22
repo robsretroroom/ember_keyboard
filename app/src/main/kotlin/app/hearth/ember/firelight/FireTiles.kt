@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 19 of 24: tiles and covers. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 19 of 25: tiles and covers. Same file in all four apps, see FireSpec.kt.
 // Tiles grow when focused (FireFocusKind.Grow): give them FireSpec.GAP between each other and FireSpec.EDGE to edges.
 
 /**

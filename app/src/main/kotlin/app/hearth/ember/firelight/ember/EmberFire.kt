@@ -192,3 +192,51 @@ fun FireEmberKeyboard(
         }
     }
 }
+
+private fun syms(s: String) = s.map { EmberKey(it.toString()) }
+private val EmberBottomRow = listOf(
+    EmberKey("ABC", 1.5f, EmberKeyKind.Mod), EmberKey("\u270E", 1f, EmberKeyKind.Mod, "Edit tools"), EmberKey(","),
+    EmberKey("", 4f, EmberKeyKind.Letter, "Space"), EmberKey("."), EmberKey("\u2039", 1f, EmberKeyKind.Mod, "Cursor left"),
+    EmberKey("\u203A", 1f, EmberKeyKind.Mod, "Cursor right"), EmberKey("Search", 2f, EmberKeyKind.Enter),
+)
+
+/** The numbers and symbols layer (?123), as on the canvas. The last key of the bottom row is the field's Enter. */
+val EmberNumbers: List<List<EmberKey>> = listOf(
+    syms("1234567890"),
+    syms("@#\$_&-+()/"),
+    listOf(EmberKey("=\\<", 1.5f, EmberKeyKind.Mod, "More symbols")) + syms("*\"':;!?") + listOf(EmberKey("\u232B", 1.5f, EmberKeyKind.Mod, "Delete")),
+    listOf(EmberKey("", 1f, EmberKeyKind.Gap)) + syms("%~|\u2022\u221A\u03C0") + listOf(EmberKey("", 1f, EmberKeyKind.Gap)),
+    EmberBottomRow,
+)
+
+/** The more-symbols layer (=\<), as on the canvas. */
+val EmberSymbols: List<List<EmberKey>> = listOf(
+    syms("~`|\u2022\u221A\u03C0\u00F7\u00D7\u00B6\u2206"),
+    syms("\u00A3\u20AC\u00A5^\u00B0={}\\"),
+    listOf(EmberKey("?123", 1.5f, EmberKeyKind.Mod)) + syms("\u00A9\u00AE\u2122\u2713[]<>") + listOf(EmberKey("\u232B", 1.5f, EmberKeyKind.Mod, "Delete")),
+    listOf(EmberKey("", 1f, EmberKeyKind.Gap)) + syms("\u00BF\u00A1\u00AB\u00BB\u201E\u201C\u201D") + listOf(EmberKey("", 1f, EmberKeyKind.Gap)),
+    EmberBottomRow,
+)
+
+/** The accents of the common letters, in the order the bar shows them. */
+val EmberAccentsOf: Map<Char, String> = mapOf(
+    'a' to "\u00E0\u00E1\u00E2\u00E4\u00E6\u00E3\u00E5\u0101", 'e' to "\u00E8\u00E9\u00EA\u00EB\u0113\u0117\u0119",
+    'i' to "\u00EE\u00EF\u00ED\u012B\u012F\u00EC", 'o' to "\u00F4\u00F6\u00F2\u00F3\u0153\u00F8\u014D\u00F5",
+    'u' to "\u00FB\u00FC\u00F9\u00FA\u016B", 'c' to "\u00E7\u0107\u010D", 'n' to "\u00F1\u0144", 's' to "\u00DF\u015B\u0161", 'y' to "\u00FF", 'z' to "\u017E\u017A\u017C",
+)
+
+/**
+ * The accents bar: a solid row of keys just above the keyboard, over the letter it belongs to. Left and right choose, A
+ * types, B cancels. [focused] is the chosen accent.
+ */
+@Composable
+fun FireEmberAccents(accents: String, focused: Int, pal: FirePal, modifier: Modifier = Modifier, animate: Boolean = true, keyModifier: (Int) -> Modifier = { Modifier }) {
+    Row(
+        modifier.clip(RoundedCornerShape(18.dp)).background(pal.solid).padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        accents.forEachIndexed { i, ch ->
+            FireEmberKey(EmberKey(ch.toString()), pal, i == focused, keyModifier(i).size(52.dp, 48.dp), height = 48.dp, animate = animate)
+        }
+    }
+}

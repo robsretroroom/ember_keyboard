@@ -66,4 +66,42 @@ class FirelightShotsTest {
     @Test fun settings() = board("settings_ember") { pal ->
         FireSettingsHome(FireApp.Ember, "Ember", EmberSettingsCards, pal, 0, barLeft = { FireButton("Search settings", pal, false, height = 42.dp) })
     }
+
+    @Test fun numbers() = board("ember_numbers") { pal ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            FireEmberKeyboard(pal, EmberNumbers, 1 to 4, "Numbers and symbols", listOf(FireHint("A", "Type"), FireHint("X", "Delete"), FireHint("Y", "Space"), FireHint("B", "Close"), FireHint("L1", "More"), FireHint("R1", "ABC"), FireHint("Start", "Search")))
+        }
+    }
+
+    @Test fun symbols() = board("ember_symbols") { pal ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            FireEmberKeyboard(pal, EmberSymbols, 1 to 1, "More symbols", listOf(FireHint("A", "Type"), FireHint("X", "Delete"), FireHint("Y", "Space"), FireHint("B", "Close"), FireHint("L1", "?123"), FireHint("R1", "ABC"), FireHint("Start", "Search")))
+        }
+    }
+
+    @Test fun accents() = board("ember_accents") { pal ->
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                FireEmberKeyboard(pal, EmberLetters, 2 to 1, "Letters · accents of a", listOf(FireHint("A", "Type"), FireHint("◀▶", "Choose"), FireHint("B", "Cancel")))
+            }
+            FireEmberAccents(EmberAccentsOf.getValue('a'), 3, pal, Modifier.padding(start = 120.dp, top = 300.dp))
+        }
+    }
+
+    @Test fun setTyping() = board("set_typing") { pal ->
+        FireSettingsPage(
+            FireApp.Ember, "Ember", "Typing", fireSettingsTabs(EmberSettingsCards), fireSettingsTabIndex(0), pal,
+            barLeft = { FireButton("Search settings", pal, false, height = 42.dp) },
+            about = { FireAboutPanel("Language and layout", "Ember switches layout with L3. Each layout keeps its own accents.", pal) },
+        ) {
+            FireSettingGroup("Layout", pal)
+            FireSettingRow("Language and layout", pal, true, sub = "English (US) · QWERTY") { FireSettingValue("Change", pal, true) }
+            FireSettingRow("Number row", pal, false, sub = "Digits above the letters") { FireSwitch(true, pal) }
+            FireSettingRow("Accents", pal, false, sub = "Hold a letter, or press Y on it") { FireSettingValue("Hold", pal, false) }
+            FireSettingGroup("Typing", pal)
+            FireSettingRow("Suggestions", pal, false, sub = "Off: Ember never learns what you type") { FireSwitch(false, pal) }
+            FireSettingRow("Auto capital", pal, false, sub = "After a full stop") { FireSwitch(true, pal) }
+        }
+    }
+
 }

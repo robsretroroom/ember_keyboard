@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 23 of 24: a game's own page (Hearth and Cauldron) and the box of a game's logo. Same file in all
+// Firelight kit, part 23 of 25: a game's own page (Hearth and Cauldron) and the box of a game's logo. Same file in all
 // four apps, see FireSpec.kt.
 
 object FireLogoSpec {

@@ -19,13 +19,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 18 of 24: the header of every screen and the tab row. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 18 of 25: the header of every screen and the tab row. Same file in all four apps, see FireSpec.kt.
 
 /** The header, FireSpec.HEADER high, 28 from the sides: [left] takes the room, [right] sits at the end. */
 @Composable
-fun FireHeader(modifier: Modifier = Modifier, right: @Composable RowScope.() -> Unit = {}, left: @Composable RowScope.() -> Unit) {
+fun FireHeader(
+    modifier: Modifier = Modifier,
+    /** 28 from the sides; 16 on compact screens (4:3 handhelds, phones), as Hearth's sidePad(). */
+    side: androidx.compose.ui.unit.Dp = 28.dp,
+    right: @Composable RowScope.() -> Unit = {},
+    left: @Composable RowScope.() -> Unit,
+) {
     Row(
-        modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = 28.dp),
+        modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
