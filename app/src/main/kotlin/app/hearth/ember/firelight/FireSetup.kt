@@ -1,6 +1,8 @@
 package app.hearth.ember.firelight
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -8,30 +10,33 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 14 of 16: the frame of every setup. Same file in all four apps, see FireSpec.kt.
-// On the left a glass panel with the app's logo, whose flame grows with each step, and the steps as embers; on the
-// right "STEP n OF m", the title, the step itself, then Back and Next at the bottom right. Every step's button says
-// "Next"; only the last one has its own words. B goes back; focus starts on Next. The frame only draws: the steps,
-// what they do and their focus stay each app's own.
+// Firelight kit, part 14 of 24: the frame of every setup. Same file in all four apps, see FireSpec.kt.
+// On the left a glass panel with the app's logo, whose flame grows with each step, and the steps as embers (done lit,
+// the current one lit strongly, the rest coals); on the right "STEP n OF m", the title, a sentence, the step itself
+// (often FireOptionCards, two per row), then Back and Next under it. Every step's button says "Next"; only the last
+// one has its own words. B goes back; focus starts on the first option, or on Next. The frame only draws: the steps,
+// what they do and their focus stay each app's own. Hints: A Select, B Back, Start Next.
 
 object FireSetupSpec {
-    val PANEL_WIDTH = 340.dp
-    val LOGO = 120.dp
+    val PANEL_WIDTH = 300.dp
+    val LOGO = 150.dp
     /** The flame at the first step; it grows to full size at the last. */
-    const val FLAME_START = 0.45f
+    const val FLAME_START = 0.32f
 }
 
 /** How big the flame is at [step] (0 = the first) of [count]. */
@@ -46,46 +51,67 @@ fun FireSetupFrame(
     step: Int,
     title: String,
     modifier: Modifier = Modifier,
+    text: String? = null,
     /** The flame size; the app may animate it between steps (with animations on). */
     flame: Float = fireSetupFlame(step, steps.size),
+    hints: List<FireHint> = listOf(FireHint("A", "Select"), FireHint("B", "Back"), FireHint("Start", "Next")),
     content: @Composable ColumnScope.() -> Unit,
     buttons: @Composable RowScope.() -> Unit,
 ) {
-    Row(modifier.fillMaxSize().padding(FireSpec.EDGE), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-        Column(
-            Modifier
-                .width(FireSetupSpec.PANEL_WIDTH)
-                .fillMaxHeight()
-                .fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS))
-                .padding(28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            FireMark(app, pal, FireSetupSpec.LOGO, flame = flame)
-            Spacer(Modifier.height(10.dp))
-            steps.forEachIndexed { i, s ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FireEmberDot(i <= step, pal, strong = i == step)
-                    BasicText(
-                        s,
-                        style = fireText(FireType.BODY, if (i <= step) pal.text else pal.sub, if (i == step) FontWeight.SemiBold else FontWeight.Medium),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .padding(start = FireSpec.EDGE, top = FireSpec.EDGE, bottom = FireSpec.EDGE)
+                    .width(FireSetupSpec.PANEL_WIDTH)
+                    .fillMaxHeight()
+                    .fireGlass(pal, RoundedCornerShape(24.dp)),
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FireMark(app, pal, FireSetupSpec.LOGO, flame = flame)
+                Column {
+                    steps.forEachIndexed { i, s ->
+                        Row(Modifier.height(22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) {
+                                FireEmberDot(i <= step, pal, size = if (i == step) 10.dp else 8.dp, strong = i == step)
+                            }
+                            BasicText(
+                                s,
+                                style = fireText(14f.spx(), when { i == step -> pal.text; i < step -> pal.sub; else -> pal.sub.copy(alpha = 0.55f) }, if (i == step) FontWeight.Bold else FontWeight.Medium),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
+            Column(Modifier.weight(1f).widthIn(max = 760.dp).padding(start = 56.dp, end = 56.dp, top = 56.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                BasicText("STEP ${step + 1} OF ${steps.size}", style = fireCaps(pal.accent))
+                BasicText(title, style = fireTitle(40.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (text != null) BasicText(text, Modifier.padding(bottom = 14.dp), style = fireText(FireType.ROW, pal.sub, FontWeight.Normal).copy(lineHeight = 25.6.sp))
+                content()
+                Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+            }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 16.dp, horizontal = 12.dp)) {
-            BasicText("STEP ${step + 1} OF ${steps.size}", style = fireCaps(pal.accent))
-            Spacer(Modifier.height(10.dp))
-            BasicText(title, style = fireTitle(FireType.SCREEN_TITLE, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(16.dp))
-            Column(Modifier.weight(1f).fillMaxWidth(), content = content)
-            Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-                content = buttons,
-            )
-        }
+        FireBottomBar(pal, hints)
+    }
+}
+
+/** A choice of a setup step: a title and a line under it. Grow focus. Two per row, FireSpec.GAP apart. */
+@Composable
+fun FireOptionCard(title: String, sub: String, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, onTap: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
+    Column(
+        modifier
+            .fireFocus(focused, FireFocusKind.Grow, FireSpec.CARD_RADIUS, pal, animate)
+            .clip(shape)
+            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireTap(title, onTap)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        BasicText(title, style = fireText(17f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(sub, style = fireText(FireType.SMALL, if (focused) pal.onFocusSub else pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

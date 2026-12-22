@@ -78,6 +78,17 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
+      - name: Draw the Firelight pictures
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        continue-on-error: true
+        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --stacktrace
+
+      - name: Firelight pictures in the log
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        continue-on-error: true
+        run: for f in app/build/screens/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done; grep -h -A3 "<failure" app/build/test-results/*/*.xml 2>/dev/null | head -60 || true
+
       # A permanent release for every version number. An existing one is never touched, so older versions stay available.
       - name: Create the release for this version
         if: github.event_name != 'pull_request'

@@ -3,7 +3,7 @@ package app.hearth.ember.firelight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
-// Firelight kit, part 2 of 16: the colours. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 2 of 24: the colours. Same file in all four apps, see FireSpec.kt.
 
 /** The three looks of Firelight. The names match the theme values Hearth sends to the other apps: Dark, Light, AMOLED. */
 enum class FireMode { Dark, Light, Amoled }

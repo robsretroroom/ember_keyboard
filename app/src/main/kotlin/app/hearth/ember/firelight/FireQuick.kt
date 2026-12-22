@@ -1,0 +1,230 @@
+package app.hearth.ember.firelight
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+// Firelight kit, part 21 of 24: the quick menus (Hearth's, Wildfire's) and the switches and sliders of settings.
+// Same file in all four apps, see FireSpec.kt.
+
+object FireQuickSpec {
+    val PANEL_WIDTH = 440.dp
+}
+
+/**
+ * The quick menu: a panel at the right edge, the full height. Over the app's own screens it is dark glass; [overContent]
+ * true (over a game or a web page) makes it solid. [title] in the serif, [status] at the right of the title.
+ */
+@Composable
+fun FireQuickPanel(
+    title: String,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    overContent: Boolean = false,
+    mark: (@Composable () -> Unit)? = null,
+    status: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val fill = when {
+        overContent || pal.mode == FireMode.Amoled -> pal.solid
+        pal.mode == FireMode.Light -> Color(0xEBFBF4EC)
+        else -> Color(0xDB1E0F09)
+    }
+    Column(
+        modifier
+            .width(FireQuickSpec.PANEL_WIDTH)
+            .fillMaxHeight()
+            .background(fill)
+            .drawBehind { drawRect(pal.line, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            mark?.invoke()
+            BasicText(title, Modifier.weight(1f), style = fireTitle(FireType.CARD_TITLE, pal.text), maxLines = 1)
+            if (status != null) BasicText(status, style = fireText(14f.spx(), pal.sub, FontWeight.SemiBold), maxLines = 1)
+        }
+        content()
+    }
+}
+
+/** The icon tabs at the top of a quick menu, with the quiet L1 and R1 badges at the ends. [labels] are read by TalkBack. */
+@Composable
+fun FireQuickTabs(icons: List<List<String>>, labels: List<String>, active: Int, pal: FirePal, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        FireHintKey("L1", pal, dim = true)
+        icons.forEachIndexed { i, ic ->
+            val on = i == active
+            val shape = RoundedCornerShape(14.dp)
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(shape)
+                    .then(if (on) Modifier.background(pal.accent.copy(alpha = 0.22f), shape).border(1.dp, pal.accent.copy(alpha = 0.45f), shape) else Modifier)
+                    .semantics { contentDescription = labels.getOrElse(i) { "" } },
+                contentAlignment = Alignment.Center,
+            ) { FireIcon(ic, if (on) pal.accent else pal.sub, size = 20.dp, stroke = 2f) }
+        }
+        FireHintKey("R1", pal, dim = true)
+    }
+}
+
+/** A slider card of a quick menu (Brightness, Volume): icon, name, value in percent, and a glowing bar. Dense focus. */
+@Composable
+fun FireSliderCard(
+    icon: List<String>,
+    label: String,
+    percent: Int,
+    pal: FirePal,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .fireFocus(focused, FireFocusKind.Dense, 18.dp, pal, animate)
+            .clip(shape)
+            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 20.dp, stroke = 2f)
+        Column(Modifier.weight(1f)) {
+            Row {
+                BasicText(label, Modifier.weight(1f), style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold))
+                BasicText("$percent%", style = fireText(14f.spx(), if (focused) pal.onFocusSub else pal.sub, FontWeight.SemiBold))
+            }
+            Spacer(Modifier.height(10.dp))
+            FireBarTrack(percent / 100f, pal, if (focused) Color(0xFFEAD3BE) else pal.text.copy(alpha = 0.16f))
+        }
+    }
+}
+
+/** The bar of a slider: the track and the filled part in the accent, with a soft glow. */
+@Composable
+fun FireBarTrack(fraction: Float, pal: FirePal, track: Color, modifier: Modifier = Modifier, height: Dp = 6.dp) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50)).background(track)) {
+        Box(Modifier.width(maxWidth * fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(pal.accent))
+    }
+}
+
+/** An on/off tile of a quick menu (Wi-Fi, Bluetooth): icon, name, and a line with a lit ember (on) or a coal (off). Grow focus. */
+@Composable
+fun FireToggleTile(
+    icon: List<String>,
+    label: String,
+    sub: String,
+    on: Boolean,
+    pal: FirePal,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 74.dp,
+    animate: Boolean = true,
+    onTap: (() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier
+            .height(height)
+            .fireFocus(focused, FireFocusKind.Grow, 18.dp, pal, animate)
+            .clip(shape)
+            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireTap(label, onTap)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FireIcon(icon, if (focused) pal.onFocusAccent else if (on) pal.accent else pal.sub.copy(alpha = 0.75f), size = 20.dp, stroke = 2f)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            BasicText(label, style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FireEmberDot(on, pal, size = 6.dp)
+                BasicText(sub, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** A row of a quick menu: icon, name, and what it is set to (or "›"). Dense focus. */
+@Composable
+fun FireQuickRow(
+    label: String,
+    pal: FirePal,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    icon: List<String>? = null,
+    value: String = "\u203A",
+    ember: Boolean? = null,
+    animate: Boolean = true,
+    onTap: (() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .fireFocus(focused, FireFocusKind.Dense, 16.dp, pal, animate)
+            .clip(shape)
+            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireTap(label, onTap)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 18.dp, stroke = 2f)
+        BasicText(label, Modifier.weight(1f), style = fireText(FireType.BUTTON, if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (ember != null) FireEmberDot(ember, pal)
+        BasicText(value, style = fireText(FireType.BUTTON, if (focused) pal.onFocusSub else pal.sub), maxLines = 1)
+    }
+}
+
+/** The switch at the end of a settings row: a lit track with a cream knob when on, a coal track when off. */
+@Composable
+fun FireSwitch(on: Boolean, pal: FirePal, modifier: Modifier = Modifier, onFocusFill: Boolean = false) {
+    val track = if (on) pal.accent else if (onFocusFill) pal.onFocusSub.copy(alpha = 0.35f) else pal.coal
+    Box(modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(50)).background(track).padding(3.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
+        Box(Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (on) pal.onAccent else pal.text.copy(alpha = 0.85f)))
+    }
+}
+
+/** A value with − and + on each side (Zoom 100%). The two buttons only draw; the app wires them. */
+@Composable
+fun FireStepper(value: String, pal: FirePal, modifier: Modifier = Modifier, minusModifier: Modifier = Modifier, plusModifier: Modifier = Modifier, minusFocused: Boolean = false, plusFocused: Boolean = false) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        FireIconButton(listOf("M6 12h12"), "Less", pal, minusFocused, minusModifier)
+        BasicText(value, Modifier.width(56.dp), style = fireText(FireType.BUTTON, pal.text, FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 1)
+        FireIconButton(FireIcons.plus, "More", pal, plusFocused, plusModifier)
+    }
+}
+
+internal fun Float.spx() = androidx.compose.ui.unit.TextUnit(this, androidx.compose.ui.unit.TextUnitType.Sp)

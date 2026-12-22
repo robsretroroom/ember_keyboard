@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 8 of 16: the shared icons, line icons on a 24 grid. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 8 of 24: the shared icons, line icons on a 24 grid. Same file in all four apps, see FireSpec.kt.
 // These are Hearth's icons; Cauldron's FlintIcons and Wildfire's Icons are copies of them and move here.
 
 object FireIcons {
@@ -56,6 +56,31 @@ object FireIcons {
     val up = listOf("M5 15l7-7 7 7")
     val down = listOf("M5 9l7 7 7-7")
     val check = listOf("M5 12.5l4.5 4.5L19 7.5")
+    // quick menus
+    val sun = listOf("M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5")
+    val volume = listOf("M4 9.5h3.5L12 6v12l-4.5-3.5H4z", "M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11")
+    val mute = listOf("M4 9.5h3.5L12 6v12l-4.5-3.5H4z", "M16 9l5 6M21 9l-5 6")
+    val wifi = listOf("M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01")
+    val bluetooth = listOf("M7 7l10 10-5 5V2l5 5L7 17")
+    val moon = listOf("M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z")
+    val lock = listOf("M5 11h14v9H5z", "M8 11V8a4 4 0 0 1 8 0v3")
+    val bolt = listOf("M13 2 4 14h7l-1 8 9-12h-7z")
+    val bell = listOf("M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9", "M10 20a2 2 0 0 0 4 0")
+    val grid = listOf("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z")
+    val appsWindow = listOf("M4 8h16v12H4z", "M7 5h10")
+    // games
+    val restart = listOf("M4 12a8 8 0 1 0 2.3-5.7", "M4 4v5h5")
+    val camera = listOf("M4 8h3l2-3h6l2 3h3v11H4z", "M12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7")
+    val fastForward = listOf("M4 6l8 6-8 6zM12 6l8 6-8 6z")
+    val touch = listOf("M9 11V5a2 2 0 0 1 4 0v6M13 10a2 2 0 0 1 4 0v1M17 11a2 2 0 0 1 4 0v3a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3l-2.5-4a2 2 0 0 1 3.4-2L9 14")
+    val display = listOf("M3 5h18v12H3z", "M8 21h8")
+    // the browser
+    val tabs = listOf("M7 3h13v15H7z", "M4 7v14h12")
+    val sliders = listOf("M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M10 15v4")
+    val page = listOf("M5 3h10l4 4v14H5z", "M14 3v5h5")
+    val bookmark = listOf("M6 3h12v18l-6-4-6 4z")
+    val zoom = listOf("M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14", "M20 20l-3.5-3.5M8 11h6M11 8v6")
+    val translate = listOf("M4 5h8M8 3v2M5 11c2 0 5-2 6-6M7 7c1 2 3 4 6 4", "M13 21l4-10 4 10M14.5 18h5")
 }
 
 /** One icon from [FireIcons]. [label] is what TalkBack says; leave it null when a word beside the icon says it. */

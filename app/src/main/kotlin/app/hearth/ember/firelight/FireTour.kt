@@ -26,14 +26,15 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 16 of 16: tours. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 16 of 24: tours. Same file in all four apps, see FireSpec.kt.
 // A tour dims the screen except a hole FireSpec.EDGE larger than the item it explains; the item shows its own normal
 // focus glow inside the hole, with no extra ring. Beside it, a solid card. Start skips the tour at any time and every
 // card shows "Skip tour" in the hints. Which items a tour shows, and its focus, stay each app's own.
 
 object FireTourSpec {
-    val CARD_WIDTH = 420.dp
+    val CARD_WIDTH = 400.dp
     /** How much larger the hole is than the item, on each side: room for the item's own glow. */
     val HOLE = FireSpec.EDGE
 }
@@ -41,23 +42,24 @@ object FireTourSpec {
 /** The dimmed layer of a tour, with a hole around [target] (in this layer's own coordinates, in pixels). */
 @Composable
 fun FireTourVeil(pal: FirePal, target: Rect?, corner: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-        drawRect(pal.scrim)
-        if (target != null) {
-            val m = FireTourSpec.HOLE.toPx()
-            val r = corner.toPx() + m
-            drawRoundRect(
-                Color.Black,
-                topLeft = Offset(target.left - m, target.top - m),
-                size = Size(target.width + 2 * m, target.height + 2 * m),
-                cornerRadius = CornerRadius(r),
-                blendMode = BlendMode.Clear,
-            )
+    Canvas(modifier.fillMaxSize()) {
+        if (target == null) { drawRect(pal.scrim); return@Canvas }
+        val m = FireTourSpec.HOLE.toPx()
+        val r = corner.toPx() + m
+        // the layer with a hole cut out (even-odd), so the item shows with its own focus glow
+        val veil = androidx.compose.ui.graphics.Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            addRect(Rect(0f, 0f, size.width, size.height))
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(target.left - m, target.top - m, target.right + m, target.bottom + m, CornerRadius(r)))
         }
+        drawPath(veil, pal.scrim)
     }
 }
 
-/** The card of one tour step: embers for the steps, a serif title, the text, and the buttons (Back, Next). */
+/**
+ * The card of one tour step: "2 OF 6" and the steps as embers, a serif title, the text, and the buttons (Skip tour, then
+ * Next). 400 wide, solid. Start skips the tour at any time.
+ */
 @Composable
 fun FireTourCard(
     title: String,
@@ -71,21 +73,16 @@ fun FireTourCard(
     Column(
         modifier
             .widthIn(max = FireTourSpec.CARD_WIDTH)
-            .fireSolid(pal, RoundedCornerShape(FireSpec.CARD_RADIUS))
-            .padding(24.dp),
+            .fireSolid(pal, RoundedCornerShape(FireSpec.TILE_RADIUS))
+            .padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(count) { i -> FireEmberDot(i <= step, pal, strong = i == step) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("${step + 1} OF $count", Modifier.weight(1f), style = fireCaps(pal.accent))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(count) { i -> FireEmberDot(i <= step, pal, size = 6.dp) } }
         }
-        Spacer(Modifier.height(14.dp))
-        BasicText(title, style = fireTitle(FireType.CARD_TITLE, pal.text))
-        Spacer(Modifier.height(8.dp))
-        BasicText(text, style = fireText(FireType.BODY, pal.sub))
-        Row(
-            Modifier.fillMaxWidth().padding(top = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-            content = buttons,
-        )
+        BasicText(title, style = fireTitle(26f.spx(), pal.text))
+        BasicText(text, style = fireText(FireType.BODY, pal.sub, androidx.compose.ui.text.font.FontWeight.Normal).copy(lineHeight = 23.sp))
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
     }
 }

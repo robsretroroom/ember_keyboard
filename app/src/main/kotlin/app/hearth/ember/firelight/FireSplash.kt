@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 15 of 16: the frame of the splash in Hearth, Cauldron and Wildfire. Same file in all four apps,
+// Firelight kit, part 15 of 24: the frame of the splash in Hearth, Cauldron and Wildfire. Same file in all four apps,
 // see FireSpec.kt. Hearth's timing: 5.2 seconds; each app keeps its own logo animation inside the frame, on the same
 // clock (0 to 100). A tap skips it; with animations off it is not shown.
 

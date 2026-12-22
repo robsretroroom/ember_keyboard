@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 9 of 16: buttons and list rows. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 9 of 24: buttons and list rows. Same file in all four apps, see FireSpec.kt.
 // These only draw. They are never focusable themselves: the app puts its own focus handling in [modifier] and tells
 // them whether they are [focused], so each app keeps exactly the focus behaviour it has today.
 
@@ -37,8 +37,10 @@ enum class FireButtonStyle {
     Glass,
     /** Over the game, a web page, in the keyboard, in dialogs. */
     Solid,
-    /** The main action: Play, Update, Continue, Search. */
+    /** The main action of a dialog: Update, Continue, Remove. Orange; focused it keeps the orange and gets a cream ring. */
     Accent,
+    /** The main action of a page: Play, Resume, Next. Cream like focus; focused it gets the ring. */
+    Primary,
     /** A quiet button inside a solid card or a dialog. */
     Quiet,
 }
@@ -62,25 +64,29 @@ fun FireButton(
     style: FireButtonStyle = FireButtonStyle.Glass,
     icon: List<String>? = null,
     animate: Boolean = true,
+    /** 44; 48 for the big actions of a game page and the pause menu. */
+    height: androidx.compose.ui.unit.Dp = 44.dp,
     onTap: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(50)
     val fill = when {
-        focused -> Modifier.background(pal.focusFill, shape)
+        style == FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
+        focused || style == FireButtonStyle.Primary -> Modifier.background(pal.focusFill, shape)
         style == FireButtonStyle.Glass -> Modifier.fireGlass(pal, shape)
         style == FireButtonStyle.Solid -> Modifier.fireSolid(pal, shape)
-        style == FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
         else -> Modifier.background(pal.text.copy(alpha = 0.08f), shape).border(1.dp, pal.line, shape)
     }
     val fg = when {
-        focused -> pal.onFocus
         style == FireButtonStyle.Accent -> pal.onAccent
+        focused || style == FireButtonStyle.Primary -> pal.onFocus
         else -> pal.text
     }
+    // on the orange of a main action the ring is cream, so focus shows
+    val ringPal = if (style == FireButtonStyle.Accent) pal.copy(innerRing = pal.focusFill) else pal
     Row(
         modifier
-            .fireFocus(focused, FireFocusKind.Dense, 22.dp, pal, animate)
-            .height(44.dp)
+            .fireFocus(focused, FireFocusKind.Dense, height / 2, ringPal, animate)
+            .height(height)
             .clip(shape)
             .then(fill)
             .fireTap(label, onTap)
@@ -140,6 +146,8 @@ fun FireRow(
     ember: Boolean? = null,
     animate: Boolean = true,
     onTap: (() -> Unit)? = null,
+    /** A picture at the left: a cover in search results, an app icon. */
+    leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
@@ -158,6 +166,7 @@ fun FireRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ember != null) FireEmberDot(ember, pal)
+        leading?.invoke()
         if (icon != null) FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 20.dp)
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             BasicText(label, style = fireText(FireType.ROW, fg), maxLines = 1, overflow = TextOverflow.Ellipsis)

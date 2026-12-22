@@ -18,7 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 
-// Firelight kit, part 6 of 16: the four logos in Firelight's one-colour style (white on Dark and AMOLED, dark brown on
+// Firelight kit, part 6 of 24: the four logos in Firelight's one-colour style (white on Dark and AMOLED, dark brown on
 // Light), drawn from the same shapes as each app's own logo. Same file in all four apps, see FireSpec.kt.
 // Each app's own animated logo (splash, setup, handover) keeps its own code and timing; it only takes its colours from
 // FirePal.mark, markCut and markDim.

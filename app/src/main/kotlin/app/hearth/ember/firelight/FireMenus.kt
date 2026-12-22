@@ -1,5 +1,7 @@
 package app.hearth.ember.firelight
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,7 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 13 of 16: the Start menu panel and the small menu next to an item. Same file in all four apps,
+// Firelight kit, part 13 of 24: the Start menu panel and the small menu next to an item. Same file in all four apps,
 // see FireSpec.kt. Both only draw: what is in them, when they open (long-press, Options, Start) and where focus goes
 // stay each app's own. Put FireRows in them.
 
@@ -36,7 +38,8 @@ fun FireMenuPanel(title: String?, pal: FirePal, modifier: Modifier = Modifier, o
             .padding(FireSpec.EDGE)
             .width(FireMenuSpec.PANEL_WIDTH)
             .fillMaxHeight()
-            .then(if (overContent) Modifier.fireSolid(pal, shape) else Modifier.fireGlass(pal, shape))
+            // over the app's own screens a dark glass, opaque enough that the tiles behind do not show through
+            .then(if (overContent || pal.mode == FireMode.Amoled) Modifier.fireSolid(pal, shape) else Modifier.background(if (pal.isDark) androidx.compose.ui.graphics.Color(0xF21E0F09) else androidx.compose.ui.graphics.Color(0xF5FBF4EC), shape).border(1.dp, pal.line, shape))
             .semantics { if (title != null) paneTitle = title }
             .padding(horizontal = 12.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
