@@ -39,7 +39,10 @@ object FireTourSpec {
     val HOLE = FireSpec.EDGE
 }
 
-/** The dimmed layer of a tour, with a hole around [target] (in this layer's own coordinates, in pixels). */
+/**
+ * The dimmed layer of a tour, with a hole around [target] (in this layer's own coordinates, in pixels). [target] is the
+ * bounds of the whole element the step names (the outermost focusable item), never a part inside it.
+ */
 @Composable
 fun FireTourVeil(pal: FirePal, target: Rect?, corner: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize()) {
