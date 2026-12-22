@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 // Firelight kit, part 17 of 25: the hint bar at the bottom of every screen and the button badges. Same file in all four
@@ -36,33 +37,42 @@ import androidx.compose.ui.unit.dp
  * Tapping it, where the app passes [onTap], sends the same as the button.
  */
 @Composable
-fun FireHintKey(key: String, pal: FirePal, modifier: Modifier = Modifier, dim: Boolean = false, onTap: (() -> Unit)? = null) {
+fun FireHintKey(
+    key: String,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    dim: Boolean = false,
+    onTap: (() -> Unit)? = null,
+    /** [FireSpec.HINT_KEY] in hint bars; [FireSpec.HINT_KEY_COMPACT] inside Ember's keyboard. */
+    size: Dp = FireSpec.HINT_KEY,
+) {
     val bg = if (dim) pal.text.copy(alpha = 0.16f) else pal.hintKey
     val fg = if (dim) pal.text else pal.onHintKey
+    val compact = size < FireSpec.HINT_KEY
     Box(
         modifier
-            .heightIn(min = 26.dp)
-            .widthIn(min = 26.dp)
+            .heightIn(min = size)
+            .widthIn(min = size)
             .clip(RoundedCornerShape(50))
             .background(bg)
             .fireTap(key, onTap)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = if (compact) 8.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(key, style = fireText(FireType.CAPS, fg, FontWeight.Bold), maxLines = 1)
+        BasicText(key, style = fireText(if (compact || key.length > 2) FireType.CAPS else FireType.HINT, fg, FontWeight.Bold), maxLines = 1)
     }
 }
 
 /** One hint: its badge (or two, for "L1/R1") and its word. TalkBack reads "A, Open". */
 @Composable
-fun FireHintItem(hint: FireHint, pal: FirePal, modifier: Modifier = Modifier) {
+fun FireHintItem(hint: FireHint, pal: FirePal, modifier: Modifier = Modifier, keySize: Dp = FireSpec.HINT_KEY) {
     Row(
         modifier.clearAndSetSemantics { contentDescription = hint.key.replace("/", " or ") + ", " + hint.label },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            hint.key.split("/").forEach { FireHintKey(it, pal, onTap = hint.onClick) }
+            hint.key.split("/").forEach { FireHintKey(it, pal, onTap = hint.onClick, size = keySize) }
         }
         if (hint.label.isNotEmpty()) BasicText(hint.label, style = fireText(FireType.HINT, if (pal.isDark) Color(0xFFFFE7CF) else Color(0xFF4A3426)), maxLines = 1)
     }
@@ -70,8 +80,8 @@ fun FireHintItem(hint: FireHint, pal: FirePal, modifier: Modifier = Modifier) {
 
 /** The hints of a bar, measured, dropped by priority when they do not fit. */
 @Composable
-fun FireHints(hints: List<FireHint>, pal: FirePal, modifier: Modifier = Modifier) {
-    FireHintRow(hints, modifier, spacing = 20.dp) { FireHintItem(it, pal) }
+fun FireHints(hints: List<FireHint>, pal: FirePal, modifier: Modifier = Modifier, keySize: Dp = FireSpec.HINT_KEY) {
+    FireHintRow(hints, modifier, spacing = 20.dp) { FireHintItem(it, pal, keySize = keySize) }
 }
 
 /**

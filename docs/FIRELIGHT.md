@@ -155,6 +155,8 @@ Every screen, in every app:
 2. **Content** in the middle, 28 from the sides (16 on compact screens, as Hearth's `sidePad()`), at least `FireSpec.EDGE` (12) below the header and above the bar.
 3. **Hint bar**, 56 high: touch buttons on the left (Apps, view, Search settings), the controller hints on the right
    in a `FireHintRow`. Every hint is also a touch target.
+   Hint keys are 40 (`FireSpec.HINT_KEY`, letter 14), a comfortable finger target; 28 (`HINT_KEY_COMPACT`, letter 12)
+   only inside Ember's keyboard and for the L1/R1 keys beside tabs.
 
 ## Colours, type and logos
 

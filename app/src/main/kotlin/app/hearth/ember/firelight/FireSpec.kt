@@ -36,6 +36,11 @@ object FireSpec {
     val HEADER = 56.dp
     val BAR = 56.dp
 
+    /** A hint key of the hint bar: at least this wide and high, so it is a comfortable finger target (it can be tapped). */
+    val HINT_KEY = 40.dp
+    /** A hint key where room is short: inside Ember's keyboard. */
+    val HINT_KEY_COMPACT = 28.dp
+
     val TILE_RADIUS = 22.dp
     val CARD_RADIUS = 20.dp
     val ROW_RADIUS = 16.dp

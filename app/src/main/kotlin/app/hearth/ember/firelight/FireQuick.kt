@@ -78,7 +78,7 @@ fun FireQuickPanel(
 @Composable
 fun FireQuickTabs(icons: List<List<String>>, labels: List<String>, active: Int, pal: FirePal, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        FireHintKey("L1", pal, dim = true)
+        FireHintKey("L1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
         icons.forEachIndexed { i, ic ->
             val on = i == active
             val shape = RoundedCornerShape(14.dp)
@@ -92,7 +92,7 @@ fun FireQuickTabs(icons: List<List<String>>, labels: List<String>, active: Int, 
                 contentAlignment = Alignment.Center,
             ) { FireIcon(ic, if (on) pal.accent else pal.sub, size = 20.dp, stroke = 2f) }
         }
-        FireHintKey("R1", pal, dim = true)
+        FireHintKey("R1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
     }
 }
 

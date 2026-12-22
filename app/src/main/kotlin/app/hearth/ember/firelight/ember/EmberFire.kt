@@ -200,7 +200,7 @@ fun FireEmberKeyboard(
                     BasicText(chip.uppercase(), style = fireCaps(pal.text).copy(fontSize = 11.sp))
                 }
                 Spacer(Modifier.weight(1f))
-                FireHints(hints, pal)
+                FireHints(hints, pal, keySize = app.hearth.ember.firelight.FireSpec.HINT_KEY_COMPACT)
             }
         }
     }

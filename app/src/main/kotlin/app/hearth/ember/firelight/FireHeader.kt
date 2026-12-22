@@ -82,7 +82,7 @@ fun FireTabs(
     tabModifier: (Int) -> Modifier = { Modifier },
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (keys) FireHintKey("L1", pal, dim = true)
+        if (keys) FireHintKey("L1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
         Row(
             Modifier.height(46.dp).fireGlass(pal, RoundedCornerShape(50)).padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -112,6 +112,6 @@ fun FireTabs(
                 }
             }
         }
-        if (keys) FireHintKey("R1", pal, dim = true)
+        if (keys) FireHintKey("R1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
     }
 }
