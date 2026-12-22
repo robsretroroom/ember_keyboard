@@ -172,13 +172,13 @@ fun Glyph(key: String) {
 
 /** One hint of the bottom bar: the button, or several as "L1+R1", and what it does. Hints can be tapped too. */
 @Composable
-fun Hint(key: String, label: String, tight: Boolean = false, onClick: (() -> Unit)? = null) {
+fun Hint(key: String, label: String, tight: Boolean = false, compact: Boolean = false, onClick: (() -> Unit)? = null) {
     // Firelight: the hint keys and words of the kit's hint bar
     val fp = app.hearth.ember.firelight.ember.LocalFire.current
     val m = if (onClick != null) Modifier.clip(RoundedCornerShape(12.dp)).tap(onClick) else Modifier
     Row(m.padding(horizontal = if (tight) 0.dp else 2.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
-        key.split("+").forEach { app.hearth.ember.firelight.FireHintKey(it, fp, size = app.hearth.ember.firelight.FireSpec.HINT_KEY_COMPACT) }
-        androidx.compose.foundation.text.BasicText(label, style = app.hearth.ember.firelight.fireText(13.sp, fp.text, FontWeight.Medium), maxLines = 1)
+        key.split("+").forEach { app.hearth.ember.firelight.FireHintKey(it, fp, size = if (compact) app.hearth.ember.firelight.FireSpec.HINT_KEY_COMPACT else app.hearth.ember.firelight.FireSpec.HINT_KEY) }
+        androidx.compose.foundation.text.BasicText(label, style = app.hearth.ember.firelight.fireText(if (compact) 13.sp else 14.sp, fp.text, FontWeight.Medium), maxLines = 1)
     }
 }
 

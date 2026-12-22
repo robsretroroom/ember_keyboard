@@ -121,11 +121,11 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
     fun h(pad: Pad, label: String) = Triple(when (pad) { Pad.START -> "Start"; Pad.SELECT -> "Select"; else -> l.letter(pad) }, label, pad)
     if (kb.accents != null) {
         Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Hint("D-pad", "Choose") { }
+            Hint("D-pad", "Choose", compact = true) { }
             Spacer(Modifier.size(6.dp))
-            Hint(l.letter(Pad.CONFIRM), "Type") { onHint(Pad.CONFIRM) }
+            Hint(l.letter(Pad.CONFIRM), "Type", compact = true) { onHint(Pad.CONFIRM) }
             Spacer(Modifier.size(6.dp))
-            Hint(l.letter(Pad.BACK), "Cancel") { onHint(Pad.BACK) }
+            Hint(l.letter(Pad.BACK), "Cancel", compact = true) { onHint(Pad.BACK) }
         }
         return
     }
@@ -173,7 +173,7 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             val middle = if (edit) listOf(h(Pad.L3, "‹ Field"), h(Pad.R3, "Field ›"), h(Pad.SELECT, "Edit tools")) else shoulders
-            (face + middle + start).forEach { (key, label, pad) -> Hint(key, label) { onHint(pad) } }
+            (face + middle + start).forEach { (key, label, pad) -> Hint(key, label, compact = true) { onHint(pad) } }
         }
     }
 }
@@ -188,7 +188,7 @@ private fun SettingsGear(onHint: (Pad) -> Unit) {
 @Composable
 private fun Hints(hints: List<Triple<String, String, Pad>>, modifier: Modifier, onHint: (Pad) -> Unit) {
     Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        hints.forEach { (key, label, pad) -> Hint(key, label, tight = true) { onHint(pad) } }
+        hints.forEach { (key, label, pad) -> Hint(key, label, tight = true, compact = true) { onHint(pad) } }
     }
 }
 

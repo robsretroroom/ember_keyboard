@@ -235,7 +235,7 @@ fun hint(key: String, label: String, action: (() -> Unit)? = null): Triple<Strin
 /** The bottom bar. A hint with an action is a controller stop too, with the same focus ring as every other control. */
 @Composable
 fun HintBar(hints: List<Triple<String, String, (() -> Unit)?>>) {
-    Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         hints.forEach { (k, l, action) ->
             if (action != null) {
                 FocusBox(action, shape = RoundedCornerShape(50), bg = Color.Transparent, elevated = false, reveal = false) {
