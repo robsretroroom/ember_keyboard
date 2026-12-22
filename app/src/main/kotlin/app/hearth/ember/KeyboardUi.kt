@@ -25,6 +25,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.hearth.ember.firelight.FireApp
+import app.hearth.ember.firelight.FireEmberDot
+import app.hearth.ember.firelight.FireHint
+import app.hearth.ember.firelight.FireHintItem
+import app.hearth.ember.firelight.FireIcon
+import app.hearth.ember.firelight.FireIcons
+import app.hearth.ember.firelight.FireMark
+import app.hearth.ember.firelight.FirePal
+import app.hearth.ember.firelight.fireCaps
+import app.hearth.ember.firelight.fireGlass
+import app.hearth.ember.firelight.fireTap
+import app.hearth.ember.firelight.ember.EmberKey
+import app.hearth.ember.firelight.ember.EmberKeyKind
+import app.hearth.ember.firelight.ember.FireEmberKey
+import androidx.compose.foundation.text.BasicText
 
 /** The buttons of the controller, already mapped to Ember's meaning (CONFIRM is A in Hearth's words). */
 enum class Pad { UP, DOWN, LEFT, RIGHT, CONFIRM, BACK, X, Y, L1, R1, L2, R2, L3, R3, SELECT, START, SETTINGS }
@@ -34,16 +55,20 @@ fun keyHeight(size: Int): Dp = when (size) { 0 -> 32.dp; 2 -> 42.dp; else -> 37.
 @Composable
 fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHold: (Int, Int) -> Unit = { _, _ -> }, onAccent: (Int) -> Unit = {}) {
     val p = kb.look.pal
-    CompositionLocalProvider(LocalPal provides p) {
+    val fp = p.fire()
+    val sheet = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    app.hearth.ember.firelight.ember.EmberFireType { CompositionLocalProvider(LocalPal provides p, LocalFire provides fp) {
         BoxWithConstraints(
             Modifier.fillMaxWidth()
-                .background(p.surface, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .clip(sheet)
+                .background(fp.solid, sheet)
+                .drawBehind { drawRect(fp.line, size = Size(size.width, 1.dp.toPx())) }
                 .windowInsetsPadding(WindowInsets.navigationBars),
             contentAlignment = Alignment.TopCenter,
         ) {
             val narrow = maxWidth < 600.dp
             Column(
-                Modifier.widthIn(max = 940.dp).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (kb.showHints) 0.dp else 8.dp),
+                Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 11.dp, bottom = if (kb.showHints) 0.dp else 8.dp),
             ) {
                 val rows = kb.rows()
                 val h = keyHeight(kb.keySize)
@@ -62,7 +87,7 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                     if (r == 0 && accents != null) key("accents") {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                             accents.forEachIndexed { i, v ->
-                                KeyCap(K(v, Act.Text(v), 1f, null, KStyle.On), i == kb.accentIndex, rowH, Modifier.widthIn(min = 44.dp, max = 64.dp).weight(1f, fill = false)) { onAccent(i) }
+                                FireKeyCap(K(v, Act.Text(v), 1f, null, KStyle.Normal), i == kb.accentIndex, rowH, Modifier.widthIn(min = 44.dp, max = 64.dp).weight(1f, fill = false)) { onAccent(i) }
                             }
                         }
                     } else key(r) {
@@ -70,7 +95,7 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                     Row((if (pad) Modifier.widthIn(max = 560.dp) else Modifier).fillMaxWidth().align(Alignment.CenterHorizontally)) {
                         keys.forEachIndexed { c, k ->
                             if (k.act == null) Spacer(Modifier.weight(k.w))
-                            else KeyCap(
+                            else FireKeyCap(
                                 k, accents == null && r == kb.row && c == kb.col, rowH, Modifier.weight(k.w),
                                 onHold = if (accentsOf(k.label) != null) ({ onHold(r, c) }) else null,
                             ) { onKey(r, c) }
@@ -83,10 +108,11 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
         }
     }
 }
+}
 
 @Composable
 private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
-    val p = LocalPal.current
+    val fp = LocalFire.current
     val l = kb.look
     val edit = kb.layer == Layer.EDIT
     fun h(pad: Pad, label: String) = Triple(when (pad) { Pad.START -> "Start"; Pad.SELECT -> "Select"; else -> l.letter(pad) }, label, pad)
@@ -123,21 +149,26 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
         return
     }
     Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        FireMark(FireApp.Ember, fp, 24.dp, label = null)
+        Spacer(Modifier.size(8.dp))
         SettingsGear(onHint)
-        Spacer(Modifier.size(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (kb.password) EIcon(Ic.Lock, p.accent, 13.dp) else Box(Modifier.size(8.dp).background(p.accent, RoundedCornerShape(3.dp)))
-            Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.size(8.dp))
+        Row(
+            Modifier.height(28.dp).fireGlass(fp, RoundedCornerShape(50)).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (kb.password) EIcon(Ic.Lock, fp.accent, 13.dp) else FireEmberDot(true, fp, size = 6.dp)
             val chip = when {
                 kb.password -> "PASSWORD"
                 kb.layer == Layer.SYMBOLS -> "SYMBOLS"
                 edit -> if (kb.selecting) "EDIT TOOLS · SELECTING" else "EDIT TOOLS"
                 else -> "LETTERS"
             }
-            T(chip, size = 11.sp, color = p.sub, weight = FontWeight.SemiBold, maxLines = 1)
+            BasicText(chip, style = fireCaps(fp.text).copy(fontSize = 11.sp), maxLines = 1)
         }
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             val middle = if (edit) listOf(h(Pad.L3, "‹ Field"), h(Pad.R3, "Field ›"), h(Pad.SELECT, "Edit tools")) else shoulders
             (face + middle + start).forEach { (key, label, pad) -> Hint(key, label) { onHint(pad) } }
         }
@@ -147,7 +178,8 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
 /** Ember's settings, by touch; with the controller they are in the edit tools (Select). */
 @Composable
 private fun SettingsGear(onHint: (Pad) -> Unit) {
-    Box(Modifier.size(32.dp).tap { onHint(Pad.SETTINGS) }, contentAlignment = Alignment.Center) { EIcon(Ic.Settings, LocalPal.current.sub, 18.dp) }
+    val fp = LocalFire.current
+    Box(Modifier.size(34.dp).tap { onHint(Pad.SETTINGS) }, contentAlignment = Alignment.Center) { FireIcon(FireIcons.sliders, fp.sub.copy(alpha = 0.8f), size = 18.dp, stroke = 2f, label = "Ember settings") }
 }
 
 @Composable
@@ -155,4 +187,29 @@ private fun Hints(hints: List<Triple<String, String, Pad>>, modifier: Modifier, 
     Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         hints.forEach { (key, label, pad) -> Hint(key, label, tight = true) { onHint(pad) } }
     }
+}
+
+/** The Firelight palette of the keyboard, for the parts drawn inside it. */
+val LocalFire = androidx.compose.runtime.staticCompositionLocalOf { palette(ThemeMode.DARK, 0).fire() }
+
+/**
+ * A key in Firelight: the kit's key ([FireEmberKey]) with Ember's own touch handling (tap, hold, repeating delete) and
+ * its icons. [focused] comes from Ember's own row and column, as before.
+ */
+@Composable
+fun FireKeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
+    val fp = LocalFire.current
+    val kind = when (k.style) { KStyle.On, KStyle.Accent -> EmberKeyKind.Enter; KStyle.Mod -> EmberKeyKind.Mod; else -> EmberKeyKind.Letter }
+    val touch = when {
+        k.act == Act.Delete -> Modifier.holdTap(onClick)
+        onHold != null -> Modifier.tapOrHold(onClick, onHold)
+        else -> Modifier.tap(onClick)
+    }
+    FireEmberKey(
+        EmberKey(k.label, k.w, kind, k.description),
+        fp, focused,
+        modifier.padding(3.dp).then(touch),
+        height = height - 6.dp,
+        icon = k.icon?.let { ic -> { c -> EIcon(ic, c, 18.dp) } },
+    )
 }

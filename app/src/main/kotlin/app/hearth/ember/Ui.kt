@@ -173,11 +173,12 @@ fun Glyph(key: String) {
 /** One hint of the bottom bar: the button, or several as "L1+R1", and what it does. Hints can be tapped too. */
 @Composable
 fun Hint(key: String, label: String, tight: Boolean = false, onClick: (() -> Unit)? = null) {
-    val p = LocalPal.current
+    // Firelight: the hint keys and words of the kit's hint bar
+    val fp = LocalFire.current
     val m = if (onClick != null) Modifier.clip(RoundedCornerShape(12.dp)).tap(onClick) else Modifier
-    Row(m.padding(horizontal = if (tight) 0.dp else 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
-        key.split("+").forEach { Glyph(it) }
-        T(label, size = 12.sp, color = p.sub, weight = FontWeight.Medium, maxLines = 1)
+    Row(m.padding(horizontal = if (tight) 0.dp else 2.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
+        key.split("+").forEach { app.hearth.ember.firelight.FireHintKey(it, fp) }
+        androidx.compose.foundation.text.BasicText(label, style = app.hearth.ember.firelight.fireText(13.sp, fp.text, FontWeight.Medium), maxLines = 1)
     }
 }
 

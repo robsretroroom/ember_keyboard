@@ -104,4 +104,15 @@ class FirelightShotsTest {
         }
     }
 
+
+    /** Ember's real keyboard, drawn by its own code with the kit, to compare with "Ember — Letters". */
+    @Test fun realKeyboard() = board("ember_real_letters") { _ ->
+        val kb = app.hearth.ember.Kb().apply { row = 1; col = 3; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    @Test fun realEditTools() = board("ember_real_edit") { _ ->
+        val kb = app.hearth.ember.Kb().apply { layer = app.hearth.ember.Layer.EDIT; row = 1; col = 1 }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
 }

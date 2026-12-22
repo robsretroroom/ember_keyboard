@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -105,7 +106,16 @@ val EmberEditTools: List<List<EmberKey>> = run {
 
 /** One key. Dense focus: cream with the ring inside. */
 @Composable
-fun FireEmberKey(key: EmberKey, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, height: Dp = 46.dp, animate: Boolean = true) {
+fun FireEmberKey(
+    key: EmberKey,
+    pal: FirePal,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 46.dp,
+    animate: Boolean = true,
+    /** Ember's own icon for the key (Shift, Delete, Enter), drawn in the colour given, before the label. */
+    icon: (@Composable (Color) -> Unit)? = null,
+) {
     if (key.kind == EmberKeyKind.Gap) { Spacer(modifier.height(height)); return }
     val shape = RoundedCornerShape(12.dp)
     val bg = when {
@@ -130,11 +140,14 @@ fun FireEmberKey(key: EmberKey, pal: FirePal, focused: Boolean, modifier: Modifi
             .then(if (key.spoken != null) Modifier.semantics { contentDescription = key.spoken } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
-            key.label,
-            style = fireText(if (letter) 19.sp else 15.sp, fg, when { key.kind == EmberKeyKind.Enter -> FontWeight.Bold; focused || !letter -> FontWeight.SemiBold; else -> FontWeight.Medium }),
-            maxLines = 1,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon?.invoke(fg)
+            if (key.label.isNotEmpty()) BasicText(
+                key.label,
+                style = fireText(if (letter && key.label.length <= 2) 19.sp else 15.sp, fg, when { key.kind == EmberKeyKind.Enter -> FontWeight.Bold; focused || !letter -> FontWeight.SemiBold; else -> FontWeight.Medium }),
+                maxLines = 1,
+            )
+        }
     }
 }
 
