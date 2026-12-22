@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2
+
+Kindling: Hearth, Cauldron and Ember now share one look.
+
+- Forms: press the right stick (R3) for the next field and the left stick (L3) for the previous one. By touch, the edit tools (Select) have "‹ Field" and "Field ›".
+- In a form, Enter sends it, as in a browser like Wildfire. Fields that used to show "Next" on the Enter key now show "Enter"; in apps without a form to send it still moves to the next field.
+- "Skip tour" now skips the practice field too: in the setup it goes to the last page, from the settings straight back to them.
+
 ## 0.2.1
 
 Kindling: Hearth, Cauldron and Ember now share one look.

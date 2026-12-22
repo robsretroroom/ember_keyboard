@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** The buttons of the controller, already mapped to Ember's meaning (CONFIRM is A in Hearth's words). */
-enum class Pad { UP, DOWN, LEFT, RIGHT, CONFIRM, BACK, X, Y, L1, R1, L2, R2, SELECT, START, SETTINGS }
+enum class Pad { UP, DOWN, LEFT, RIGHT, CONFIRM, BACK, X, Y, L1, R1, L2, R2, L3, R3, SELECT, START, SETTINGS }
 
 fun keyHeight(size: Int): Dp = when (size) { 0 -> 32.dp; 2 -> 42.dp; else -> 37.dp }
 
@@ -118,7 +118,7 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
                 Spacer(Modifier.size(8.dp))
                 Hints(face, Modifier.weight(1f), onHint)
             }
-            Hints(shoulders + cursor + (if (edit) listOf(h(Pad.SELECT, "Edit tools")) else emptyList()) + start, Modifier.fillMaxWidth().height(32.dp), onHint)
+            Hints(shoulders + cursor + (if (edit) listOf(h(Pad.L3, "‹ Field"), h(Pad.R3, "Field ›"), h(Pad.SELECT, "Edit tools")) else emptyList()) + start, Modifier.fillMaxWidth().height(32.dp), onHint)
         }
         return
     }
@@ -138,7 +138,7 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            val middle = if (edit) listOf(h(Pad.SELECT, "Edit tools")) else shoulders
+            val middle = if (edit) listOf(h(Pad.L3, "‹ Field"), h(Pad.R3, "Field ›"), h(Pad.SELECT, "Edit tools")) else shoulders
             (face + middle + start).forEach { (key, label, pad) -> Hint(key, label) { onHint(pad) } }
         }
     }
