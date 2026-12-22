@@ -50,7 +50,8 @@ import androidx.compose.foundation.text.BasicText
 /** The buttons of the controller, already mapped to Ember's meaning (CONFIRM is A in Hearth's words). */
 enum class Pad { UP, DOWN, LEFT, RIGHT, CONFIRM, BACK, X, Y, L1, R1, L2, R2, L3, R3, SELECT, START, SETTINGS }
 
-fun keyHeight(size: Int): Dp = when (size) { 0 -> 32.dp; 2 -> 42.dp; else -> 37.dp }
+/** A row's height with the 3 around each key: Firelight's keys are 46 high at the normal size, as on the canvas. */
+fun keyHeight(size: Int): Dp = when (size) { 0 -> 44.dp; 2 -> 60.dp; else -> 52.dp }
 
 @Composable
 fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHold: (Int, Int) -> Unit = { _, _ -> }, onAccent: (Int) -> Unit = {}) {

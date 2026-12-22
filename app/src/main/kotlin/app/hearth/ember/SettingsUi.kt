@@ -349,7 +349,7 @@ private fun Preview(keySize: Int) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().shadow(1.5.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(p.surface).padding(8.dp)) {
         val keys = listOf(K("", Act.Shift, 1.4f, Ic.Shift, KStyle.Mod)) + "asdfghjk".map { K(it.toString(), Act.Space) } + K("Go", Act.Enter, 2f, null, KStyle.Accent)
-        keys.forEachIndexed { i, k -> KeyCap(k, i == 5, keyHeight(keySize), Modifier.weight(k.w)) {} }
+        keys.forEachIndexed { i, k -> FireKeyCap(k, i == 5, keyHeight(keySize), Modifier.weight(k.w)) {} }
     }
 }
 
