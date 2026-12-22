@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.max
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 
@@ -218,3 +219,7 @@ fun fireCameraSides(): PaddingValues {
  */
 @Composable
 fun Modifier.fireClearOfCamera(sides: PaddingValues = fireCameraSides()): Modifier = this.padding(sides)
+
+/** The camera's space at the end (right) of a screen held sideways, with the gap; zero without one. */
+@Composable
+fun fireCameraEnd(): Dp = fireCameraSides().calculateEndPadding(LocalLayoutDirection.current)

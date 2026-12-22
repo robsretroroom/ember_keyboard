@@ -50,7 +50,7 @@ fun FireQuickPanel(
     mark: (@Composable () -> Unit)? = null,
     status: String? = null,
     /** The camera's space on the panel's side, when held sideways: the glass reaches the edge, the content keeps clear. */
-    camera: androidx.compose.ui.unit.Dp = fireCameraSides().calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
+    camera: androidx.compose.ui.unit.Dp = fireCameraEnd(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val fill = when {
