@@ -62,6 +62,9 @@ setup steps and its own screens.
 
 ## From the canvas to the code
 
+Each app also has `docs/FIRELIGHT-MOVE.md` (its own screens, in the order to move them) and a bridge from its own
+drawing parts to the kit (`…Bridge.kt` in its Firelight folder).
+
 Every board of the canvas page "Firelight — all four apps" has a layout that draws it. To build a screen, call its
 layout with the app's data, say which item is focused, and pass the app's existing focus handling (focusRequester,
 onFocusChanged, focusable, key handling) through the layout's modifier parameters (`itemModifier`, `rowModifier`,
@@ -178,7 +181,8 @@ setup steps still to come are coals.
   the steps as embers; on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
   row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words.
 - **Tours:** a solid card beside the item; the item shows its normal focus glow inside a hole 12 larger than the item,
-  with no extra ring. The matching button in the hint bar glows too. Start skips the tour at any time, and every card
+  with no extra ring. The hole always takes the **whole** element the step names (the outermost focusable item, with its
+  grow): never a part inside it, such as one key of the edit tools or the left half of the Continue card. The matching button in the hint bar glows too. Start skips the tour at any time, and every card
   shows "Skip tour" in the hints.
 - **Splash:** the same frame in Hearth, Cauldron and Wildfire: 5.2 seconds, the theme's background with the warm light,
   the logo 210 wide, the name 32 in the serif, "by Rob's Retro Room" 12 under it, the same fade in and out. Each app

@@ -45,6 +45,8 @@ import app.hearth.ember.firelight.fireTap
 import app.hearth.ember.firelight.ember.EmberKey
 import app.hearth.ember.firelight.ember.EmberKeyKind
 import app.hearth.ember.firelight.ember.FireEmberKey
+import app.hearth.ember.firelight.ember.LocalFire
+import app.hearth.ember.firelight.ember.fire
 import androidx.compose.foundation.text.BasicText
 
 /** The buttons of the controller, already mapped to Ember's meaning (CONFIRM is A in Hearth's words). */
@@ -190,8 +192,6 @@ private fun Hints(hints: List<Triple<String, String, Pad>>, modifier: Modifier, 
     }
 }
 
-/** The Firelight palette of the keyboard, for the parts drawn inside it. */
-val LocalFire = androidx.compose.runtime.staticCompositionLocalOf { palette(ThemeMode.DARK, 0).fire() }
 
 /**
  * A key in Firelight: the kit's key ([FireEmberKey]) with Ember's own touch handling (tap, hold, repeating delete) and

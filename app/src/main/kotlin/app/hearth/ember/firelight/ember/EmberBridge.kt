@@ -1,0 +1,92 @@
+package app.hearth.ember.firelight.ember
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.hearth.ember.firelight.FireFocusKind
+import app.hearth.ember.firelight.FireMode
+import app.hearth.ember.firelight.FirePal
+import app.hearth.ember.firelight.fireFocus
+import app.hearth.ember.firelight.fireGlass
+import app.hearth.ember.firelight.firePal
+import app.hearth.ember.firelight.fireSolid
+import app.hearth.ember.Pal
+import app.hearth.ember.LocalPal
+
+/*
+ * The bridge from Ember's own drawing parts to Firelight.
+ *
+ * Ember's screens are drawn by its own small kit: Ui.kt and SettingsUi.kt (FocusBox, Pill, ToggleRow, Hint). Those parts decide focus (focus requesters, onFocus,
+ * long press, where focus goes) and that stays exactly as it is. Only what they draw moves to Firelight, through this
+ * file:
+ *
+ *  1. Wrap the app's root once in [ProvideFire]: it gives every screen the Firelight palette ([LocalFire]) and type.
+ *  2. In the app's own parts, replace the drawing (background, border, shadow, the focus ring) by [fireItem] and the
+ *     text colours by [onItem] / [onItemSub]. Keep every focus and click modifier where it is, in the same order.
+ *  3. Then move whole screens onto the layouts of Ember's kit, one at a time, as docs/FIRELIGHT-MOVE.md lists them.
+ */
+
+/** The Firelight palette for Ember's palette: its theme picks Dark, Light or AMOLED, and its accent tints the glow. */
+fun Pal.fire(): FirePal = firePal(
+    when {
+        !dark -> FireMode.Light
+        bg == Color.Black -> FireMode.Amoled
+        else -> FireMode.Dark
+    },
+    accent,
+)
+
+/** The Firelight palette of the screen being drawn. */
+val LocalFire = staticCompositionLocalOf { firePal(FireMode.Dark) }
+
+/** Gives [content] the Firelight palette of [pal] and Firelight's type (Fraunces for titles). */
+@Composable
+fun ProvideFire(pal: Pal = LocalPal.current, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalFire provides pal.fire()) { EmberFireType(content) }
+}
+
+/** What an item sits on when it is not focused. */
+enum class FireSurface { Glass, Solid, None }
+
+/**
+ * Firelight's drawing of one focusable item, in place of the app's own background, border, shadow and ring: the focus
+ * glow ([FireFocusKind.Grow] for tiles and cards, [FireFocusKind.Dense] for rows, keys, tabs and buttons), the cream
+ * fill when [focused], and glass, solid or nothing otherwise. It draws only; it never takes or moves focus.
+ */
+@Composable
+fun Modifier.fireItem(
+    focused: Boolean,
+    kind: FireFocusKind = FireFocusKind.Dense,
+    radius: Dp = 12.dp,
+    surface: FireSurface = FireSurface.Glass,
+    animate: Boolean = true,
+): Modifier {
+    val pal = LocalFire.current
+    val shape = RoundedCornerShape(radius)
+    return this
+        .fireFocus(focused, kind, radius, pal, animate)
+        .clip(shape)
+        .then(
+            when {
+                focused -> Modifier.background(pal.focusFill, shape)
+                surface == FireSurface.Glass -> Modifier.fireGlass(pal, shape)
+                surface == FireSurface.Solid -> Modifier.fireSolid(pal, shape)
+                else -> Modifier
+            },
+        )
+}
+
+/** The text colour on an item drawn by [fireItem]. */
+@Composable
+fun onItem(focused: Boolean): Color = LocalFire.current.let { if (focused) it.onFocus else it.text }
+
+/** The colour of a second line on an item drawn by [fireItem]. */
+@Composable
+fun onItemSub(focused: Boolean): Color = LocalFire.current.let { if (focused) it.onFocusSub else it.sub }

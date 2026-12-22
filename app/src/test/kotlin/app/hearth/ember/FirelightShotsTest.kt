@@ -115,4 +115,17 @@ class FirelightShotsTest {
         val kb = app.hearth.ember.Kb().apply { layer = app.hearth.ember.Layer.EDIT; row = 1; col = 1 }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
     }
+
+    /**
+     * The real app, started as on a device with no data of its own yet, and drawn as it is. As screens move to Firelight,
+     * these pictures show the real thing next to the boards. A screen that needs saved data or a device feature may draw
+     * its first-run or empty state, or fail here: the picture step never stops the build.
+     */
+    private fun real(name: String, activity: Class<out android.app.Activity>) {
+        val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
+        a.window.decorView.captureRoboImage("build/screens/$name.png")
+    }
+
+    @Test fun realSettings() = real("real_settings", app.hearth.ember.SettingsActivity::class.java)
 }
