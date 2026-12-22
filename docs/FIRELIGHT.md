@@ -105,7 +105,7 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 | Wildfire — Downloads | `FireWildfireDownloads` (wildfire) |
 | Crash screen | `FireStateScreen` with `FireCoal`: Restart and Copy details; nothing is sent |
 | Splash — Cauldron, Wildfire | `FireSplashFrame` with the app's own logo animation |
-| Hearth home — 4:3 handheld, phone upright | `FireHearthHome` with `columns` 4 or 2, `side` 16, `tileHeight` 130 or 120; `FireHeader` and `FireBottomBar` take `side` too |
+| Hearth home — 4:3 handheld, phone upright | `FireHearthHome` with `columns` 4 (3 below 700 units wide) or 2, `side` 16, `tileHeight` 130 or 120; `FireHeader` and `FireBottomBar` take `side` too |
 | Hearth — Apps | `FireHearthApps` (hearth): tiles seven to a row, an icon over the name |
 | Hearth — Running apps | `FireHearthSwitcher` with `HearthRunning` (hearth) |
 | Hearth — quick menu tabs (Quick, Game, Apps, Activity, Notifications, Shortcuts) | `FireHearthQuick` with `HearthQamGame`, `HearthQamApps`, `HearthQamActivity`, `HearthQamNotifications`, `HearthQamShortcuts` (hearth); parts `FireGameCard`, `FireInfoCard`, `FireMediaCard`, `FireNoticeRow`, `FireShortcutTile`, `FireQuickRow` (`sub`, `leading`, `trailing`) |
@@ -146,6 +146,45 @@ the new picture dimmed, with the pixels that moved in red.
   Picker", "Settings pages", "Long-press menu"). No new colours, sizes, surfaces or kinds of focus.
 - **When nothing fits:** if a part needs a new part of the kit, a layout the canvas does not show, or anything that
   is not on the canvas or in this file, stop and ask first. Do not invent it.
+- **Pictures of every dialog and menu too,** not only of screens: open each one in `FirelightShotsTest` with the
+  app's own code. Hearth's Start menu crash (see "Lessons from Hearth") was found only this way.
+- **Steady pictures:** give the test a fixed time and battery, wait for pictures and focus before taking one, and
+  check that no pixel is see-through. Otherwise pictures change by themselves, a menu opens in the wrong place, or a
+  fault like a fade that erases the background is missed.
+
+## Lessons from Hearth
+
+Hearth moved first. What it found that holds for every app:
+
+- **Replace the drawing, keep the focus code.** The app's own `FocusBox` keeps focus, clicks and long press; give it
+  a "plain" form that draws nothing itself and tells the kit part inside whether it is focused (Hearth: `FocusBox(plain
+  = true)` in UiKit.kt and `LocalItemFocused` in HearthBridge.kt). Otherwise two focus looks are drawn on top of each
+  other, or focus behaviour changes.
+- **Dark text on the focused item, automatically.** The focused item is cream, so everything in it switches to the
+  dark text colours (`onItem`, `onItemSub`); the app's own parts hand this down (Hearth: `Pal.onFocus()` in UiKit.kt).
+  A row that reads the app's normal palette is unreadable when focused.
+- **Dialog width:** `widthIn(max = …)` before `fillMaxWidth(…)`, never after: after it the width is already fixed and
+  the maximum does nothing, so dialogs become almost as wide as the screen.
+- **Fades in their own layer:** a list fades out with `saveLayer` (as `fireBarFade` does), not with `graphicsLayer`
+  Offscreen and a blend mode, which also erased the background and showed a thin dark line.
+- **Every B hint works by touch,** also on a first screen with no back arrow: the hint's tap must not depend on the
+  value behind the back arrow. A B that moves focus (to the tabs, in a menu) only does so when something has focus;
+  by touch nothing has, so B closes instead.
+- **Boards are not real size.** They are drawn at 1280 × 720; a handheld gives the apps about 830 × 467 units, so
+  everything is larger there. Fit sizes to the app's own screen instead of copying the boards (Hearth's setup titles
+  are 28, not 32).
+- **Fewer columns when narrow:** three tiles in a row below 700 units, so names don't break in the middle of a word.
+- **Nothing covers the content or the hints:** a status pill ("Finding artwork…") sits in the header; a menu next to
+  an item stops above the hint bar.
+- **Room to scroll:** a focused item is scrolled into view with about 12 units of air, so its glow isn't cut off.
+- **Background work started while a class is being built waits until it is complete** (a rare crash at launch in
+  Hearth's view model).
+- **Say the state, not the action** ("Connected", "On", "Off"); **don't offer what is already done** (no "Create
+  folder" once it exists); **no game logo right above its own cover** (show the name as text; the logo stays on the
+  game page and the pause menu).
+- **Taps on touch:** a tap on a game that isn't selected selects and opens it; upright, a side cover slides to the
+  middle first. Only on touch (`LocalInputModeManager`), so the controller path is untouched. Where one tap would
+  start a game (Cauldron's library), ask Paul first.
 
 ## Screen layout
 
@@ -219,10 +258,13 @@ setup steps still to come are coals.
 - **Game logos** sit in a fixed box, bottom-left, trimmed of their margins: 520 × 120 on the game page (as wide as the
   Play row), 420 × 56 in the pause menu. A logo narrower than about 2.5 times its height shows the serif title in the
   pause menu instead. The box keeps its height with or without a logo, so nothing below it moves.
-- **Settings:** the first page is six cards in two rows. Top row: what the app does (Hearth: Library, Artwork,
-  Emulators; Cauldron: Library, Playing, Hearth; Ember: Typing, Try it, Hearth; Wildfire: Search and privacy, Sites,
-  Hearth). Bottom row, the same in every app: Look and sound, Controls, System. A card opens its pages; L1 and R1
-  switch pages. Sounds, vibration and animations are always under Look and sound.
+- **Settings:** the first page is cards, one card per page, as many as the app needs (Hearth has eight). The canvas
+  shows six as a start: what the app does (Hearth: Library, Artwork, Emulators; Cauldron: Library, Playing, Hearth;
+  Ember: Typing, Try it, Hearth; Wildfire: Search and privacy, Sites, Hearth), then the same three in every app: Look
+  and sound, Controls, System. Which cards an app gets is Paul's decision: ask him before settling them. A card opens
+  its page; L1 and R1 switch pages; B goes from a page back to the cards. Where the "About this setting" panel is
+  shown, a row's second text is one line, and values stay short ("A confirms"), so rows aren't squeezed. Sounds,
+  vibration and animations are always under Look and sound.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, whose flame grows with each step, and
   the steps as embers; on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
   row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words.
