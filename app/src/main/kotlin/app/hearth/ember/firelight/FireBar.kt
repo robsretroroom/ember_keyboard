@@ -10,19 +10,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -85,8 +90,36 @@ fun FireHints(hints: List<FireHint>, pal: FirePal, modifier: Modifier = Modifier
 }
 
 /**
+ * Whether bottom bars draw their band. True unless an app sets it: Hearth (everywhere) and Cauldron (outside a running
+ * game) provide false at their root, so the buttons and hints stand on the background. Over a game, a web page or
+ * another app the band stays, because the hints have to be readable there.
+ */
+val LocalFireBand = staticCompositionLocalOf { true }
+
+/**
+ * The soft end of a scrolling list above a bar without a band, in place of a hard cut: the lowest FireSpec.EDGE fades
+ * out. Leave FireSpec.EDGE of space after the last item, so an item at rest is never dimmed. Panels with their own edge
+ * do not need it.
+ */
+fun Modifier.fireBarFade(): Modifier = this.drawWithContent {
+    val h = FireSpec.EDGE.toPx()
+    val canvas = drawContext.canvas
+    // a layer of its own for the list, so the fade only takes away from the list and never from the background behind it
+    canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
+    drawContent()
+    drawRect(
+        Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - h, endY = size.height),
+        topLeft = Offset(0f, size.height - h),
+        size = Size(size.width, h),
+        blendMode = BlendMode.DstIn,
+    )
+    canvas.restore()
+}
+
+/**
  * The bar at the bottom of every screen, FireSpec.BAR high: [left] for touch buttons (Apps, the view button, Search
- * settings), then the hints on the right. It sits on a warm band with a thin warm line and a soft glow above it.
+ * settings), then the hints on the right. With [band] it sits on a warm band with a thin warm line and a soft glow
+ * above it; without, straight on the background (see [LocalFireBand] and [fireBarFade]).
  */
 @Composable
 fun FireBottomBar(
@@ -95,9 +128,10 @@ fun FireBottomBar(
     modifier: Modifier = Modifier,
     /** 28 from the sides; 16 on compact screens. */
     side: androidx.compose.ui.unit.Dp = 28.dp,
+    band: Boolean = LocalFireBand.current,
     left: @Composable RowScope.() -> Unit = {},
 ) {
-    val band = pal.tint(when (pal.mode) {
+    val fill = pal.tint(when (pal.mode) {
         FireMode.Dark -> Color(0x8C140804)
         FireMode.Light -> Color(0xBFFFF6EC)
         FireMode.Amoled -> Color.Black
@@ -112,6 +146,7 @@ fun FireBottomBar(
             .fillMaxWidth()
             .height(FireSpec.BAR)
             .drawBehind {
+                if (!band) return@drawBehind
                 if (pal.mode != FireMode.Amoled) {
                     val h = 18.dp.toPx()
                     drawRect(
@@ -120,7 +155,7 @@ fun FireBottomBar(
                         size = Size(size.width, h),
                     )
                 }
-                drawRect(band)
+                drawRect(fill)
                 drawRect(edge, size = Size(size.width, 1.dp.toPx()))
             }
             .padding(horizontal = side),

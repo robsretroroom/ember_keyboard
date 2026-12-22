@@ -43,7 +43,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireSetup.kt` | `FireSetupFrame`, `FireOptionCard`, `fireSetupFlame`. |
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
-| `FireBar.kt` | `FireBottomBar` (the warm band, touch buttons at the left, hints at the right), `FireHints`, `FireHintItem`, `FireHintKey`. |
+| `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background), `LocalFireBand`, `fireBarFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
 | `FireHeader.kt` | `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
 | `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireCover`, `FireMissingCover`. |
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
@@ -157,6 +157,12 @@ Every screen, in every app:
    in a `FireHintRow`. Every hint is also a touch target.
    Hint keys are 40 (`FireSpec.HINT_KEY`, letter 14), a comfortable finger target; 28 (`HINT_KEY_COMPACT`, letter 12)
    only inside Ember's keyboard and for the L1/R1 keys beside tabs.
+   **With or without the band.** Hearth's bar has no band, line or glow on any screen, and neither has Cauldron's in
+   the library, the game page, the settings and the setup. Cauldron keeps the band over a running game (pause menu,
+   its pages), Wildfire keeps it over web pages, and Ember stays as it is. An app without the band provides
+   `LocalFireBand` = false once at its root (`ProvideFire`); a screen that needs the band there passes `band = true`.
+   A list that scrolls down to a bar without a band ends in `Modifier.fireBarFade()`, not in a hard cut. The boards
+   show the band; for these screens this paragraph wins.
 
 ## Colours, type and logos
 
