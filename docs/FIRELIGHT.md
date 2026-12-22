@@ -21,9 +21,9 @@ smoked glass, a cream glow on the focused item, lit and unlit embers for on and 
 
 ## The Firelight kit
 
-Sixteen files in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
+24 files in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
 from the package line. Use them; do not rebuild their parts by hand. They only draw: none of them is focusable or
-decides where focus goes. Each app passes `focused` and puts its own focus handling in the modifier, as today.
+decides where focus goes. Each app passes `focused` and puts its own focus handling in the modifiers, as today.
 
 | File | What it holds |
 |---|---|
@@ -33,16 +33,67 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireSurfaces.kt` | `fireGlass`, `fireSolid`, `FireBackdrop` (background, artwork, warm light), `FireEmberDot`. |
 | `FireHints.kt` | `FireHintRow`: hints that are measured and dropped by priority, never guessed. |
 | `FireMarks.kt` | `FireMark`: the four logos in one colour, with the flame size for setup. |
-| `FireType.kt` | Text sizes, `fireTitle`/`fireText`/`fireCaps`, `LocalFireSerif` (each app provides Fraunces), `FireFontScale` (font size up to 1.3). |
-| `FireIcons.kt` | `FireIcons` (Hearth's icons, shared) and `FireIcon`. |
-| `FireButtons.kt` | `FireButton` (Glass, Solid, Accent, Quiet), `FireIconButton`, `FireRow` (list rows with icon, ember, sub line). |
+| `FireType.kt` | Text sizes, `fireTitle`/`fireText`/`fireCaps`, `LocalFireSerif`, `FireFontScale` (font size up to 1.3). |
+| `FireIcons.kt` | `FireIcons` (one shared set: Hearth's icons plus those of the quick menus, games and the browser) and `FireIcon`. |
+| `FireButtons.kt` | `FireButton` (Glass, Solid, Quiet, Accent for a dialog's main action, Primary for a page's main action), `FireIconButton`, `FireRow`. |
 | `FireKeys.kt` | Hearth's key rows and sizes, `FireKey`. |
 | `FireDialog.kt` | `FireScrim`, `FireDialogCard`. |
 | `FireStates.kt` | `FireLoadingLine`, `FireMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
 | `FireMenus.kt` | `FireMenuPanel` (Start menu), `FirePopupMenu` (the small menu next to an item). |
-| `FireSetup.kt` | `FireSetupFrame`: logo with growing flame, steps as embers, STEP n OF m, buttons. |
+| `FireSetup.kt` | `FireSetupFrame`, `FireOptionCard`, `fireSetupFlame`. |
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
+| `FireBar.kt` | `FireBottomBar` (the warm band, touch buttons at the left, hints at the right), `FireHints`, `FireHintItem`, `FireHintKey`. |
+| `FireHeader.kt` | `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
+| `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireCover`, `FireMissingCover`. |
+| `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
+| `FireQuick.kt` | `FireQuickPanel`, `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
+| `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
+| `FireGamePage.kt` | `FireGamePage`, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
+| `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
+
+### Each app's own kit
+
+Beside the shared kit each app has a folder of its own parts and whole screens, not shared and not checked against
+Hearth: `firelight/hearth`, `firelight/cauldron`, `firelight/ember`, `firelight/wildfire`. Each holds the app's
+Fraunces (`HearthFraunces`, `HearthFireType` and so on: wrap the app's root in it), its three settings cards, its
+setup steps and its own screens.
+
+## From the canvas to the code
+
+Every board of the canvas page "Firelight — all four apps" has a layout that draws it. To build a screen, call its
+layout with the app's data, say which item is focused, and pass the app's existing focus handling (focusRequester,
+onFocusChanged, focusable, key handling) through the layout's modifier parameters (`itemModifier`, `rowModifier`,
+`tabModifier`, `cardModifier`, `keyModifier`, `modifierOf`). Keep where focus goes exactly as it is. Put the layout
+on a `FireBackdrop` with the app's blurred artwork. Every app's build draws all its layouts with the canvas's sample
+data (`FirelightShotsTest`): compare a changed layout with its board before it ships.
+
+| Board | Layout |
+|---|---|
+| Hearth — Home (Dark, Light, AMOLED) | `FireHearthHome` (hearth) |
+| Hearth — Games | `FireHearthGames` (hearth) |
+| Hearth — Quick menu | `FireHearthQuick` (hearth) with `FireSliderCard`, `FireToggleTile`, `FireQuickRow` |
+| Cauldron — Library | `FireCauldronLibrary` (cauldron) |
+| Cauldron — Pause menu (wide and tall logo) | `FireCauldronPause` (cauldron) |
+| Cauldron — Game page (wide, tall, without the cover) | `FireGamePage` with `FireLogoBox`, `FireBigCover` (or `cover = null`) |
+| Ember — Letters, Edit tools | `FireEmberKeyboard` with `EmberLetters`, `EmberEditTools` (ember) |
+| Wildfire — Browsing | `FireWildfireHeader`, `FireWildfireSheet`, `FireBottomBar` (wildfire) |
+| Wildfire — Tabs | `FireWildfireTabs` (wildfire) |
+| Wildfire — Quick menu | `FireWildfireQuick` (wildfire) with `FireQuickRow`, `FireStepper` |
+| Setup | `FireSetupFrame` with `FireOptionCard` and the app's `…SetupSteps` |
+| Splash | `FireSplashFrame` with the app's logo animation (`HearthSplashLogo`) |
+| Tour | `FireTourVeil` and `FireTourCard` |
+| Handover (Hearth, Cauldron) | `FireStarting` (Cauldron passes `progress`) |
+| Settings (all four) | `FireSettingsHome` with the app's `…SettingsCards` |
+| App icons | not code: each app's launcher icon (to be drawn) |
+| Dialog, Picker, Permission, Update | `FireScrim` and `FireDialogCard` (pickers: `FireRow` with `ember`) |
+| Search | `FireSearchScreen` with `FireKeyGrid` |
+| Start menu | `FireMenuPanel` with `FireRow` |
+| Loading line and a message | `FireLoadingLine`, `FireMessage` |
+| Empty and error screens | `FireStateScreen` with `FireDimMark` or `FireCoal` |
+| Long-press menu | `FirePopupMenu` with `FireRow` |
+| Find bar | `FireWildfireFindBar` (wildfire) |
+| On-screen controls | `FireTouchControl` (cauldron) |
 
 ## Screen layout
 
@@ -102,8 +153,8 @@ setup steps still to come are coals.
   Hearth). Bottom row, the same in every app: Look and sound, Controls, System. A card opens its pages; L1 and R1
   switch pages. Sounds, vibration and animations are always under Look and sound.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, whose flame grows with each step, and
-  the steps as embers; on the right "STEP n OF m", the title, the step, then Back and Next. B goes back, focus starts
-  on Next, every step says "Next", only the last button has its own words.
+  the steps as embers; on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
+  row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words.
 - **Tours:** a solid card beside the item; the item shows its normal focus glow inside a hole 12 larger than the item,
   with no extra ring. The matching button in the hint bar glows too. Start skips the tour at any time, and every card
   shows "Skip tour" in the hints.

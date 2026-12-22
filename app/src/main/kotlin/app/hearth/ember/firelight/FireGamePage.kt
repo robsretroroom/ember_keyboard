@@ -103,7 +103,8 @@ fun FireGamePage(
             BasicText(place, style = fireText(14f.spx(), pal.sub, FontWeight.SemiBold), maxLines = 1)
         }
         Row(Modifier.weight(1f).padding(start = 56.dp, end = 56.dp, top = 40.dp), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
-            Column(Modifier.weight(1f).widthIn(max = if (cover != null) 620.dp else 760.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            Box(Modifier.weight(1f)) {
+            Column(Modifier.widthIn(max = if (cover != null) 620.dp else 1100.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 logoBox()
                 Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
                     facts.forEach { f ->
@@ -122,6 +123,7 @@ fun FireGamePage(
                         BasicText(status, style = fireText(FireType.SMALL, pal.sub), maxLines = 1)
                     }
                 }
+            }
             }
             if (cover != null) cover()
         }
