@@ -1,23 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Firelight launcher icon: one-colour version for Android's themed icons, drawn from the canvas board "App icons". -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
-    <group
-        android:pivotX="50"
-        android:pivotY="48"
-        android:scaleX="0.62"
-        android:scaleY="0.62"
-        android:translateY="2">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M24,66 L31,47 L52,38 L74,46 L77,64 L58,76 L36,76 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M61,27 A5,5 0 1,0 71,27 A5,5 0 1,0 61,27 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M75,20 A3,3 0 1,0 81,20 A3,3 0 1,0 75,20 Z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="25.273" android:translateY="27.527" android:scaleX="0.5633" android:scaleY="0.5633">
+        <path android:pathData="M24,66L31,47L52,38L74,46L77,64L58,76L36,76Z M41,59L46,50L57,47L64,55L56,63Z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd"/>
+        <path android:pathData="M61,27a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM75,20a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" android:fillColor="#FFFFFFFF"/>
     </group>
 </vector>
