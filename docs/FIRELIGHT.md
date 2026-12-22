@@ -171,8 +171,10 @@ Every screen, in every app:
   background, glass, solid panels, edges, the cream of text and focus, the small capitals, the warm light from below,
   the bar's edge, the glow, the embers and the main action. The default orange gives Firelight exactly as the canvas
   draws it; the canvas's "Accent" boards show blue, green and violet. A grey accent makes the look grey.
-- What keeps its own colour: the logos, the hint keys (light keys with dark letters, so they always read), cover art
-  and pictures, and colours with a meaning of their own (Wildfire's Private, a favourite's gold star).
+- The hint keys follow it too: the same light keys with dark letters, in the accent's tint, so they read as well as
+  before (Cauldron's on-screen controls with them).
+- What keeps its own colour: the logos, cover art and pictures, and colours with a meaning of their own (Wildfire's
+  Private, a favourite's gold star).
 - A part never writes a warm colour of its own: it takes it from `FirePal`, or, where it needs one the palette does
   not have, passes it through `pal.tint(…)` so it follows the accent.
 - Titles use Fraunces (bundle it in every app and list it under Licences, OFL); all other text the sans.

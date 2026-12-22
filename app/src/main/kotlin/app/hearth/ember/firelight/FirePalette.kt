@@ -102,11 +102,13 @@ fun firePal(mode: FireMode, accent: Color = FireEmber): FirePal {
     val shift = ah - FIRE_HUE
     val sat = if (asat < 0.25f) asat / 0.25f else 1f
     val t = { c: Color -> fireTint(c, shift, sat) }
-    // the whole look follows the accent; the logos and the hint keys keep their own colours, so they always read
+    // the whole look follows the accent, the hint keys too (as light and as dark as before, so they read the same);
+    // only the logos keep their own colours
     return base.copy(
         bg = t(base.bg), glass = t(base.glass), solid = t(base.solid), line = t(base.line),
         text = t(base.text), sub = t(base.sub), focusFill = t(base.focusFill), onFocus = t(base.onFocus),
         onFocusSub = t(base.onFocusSub), onFocusAccent = t(base.onFocusAccent), coal = t(base.coal), scrim = t(base.scrim),
+        hintKey = t(base.hintKey), onHintKey = t(base.onHintKey),
         hueShift = shift, satScale = sat,
     )
 }
