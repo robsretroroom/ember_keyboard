@@ -162,7 +162,7 @@ Every screen, in every app:
    its pages), Wildfire keeps it over web pages, and Ember stays as it is. An app without the band provides
    `LocalFireBand` = false once at its root (`ProvideFire`); a screen that needs the band there passes `band = true`.
    A list that scrolls down to a bar without a band ends in `Modifier.fireBarFade()`, not in a hard cut. The boards
-   show the band; for these screens this paragraph wins.
+   show it the same way: without the band on these screens, with it over a game and on Wildfire and Ember.
 
 ## Colours, type and logos
 
