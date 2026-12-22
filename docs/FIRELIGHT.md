@@ -183,8 +183,9 @@ Hearth moved first. What it found that holds for every app:
   folder" once it exists); **no game logo right above its own cover** (show the name as text; the logo stays on the
   game page and the pause menu).
 - **Taps on touch:** a tap on a game that isn't selected selects and opens it; upright, a side cover slides to the
-  middle first. Only on touch (`LocalInputModeManager`), so the controller path is untouched. Where one tap would
-  start a game (Cauldron's library), ask Paul first.
+  middle first. Only on touch (`LocalInputModeManager`), so the controller path is untouched. Cauldron's library
+  stays as it is (Paul's decision): there the first tap selects a game and the second starts it, so a wrong tap never
+  starts a game.
 
 ## Screen layout
 
@@ -261,7 +262,7 @@ setup steps still to come are coals.
 - **Settings:** the first page is cards, one card per page, as many as the app needs (Hearth has eight). The canvas
   shows six as a start: what the app does (Hearth: Library, Artwork, Emulators; Cauldron: Library, Playing, Hearth;
   Ember: Typing, Try it, Hearth; Wildfire: Search and privacy, Sites, Hearth), then the same three in every app: Look
-  and sound, Controls, System. Which cards an app gets is Paul's decision: ask him before settling them. A card opens
+  and sound, Controls, System. Every app gets one card per page (Paul's decision); which pages, and so which cards, ask him before settling them. A card opens
   its page; L1 and R1 switch pages; B goes from a page back to the cards. Where the "About this setting" panel is
   shown, a row's second text is one line, and values stay short ("A confirms"), so rows aren't squeezed. Sounds,
   vibration and animations are always under Look and sound.
