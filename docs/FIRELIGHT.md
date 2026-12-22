@@ -161,7 +161,14 @@ Every screen, in every app:
 ## Colours, type and logos
 
 - Colours come only from `FirePal`. No colour is written into a screen, so Light can turn focus around.
-- The accent tints the glow, the embers and the main action (Enter, Search, Go, Play). The warm base never changes.
+- **The accent colours the whole look.** `firePal(mode, accent)` turns every warm colour to the accent's hue: the
+  background, glass, solid panels, edges, the cream of text and focus, the small capitals, the warm light from below,
+  the bar's edge, the glow, the embers and the main action. The default orange gives Firelight exactly as the canvas
+  draws it; the canvas's "Accent" boards show blue, green and violet. A grey accent makes the look grey.
+- What keeps its own colour: the logos, the hint keys (light keys with dark letters, so they always read), cover art
+  and pictures, and colours with a meaning of their own (Wildfire's Private, a favourite's gold star).
+- A part never writes a warm colour of its own: it takes it from `FirePal`, or, where it needs one the palette does
+  not have, passes it through `pal.tint(…)` so it follows the accent.
 - Titles use Fraunces (bundle it in every app and list it under Licences, OFL); all other text the sans.
   Serif titles get a minimum height, never a fixed one.
 - Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Each app's own animated logo (splash, setup,

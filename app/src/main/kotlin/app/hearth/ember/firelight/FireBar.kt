@@ -74,7 +74,7 @@ fun FireHintItem(hint: FireHint, pal: FirePal, modifier: Modifier = Modifier, ke
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             hint.key.split("/").forEach { FireHintKey(it, pal, onTap = hint.onClick, size = keySize) }
         }
-        if (hint.label.isNotEmpty()) BasicText(hint.label, style = fireText(FireType.HINT, if (pal.isDark) Color(0xFFFFE7CF) else Color(0xFF4A3426)), maxLines = 1)
+        if (hint.label.isNotEmpty()) BasicText(hint.label, style = fireText(FireType.HINT, pal.tint(if (pal.isDark) Color(0xFFFFE7CF) else Color(0xFF4A3426))), maxLines = 1)
     }
 }
 
@@ -97,16 +97,16 @@ fun FireBottomBar(
     side: androidx.compose.ui.unit.Dp = 28.dp,
     left: @Composable RowScope.() -> Unit = {},
 ) {
-    val band = when (pal.mode) {
+    val band = pal.tint(when (pal.mode) {
         FireMode.Dark -> Color(0x8C140804)
         FireMode.Light -> Color(0xBFFFF6EC)
         FireMode.Amoled -> Color.Black
-    }
-    val edge = when (pal.mode) {
+    })
+    val edge = pal.tint(when (pal.mode) {
         FireMode.Dark -> Color(0x38FFAA6E)
         FireMode.Light -> Color(0x38C25A28)
         FireMode.Amoled -> Color(0x24FFAA6E)
-    }
+    })
     Row(
         modifier
             .fillMaxWidth()
@@ -115,7 +115,7 @@ fun FireBottomBar(
                 if (pal.mode != FireMode.Amoled) {
                     val h = 18.dp.toPx()
                     drawRect(
-                        Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0xFFFF7832).copy(alpha = if (pal.isDark) 0.10f else 0.06f), startY = -h, endY = 0f),
+                        Brush.verticalGradient(0f to Color.Transparent, 1f to pal.tint(Color(0xFFFF7832)).copy(alpha = if (pal.isDark) 0.10f else 0.06f), startY = -h, endY = 0f),
                         topLeft = Offset(0f, -h),
                         size = Size(size.width, h),
                     )

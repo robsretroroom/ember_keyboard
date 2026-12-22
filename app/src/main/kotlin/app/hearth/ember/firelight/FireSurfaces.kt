@@ -66,8 +66,8 @@ fun FireBackdrop(
                     val h = size.height
                     drawRect(
                         Brush.radialGradient(
-                            0f to Color(0xFFE0702E).copy(alpha = pal.warmth),
-                            0.6f to Color(0xFF8A3A1A).copy(alpha = pal.warmth / 3f),
+                            0f to pal.tint(Color(0xFFE0702E)).copy(alpha = pal.warmth),
+                            0.6f to pal.tint(Color(0xFF8A3A1A)).copy(alpha = pal.warmth / 3f),
                             1f to Color.Transparent,
                             center = Offset(w / 2f, h * 1.1f),
                             radius = maxOf(w, h) * 0.95f,

@@ -59,12 +59,59 @@ data class FirePal(
     val markDim: Color,
     /** How strong the warm light from below is, 0 to 1. None on AMOLED. */
     val warmth: Float,
+    /** How far the accent's hue lies from Firelight's orange, in degrees: 0 for the default accent. */
+    val hueShift: Float = 0f,
+    /** How colourful the accent is next to Firelight's orange: 1 for any colourful accent, less for a grey one. */
+    val satScale: Float = 1f,
 ) {
     val isDark: Boolean get() = mode != FireMode.Light
+
+    /**
+     * Firelight's warm colour [c] in this palette's accent: its hue turns as far as the accent's lies from Firelight's
+     * orange, so the whole look follows the accent (surfaces, edges, the warm light, the cream). With the default accent
+     * it is [c] unchanged. Every warm colour a part writes itself goes through here.
+     */
+    fun tint(c: Color): Color = fireTint(c, hueShift, satScale)
 }
+
+private fun hueOf(c: Color): FloatArray {
+    val r = c.red; val g = c.green; val b = c.blue
+    val max = maxOf(r, g, b); val min = minOf(r, g, b); val l = (max + min) / 2f
+    if (max == min) return floatArrayOf(0f, 0f, l)
+    val d = max - min
+    val s = if (l > 0.5f) d / (2f - max - min) else d / (max + min)
+    val h = when (max) { r -> ((g - b) / d + (if (g < b) 6f else 0f)); g -> ((b - r) / d + 2f); else -> ((r - g) / d + 4f) } * 60f
+    return floatArrayOf(h, s, l)
+}
+
+private fun fireTint(c: Color, shift: Float, satScale: Float): Color {
+    if (shift == 0f && satScale == 1f) return c
+    val (h, s, l) = hueOf(c).let { Triple(it[0], it[1], it[2]) }
+    val nh = ((h + shift) % 360f + 360f) % 360f
+    return Color.hsl(nh, (s * satScale).coerceIn(0f, 1f), l, c.alpha)
+}
+
+/** Firelight's own orange, whose hue every accent is measured against. */
+private val FIRE_HUE = hueOf(FireEmber)[0]
 
 /** The palette for [mode], with [accent] tinting the glow, the embers and the primary action. */
 fun firePal(mode: FireMode, accent: Color = FireEmber): FirePal {
+    val base = baseFirePal(mode, accent)
+    if (accent == FireEmber) return base
+    val (ah, asat) = hueOf(accent).let { it[0] to it[1] }
+    val shift = ah - FIRE_HUE
+    val sat = if (asat < 0.25f) asat / 0.25f else 1f
+    val t = { c: Color -> fireTint(c, shift, sat) }
+    // the whole look follows the accent; the logos and the hint keys keep their own colours, so they always read
+    return base.copy(
+        bg = t(base.bg), glass = t(base.glass), solid = t(base.solid), line = t(base.line),
+        text = t(base.text), sub = t(base.sub), focusFill = t(base.focusFill), onFocus = t(base.onFocus),
+        onFocusSub = t(base.onFocusSub), onFocusAccent = t(base.onFocusAccent), coal = t(base.coal), scrim = t(base.scrim),
+        hueShift = shift, satScale = sat,
+    )
+}
+
+private fun baseFirePal(mode: FireMode, accent: Color): FirePal {
     val onAccent = if (accent.luminance() > 0.45f) Color(0xFF2A1208) else Color(0xFFFFF3E6)
     return when (mode) {
         FireMode.Dark -> FirePal(

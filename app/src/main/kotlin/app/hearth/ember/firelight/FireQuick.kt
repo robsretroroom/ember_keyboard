@@ -53,8 +53,8 @@ fun FireQuickPanel(
 ) {
     val fill = when {
         overContent || pal.mode == FireMode.Amoled -> pal.solid
-        pal.mode == FireMode.Light -> Color(0xEBFBF4EC)
-        else -> Color(0xDB1E0F09)
+        pal.mode == FireMode.Light -> pal.tint(Color(0xEBFBF4EC))
+        else -> pal.tint(Color(0xDB1E0F09))
     }
     Column(
         modifier
@@ -125,7 +125,7 @@ fun FireSliderCard(
                 BasicText("$percent%", style = fireText(14f.spx(), if (focused) pal.onFocusSub else pal.sub, FontWeight.SemiBold))
             }
             Spacer(Modifier.height(10.dp))
-            FireBarTrack(percent / 100f, pal, if (focused) Color(0xFFEAD3BE) else pal.text.copy(alpha = 0.16f))
+            FireBarTrack(percent / 100f, pal, if (focused) pal.tint(Color(0xFFEAD3BE)) else pal.text.copy(alpha = 0.16f))
         }
     }
 }
