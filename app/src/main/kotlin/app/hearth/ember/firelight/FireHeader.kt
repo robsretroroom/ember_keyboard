@@ -18,6 +18,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.os.Build
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.max
 
 // Firelight kit, part 18 of 25: the header of every screen and the tab row. Same file in all four apps, see FireSpec.kt.
 
@@ -113,5 +124,61 @@ fun FireTabs(
             }
         }
         if (keys) FireHintKey("R1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
+    }
+}
+
+/** Where the camera sits in the top edge of a screen held upright: from [left] to [right], measured from the left. */
+data class FireCamera(val left: Dp, val right: Dp)
+
+/**
+ * The camera of this phone as the system reports it (the cutout in the top edge), or null when there is none or the
+ * screen is not held upright. Android 9 and later; older phones have no cutout to report.
+ */
+@Composable
+fun rememberFireCamera(): FireCamera? {
+    if (Build.VERSION.SDK_INT < 28) return null
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val rect = view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull { it.top <= 0 && it.width() < view.width } ?: return null
+    return remember(rect, density) { with(density) { FireCamera(rect.left.toDp(), rect.right.toDp()) } }
+}
+
+/**
+ * The strip beside the camera on a screen held upright, the same in every app that is used on a phone: the time at
+ * the left and the battery at the right, in the free space beside the camera. Everything else starts below it, so put
+ * it first in the screen's column, in place of the system's status bar. It is as high as the camera's cutout (at least
+ * the status bar). When the camera sits in a corner, the time or the battery moves aside so it is never under it.
+ * [height] and [camera] come from the phone; give them only in pictures and tests.
+ */
+@Composable
+fun FireCameraStrip(
+    time: String,
+    battery: Int?,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    side: Dp = 16.dp,
+    camera: FireCamera? = rememberFireCamera(),
+    height: Dp? = null,
+) {
+    val insets = WindowInsets.displayCutout.union(WindowInsets.statusBars)
+    val density = LocalDensity.current
+    val h = height ?: max(24.dp, with(density) { insets.getTop(density).toDp() })
+    BoxWithConstraints(modifier.fillMaxWidth().height(h)) {
+        val gap = 8.dp
+        // a camera in the left or right quarter pushes the time or the battery past it; one in the middle leaves both
+        val start = if (camera != null && camera.left < maxWidth / 4) camera.right + gap else side
+        val end = if (camera != null && camera.right > maxWidth * 3 / 4) maxWidth - camera.left + gap else side
+        BasicText(
+            time,
+            Modifier.align(Alignment.CenterStart).padding(start = start),
+            style = fireText(FireType.SMALL, pal.text, FontWeight.SemiBold),
+            maxLines = 1,
+        )
+        if (battery != null) BasicText(
+            "$battery%",
+            Modifier.align(Alignment.CenterEnd).padding(end = end),
+            style = fireText(FireType.SMALL, pal.sub, FontWeight.SemiBold),
+            maxLines = 1,
+        )
     }
 }

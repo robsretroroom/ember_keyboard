@@ -34,7 +34,19 @@ object FireDialogSpec {
     val BUTTON_GAP = 12.dp
 }
 
-/** The dimmed layer behind dialogs, menus and tours: dark on Dark and AMOLED, light on Light. */
+/**
+ * The dimmed layer behind dialogs, menus and tours: dark on Dark and AMOLED, light on Light. [content] is laid out on
+ * it, centred.
+ *
+ * Never put the click that closes a dialog or menu on this layer when the dialog or menu is inside it, nor on any box
+ * around [FireDialogCard] or [FireMenuPanel]: both set a paneTitle, and Compose then crashes ("merge function called on
+ * unmergeable property PaneTitle"). Put the clickable dimmed layer behind the panel as a box of its own:
+ *
+ *     Box(Modifier.fillMaxSize()) {
+ *         FireScrim(pal, Modifier.clickable(onClick = close))   // its own box, nothing inside
+ *         FireDialogCard(…, Modifier.align(Alignment.Center))   // beside it, not in it
+ *     }
+ */
 @Composable
 fun FireScrim(pal: FirePal, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = {}) {
     Box(modifier.fillMaxSize().background(pal.scrim), contentAlignment = Alignment.Center, content = content)

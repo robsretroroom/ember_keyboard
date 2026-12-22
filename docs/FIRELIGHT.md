@@ -44,7 +44,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
 | `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background), `LocalFireBand`, `fireBarFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
-| `FireHeader.kt` | `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
+| `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
 | `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireCover`, `FireMissingCover`. |
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
 | `FireQuick.kt` | `FireQuickPanel`, `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
@@ -276,8 +276,15 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Search (Hearth, Cauldron, Wildfire):** the field takes the header's place. Hearth's own keys, shared by all three:
   keys on the left, results beside them (below them on a screen held upright). Without a controller on a narrow
   screen the phone's keyboard opens instead, as Hearth does today. Ember is for typing into web pages and other apps.
-- **Start menus:** a panel on the right, 360 wide, between the header and the hint bar, 12 from the edges. Glass over
-  the app's own screens, solid over a game or a web page. List rows with an icon. Start or B closes it.
+- **Start menus:** a panel on the right, 360 wide, 12 below the header and from the right edge. It ends right below
+  its last entry; only a menu too long for the space between the header and the hint bar fills it completely
+  (`FireMenuPanel` does this; place it at the top end of that space). Glass over the app's own screens, solid over a
+  game or a web page. List rows with an icon. Start or B closes it.
+- **Closing by touch, without a crash:** never put the click that closes a dialog or menu on `FireScrim` with the
+  dialog or menu inside it, nor on any box around `FireDialogCard` or `FireMenuPanel`. Both set a `paneTitle`, and
+  Compose crashes with "merge function called on unmergeable property PaneTitle" (Hearth did, opening its Start menu).
+  The clickable dimmed layer is a box of its own, behind the panel: `FireScrim(pal, Modifier.clickable(onClick =
+  close))`, with the card or panel beside it in the same parent, not inside it.
 - **Long-press:** each app keeps its own long-press and decides what is in its menu; where long-press already means
   something (Ember's accents, selecting text on a web page) it keeps that meaning. Where an app shows a menu, it uses
   the shared look: a small solid card next to the item, list rows, focus on the first row.
@@ -308,6 +315,11 @@ decides where focus is. When a change to the look seems to need a change in beha
   labels have a minimum height, never a fixed one, and cut long text with "…".
 - **Android's "Remove animations":** treated like the app's own Animations off: focus and grow snap, splash screens
   are skipped, setup and tours show their end state. Only the look changes; the steps and the order stay.
+- **Screens held upright:** everything starts below the camera. The free strip beside it is `FireCameraStrip`: the
+  time at the left and the battery at the right, as high as the camera's cutout (at least the status bar). When the
+  camera sits in a corner, the time or the battery moves aside so it is never under it. Every app that is used on a
+  phone held upright puts it first in its screen, in place of the system's status bar, and shows the time and battery
+  there and nowhere else on that screen.
 - **Clock:** follows the phone's 12 or 24 hour setting in every app that shows one.
 - **Button layout (Nintendo or Xbox):** each app keeps its own setting and its own mapping. The hint keys and the
   on-screen controls show the letters that setting gives.
