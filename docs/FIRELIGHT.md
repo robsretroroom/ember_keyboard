@@ -44,7 +44,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
 | `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background), `LocalFireBand`, `fireBarFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
-| `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
+| `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `fireCameraSides`, `Modifier.fireClearOfCamera` and `FIRE_CAMERA_GAP` (sideways), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
 | `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireCover`, `FireMissingCover`. |
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
 | `FireQuick.kt` | `FireQuickPanel`, `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
@@ -315,11 +315,22 @@ decides where focus is. When a change to the look seems to need a change in beha
   labels have a minimum height, never a fixed one, and cut long text with "…".
 - **Android's "Remove animations":** treated like the app's own Animations off: focus and grow snap, splash screens
   are skipped, setup and tours show their end state. Only the look changes; the steps and the order stay.
-- **Screens held upright:** everything starts below the camera. The free strip beside it is `FireCameraStrip`: the
-  time at the left and the battery at the right, as high as the camera's cutout (at least the status bar). When the
-  camera sits in a corner, the time or the battery moves aside so it is never under it. Every app that is used on a
-  phone held upright puts it first in its screen, in place of the system's status bar, and shows the time and battery
-  there and nowhere else on that screen.
+- **Phones keep clear of the camera.** Apps don't need to know whether they run on a phone or a handheld: Android
+  reports a camera in the display (its side and its space), and the kit asks only for that. A device without a cutout
+  (a handheld, a phone with the camera above the screen) reports none, and nothing moves.
+  - *Held upright:* everything starts below the camera. The free strip beside it is `FireCameraStrip`: the time at the
+    left, the battery at the right, as high as the cutout (at least the status bar, so the header never sticks to the
+    edge). A camera in a corner pushes the time or the battery past it. Put it first in the screen, in place of the
+    system's status bar, and show the time and battery there only, not again in the header.
+  - *Held sideways:* everything on the camera's side starts next to it with a small gap (`FIRE_CAMERA_GAP`, 8):
+    header, content and bottom bar move in together, so their edges still line up. Put `Modifier.fireClearOfCamera()`
+    once on the column that holds them. Turned the other way, the space moves to the other side by itself.
+  - *Panels at the screen's edge* (the quick menu, `FireQuickPanel`) still reach it: their glass continues to the edge,
+    only what is on them keeps clear, and the panel is wider by the camera's space, so its content keeps its size.
+    `FireQuickPanel` does this itself; don't put it inside `fireClearOfCamera`.
+  - *Floating cards* (the Start menu, dialogs) move in as a whole: they sit inside the column that keeps clear.
+  - *The background* always fills the whole screen: never put the padding on it.
+
 - **Clock:** follows the phone's 12 or 24 hour setting in every app that shows one.
 - **Button layout (Nintendo or Xbox):** each app keeps its own setting and its own mapping. The hint keys and the
   on-screen controls show the letters that setting gives.

@@ -29,6 +29,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.max
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 // Firelight kit, part 18 of 25: the header of every screen and the tab row. Same file in all four apps, see FireSpec.kt.
 
@@ -182,3 +185,36 @@ fun FireCameraStrip(
         )
     }
 }
+
+/** The small gap between the camera and what moves in beside it. */
+val FIRE_CAMERA_GAP = 8.dp
+
+/**
+ * How far a screen held sideways moves in at the left and the right to keep clear of a camera in the display: the
+ * space Android reports for the cutout on that side, plus [FIRE_CAMERA_GAP]; zero on a side without one. A device
+ * without a cutout (a handheld like the Retroid, a phone with the camera above the screen) gets zero on both sides, so
+ * nothing changes there. Turn the phone round and the space moves to the other side by itself.
+ */
+@Composable
+fun fireCameraSides(): PaddingValues {
+    val density = LocalDensity.current
+    val dir = LocalLayoutDirection.current
+    val cut = WindowInsets.displayCutout
+    val left = cut.getLeft(density, dir)
+    val right = cut.getRight(density, dir)
+    return with(density) {
+        PaddingValues(
+            start = if ((if (dir == LayoutDirection.Ltr) left else right) > 0) (if (dir == LayoutDirection.Ltr) left else right).toDp() + FIRE_CAMERA_GAP else 0.dp,
+            end = if ((if (dir == LayoutDirection.Ltr) right else left) > 0) (if (dir == LayoutDirection.Ltr) right else left).toDp() + FIRE_CAMERA_GAP else 0.dp,
+        )
+    }
+}
+
+/**
+ * Keeps a screen held sideways clear of the camera: put it once on the column that holds the header, the content and
+ * the bottom bar (never on the background), so all three move in together and their edges still line up. Floating
+ * cards such as the Start menu sit inside that column and move in with it. Panels that reach the edge of the screen
+ * (the quick menu) do not take it: they take [sides] themselves, see [FireQuickPanel].
+ */
+@Composable
+fun Modifier.fireClearOfCamera(sides: PaddingValues = fireCameraSides()): Modifier = this.padding(sides)

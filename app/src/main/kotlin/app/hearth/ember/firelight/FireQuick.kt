@@ -49,6 +49,8 @@ fun FireQuickPanel(
     overContent: Boolean = false,
     mark: (@Composable () -> Unit)? = null,
     status: String? = null,
+    /** The camera's space on the panel's side, when held sideways: the glass reaches the edge, the content keeps clear. */
+    camera: androidx.compose.ui.unit.Dp = fireCameraSides().calculateEndPadding(androidx.compose.ui.platform.LocalLayoutDirection.current),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val fill = when {
@@ -58,11 +60,12 @@ fun FireQuickPanel(
     }
     Column(
         modifier
-            .width(FireQuickSpec.PANEL_WIDTH)
+            // wider by the camera's space, so the glass still reaches the screen's edge and the content keeps its size
+            .width(FireQuickSpec.PANEL_WIDTH + camera)
             .fillMaxHeight()
             .background(fill)
             .drawBehind { drawRect(pal.line, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(start = 20.dp, end = 20.dp + camera, top = 18.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
