@@ -152,9 +152,18 @@ fun FireSettingBar(fraction: Float, label: String, pal: FirePal, focused: Boolea
 
 /** "About this setting": what the focused row does, and sometimes its main button ([extra]). 380 wide. */
 @Composable
-fun FireAboutPanel(title: String, text: String, pal: FirePal, modifier: Modifier = Modifier, extra: (@Composable ColumnScope.() -> Unit)? = null) {
+fun FireAboutPanel(
+    title: String,
+    text: String,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    /** Solid over a game (Cauldron's pages in the game); glass over the app's own screens. */
+    solid: Boolean = false,
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
     Column(
-        modifier.width(380.dp).fillMaxHeight().fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(24.dp),
+        modifier.width(380.dp).fillMaxHeight().then(if (solid) Modifier.fireSolid(pal, shape) else Modifier.fireGlass(pal, shape)).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         BasicText("ABOUT THIS SETTING", style = fireCaps(pal.sub))

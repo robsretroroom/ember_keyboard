@@ -187,12 +187,17 @@ fun FireQuickRow(
     ember: Boolean? = null,
     animate: Boolean = true,
     onTap: (() -> Unit)? = null,
+    /** A second line under the name. */
+    sub: String? = null,
+    /** In place of [value]: a FireSwitch, a small button. */
+    trailing: (@Composable () -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(if (sub != null) 58.dp else 52.dp)
             .fireFocus(focused, FireFocusKind.Dense, 16.dp, pal, animate)
             .clip(shape)
             .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
@@ -201,10 +206,14 @@ fun FireQuickRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (leading != null) leading()
         if (icon != null) FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 18.dp, stroke = 2f)
-        BasicText(label, Modifier.weight(1f), style = fireText(FireType.BUTTON, if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            BasicText(label, style = fireText(FireType.BUTTON, if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) BasicText(sub, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         if (ember != null) FireEmberDot(ember, pal)
-        BasicText(value, style = fireText(FireType.BUTTON, if (focused) pal.onFocusSub else pal.sub), maxLines = 1)
+        if (trailing != null) trailing() else BasicText(value, style = fireText(FireType.BUTTON, if (focused) pal.onFocusSub else pal.sub), maxLines = 1)
     }
 }
 
@@ -224,6 +233,103 @@ fun FireStepper(value: String, pal: FirePal, modifier: Modifier = Modifier, minu
         FireIconButton(listOf("M6 12h12"), "Less", pal, minusFocused, minusModifier)
         BasicText(value, Modifier.width(56.dp), style = fireText(FireType.BUTTON, pal.text, FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 1)
         FireIconButton(FireIcons.plus, "More", pal, plusFocused, plusModifier)
+    }
+}
+
+/** A card of a quick menu that shows a state: a name and a value, a line under it, and a bar when it is going on. */
+@Composable
+fun FireInfoCard(title: String, value: String?, pal: FirePal, modifier: Modifier = Modifier, sub: String? = null, fraction: Float? = null, solid: Boolean = false) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(modifier.fillMaxWidth().then(if (solid) Modifier.fireSolid(pal, shape) else Modifier.fireGlass(pal, shape)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row {
+            BasicText(title, Modifier.weight(1f), style = fireText(14f.spx(), pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (value != null) BasicText(value, style = fireText(14f.spx(), pal.sub, FontWeight.SemiBold), maxLines = 1)
+        }
+        if (sub != null) BasicText(sub, style = fireText(FireType.CAPS, pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (fraction != null) FireBarTrack(fraction, pal, pal.text.copy(alpha = 0.16f), Modifier.padding(top = 6.dp))
+    }
+}
+
+/** The game a quick menu is about: its cover ([art]), title and where and when it was played. */
+@Composable
+fun FireGameCard(title: String, sub: String, pal: FirePal, modifier: Modifier = Modifier, art: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+    Row(modifier.fillMaxWidth().fireGlass(pal, RoundedCornerShape(18.dp)).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp, 64.dp).clip(RoundedCornerShape(8.dp)), content = art)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            BasicText(title, style = fireText(FireType.ROW, pal.text, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(sub, style = fireText(FireType.CAPS, pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** What is playing: its picture, title and app, and back, play or pause, next. [focused]: 0 to 2 for the buttons, or -1. */
+@Composable
+fun FireMediaCard(
+    title: String,
+    sub: String,
+    playing: Boolean,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    focused: Int = -1,
+    buttonModifier: (Int) -> Modifier = { Modifier },
+    art: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    Column(modifier.fillMaxWidth().fireGlass(pal, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)), content = art)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                BasicText(title, style = fireText(FireType.BODY, pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(sub, style = fireText(FireType.CAPS, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+            val icons = listOf(listOf("M6 6v12", "M18 6l-9 6 9 6z"), if (playing) listOf("M8 5v14", "M16 5v14") else FireIcons.play, listOf("M18 6v12", "M6 6l9 6-9 6z"))
+            val names = listOf("Back", if (playing) "Pause" else "Play", "Next")
+            icons.forEachIndexed { i, ic -> FireIconButton(ic, names[i], pal, focused == i, buttonModifier(i)) }
+        }
+    }
+}
+
+/** A notification: who or what it is from (its first letter in a circle), its title, its text, and how long ago. */
+@Composable
+fun FireNoticeRow(from: String, title: String, text: String, ago: String, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier.fillMaxWidth()
+            .fireFocus(focused, FireFocusKind.Dense, 18.dp, pal, animate)
+            .clip(shape)
+            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(30.dp).clip(RoundedCornerShape(50)).background(Color(0xFF3E5A7A)), contentAlignment = Alignment.Center) {
+            BasicText(from.take(1).uppercase(), style = fireText(13f.spx(), Color(0xFFFFF3E6), FontWeight.Bold))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row {
+                BasicText(title, Modifier.weight(1f), style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(ago, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1)
+            }
+            BasicText(text, style = fireText(FireType.SMALL, if (focused) pal.onFocusSub else pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A shortcut of a quick menu: an icon over its name, three to a row. Grow focus. */
+@Composable
+fun FireShortcutTile(label: String, icon: List<String>, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, onTap: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.height(84.dp)
+            .fireFocus(focused, FireFocusKind.Grow, 18.dp, pal, animate)
+            .clip(shape)
+            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireTap(label, onTap),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 22.dp, stroke = 2f)
+        BasicText(label, style = fireText(13f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1)
     }
 }
 

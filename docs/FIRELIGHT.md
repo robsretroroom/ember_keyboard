@@ -103,6 +103,19 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 | Crash screen | `FireStateScreen` with `FireCoal`: Restart and Copy details; nothing is sent |
 | Splash — Cauldron, Wildfire | `FireSplashFrame` with the app's own logo animation |
 | Hearth home — 4:3 handheld, phone upright | `FireHearthHome` with `columns` 4 or 2, `side` 16, `tileHeight` 130 or 120; `FireHeader` and `FireBottomBar` take `side` too |
+| Hearth — Apps | `FireHearthApps` (hearth): tiles seven to a row, an icon over the name |
+| Hearth — Running apps | `FireHearthSwitcher` with `HearthRunning` (hearth) |
+| Hearth — quick menu tabs (Quick, Game, Apps, Activity, Notifications, Shortcuts) | `FireHearthQuick` with `HearthQamGame`, `HearthQamApps`, `HearthQamActivity`, `HearthQamNotifications`, `HearthQamShortcuts` (hearth); parts `FireGameCard`, `FireInfoCard`, `FireMediaCard`, `FireNoticeRow`, `FireShortcutTile`, `FireQuickRow` (`sub`, `leading`, `trailing`) |
+| Cauldron — in-game Controls, Core options | `FireCauldronMenuPage` (cauldron) with `FireSettingGroup`, `FireSettingRow`; solid over the still game, `FireAboutPanel(solid = true)` |
+| Wildfire — New tab | `FireWildfireStart` with `WildfireSite` (wildfire) |
+| Wildfire — Bookmarks, History | `FireWildfireList` with `WildfireGroup` (wildfire) |
+| Wildfire — address suggestions | `FireWildfireSuggestions` with `WildfireSuggestion`, under `FireWildfireHeader(editing = true)` (wildfire) |
+| Wildfire — Private tab | `FireWildfireHeader(isPrivate = true)` and the line "Private: nothing is kept when you close it" at the left of the bar |
+| Setup, Tour, Splash of Cauldron, Ember, Wildfire | the same parts as Hearth's (`FireSetupFrame`, `FireTourVeil`/`FireTourCard`, `FireSplashFrame`) with each app's own steps, texts and logo |
+| Light and AMOLED of every board | the same layout with `firePal(FireMode.Light)` or `firePal(FireMode.Amoled)`; nothing else changes |
+
+**Active tab.** The active tab is cream only while focus is on the tabs (`FireTabs(focused = true)`). When focus is
+on the content below, it is a quiet grey pill (`focused = false`). The same goes for Wildfire's Normal/Private.
 
 ## Screen layout
 
