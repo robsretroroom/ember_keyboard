@@ -16,7 +16,11 @@ draw it, in the order to move them. It belongs to Ember only; docs/FIRELIGHT.md 
 5. Check the screen: its picture in the build next to its board. The `real_…` pictures show the real app.
    Then read the step "Compare the Firelight pictures": only this screen's pictures may have changed. Make them the new
    references in the same commit (docs/FIRELIGHT.md, "Picture comparison").
-6. One screen per commit, so a screen that looks wrong can be undone alone.
+6. Add the moved screen to `FirelightShotsTest` as `real_<screen>`, drawn by the app's own code with sample data, and
+   save its picture as a reference (docs/FIRELIGHT.md, "Moving a real screen").
+7. A part with no board of its own follows the closest board named in the table below, built only from kit parts and
+   `FirePal`. If nothing fits, or it needs a new part, stop and ask first.
+8. One screen per commit, so a screen that looks wrong can be undone alone.
 
 ## Step 0: the bridge (do this first)
 

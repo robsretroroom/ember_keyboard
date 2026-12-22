@@ -135,6 +135,18 @@ the new picture dimmed, with the pixels that moved in red.
   docs/firelight-pictures`. Copy only the pictures that were meant to change.
 - New pictures (a screen drawn for the first time) are added the same way.
 
+## Moving a real screen
+
+- **A picture for every moved screen.** When a real screen moves to Firelight, add it to `FirelightShotsTest` in the
+  same commit, drawn by the app's own code with sample data (as Ember's keyboard is: `realKeyboard`). Name it
+  `real_<screen>`. Then the picture comparison guards the real screen too, not only the kit's layout. A screen that
+  cannot be drawn without the device (the live game, a web page, a system service) gets its parts drawn instead.
+- **Parts without their own board** (a dialog, a list or an editor the canvas does not show): build them only from
+  the kit's parts and `FirePal`, following the closest board, as the app's `FIRELIGHT-MOVE.md` names it ("Dialog,
+  Picker", "Settings pages", "Long-press menu"). No new colours, sizes, surfaces or kinds of focus.
+- **When nothing fits:** if a part needs a new part of the kit, a layout the canvas does not show, or anything that
+  is not on the canvas or in this file, stop and ask first. Do not invent it.
+
 ## Screen layout
 
 Every screen, in every app:
