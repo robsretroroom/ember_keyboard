@@ -120,6 +120,21 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 **Active tab.** The active tab is cream only while focus is on the tabs (`FireTabs(focused = true)`). When focus is
 on the content below, it is a quiet grey pill (`focused = false`). The same goes for Wildfire's Normal/Private.
 
+## Picture comparison
+
+Every build of `firelight-kit` compares each picture of `FirelightShotsTest` with its saved reference in
+`docs/firelight-pictures/` (step "Compare the Firelight pictures"). It lists every picture that changed, is new or is
+gone, in the log (`FIRECHANGE` lines) and in the run's summary. For each changed picture it prints a `FIREDIFF` line:
+the new picture dimmed, with the pixels that moved in red.
+
+- After changing a screen, only that screen's pictures should change. Any other changed picture means a shared part
+  (a bridge, the app's own `FocusBox`, a kit file) moved something else along: find out why before going on.
+- When a change is meant and its picture matches its board, make it the new reference in the same commit:
+  `python3 tools/firelight-pictures.py decode <log> <folder> <app>` gets the pictures out of a build log (the app's
+  name goes back where GitHub hides it as `***`), then `python3 tools/firelight-pictures.py update <folder>
+  docs/firelight-pictures`. Copy only the pictures that were meant to change.
+- New pictures (a screen drawn for the first time) are added the same way.
+
 ## Screen layout
 
 Every screen, in every app:
