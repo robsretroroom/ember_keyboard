@@ -16,8 +16,8 @@ android {
         // a keyboard is useful on older handhelds too, so Ember goes further back than Hearth
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "7").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.2.1"
+        versionCode = (System.getenv("VERSION_CODE") ?: "8").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.2.2"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
     }
 
