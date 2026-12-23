@@ -407,6 +407,33 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
   kind is lit when it has a picture. A picture that is not in the list (uploaded, from another source, from before)
   stands first. What was replaced is deleted only when the window closes, so a choice can be taken back. Upload and Remove
   keep it open too. The buttons are below the pictures, Done on the accent.
+- **Pictures are never lost** (Hearth and Cauldron: covers, backgrounds, logos, wide capsules). How it is built is each app's
+  own; these rules are the same:
+  - *Replacing:* download to a temporary file, check that it is a picture, rename it, note its new place, save that, and
+    only then delete the old file. A search changes only the kinds it found something for, on what is noted now and not on
+    what was noted when it began, and there is one search per game at a time.
+  - *Checking:* at every start what is noted is compared with the files. When an entry is lost and its file is still there,
+    it is linked again without the internet. The file's name says game, kind and time; that needs a name for the game that
+    never changes (a code of its path), not a number a database gives out again. A picture the player removed stays removed.
+  - *Fetching again:* what is really gone is fetched by itself, each kind on its own, unless "Pick covers automatically" is
+    off. The search waits for the internet and is finished only when a source has answered; "no answer" is not "nothing
+    found" and is tried again.
+  - *Saving:* one writer at a time, to a temporary file that is flushed to the disk and then renamed. The last good copy
+    stays beside it and is read when the file is broken. A broken file is never taken for an empty library.
+  - *A short log* says when a picture was saved, replaced, linked again, lost or removed, and why, without web addresses (they
+    can hold a login). It is part of the log the player can copy.
+  - *Learned while building it in Hearth* (`Pictures.kt`, `Store.kt`, `AppViewModel.kt`, tests in `PicturesTest.kt`; not
+    kit files, every app builds its own):
+    1. Flush the picture file itself to the disk before renaming it, not only the library file. Otherwise it can be there
+       but empty after the device suddenly goes off (the likely cause of Hearth's lost pictures, not proven).
+    2. "The file exists" is not enough: an empty file, or one with only zeros, counts as gone.
+    3. Check by its first bytes that a download is a picture. An error page is not one.
+    4. "This source has nothing for this platform" is an answer; "no connection" is not. If a source could only be asked
+       for some of the kinds, the missing ones stay open.
+    5. Remember for each game which kinds the player removed. They don't come back by themselves; choosing a picture or
+       fetching the artwork again by hand does.
+    6. If the player chooses or removes a picture while a search is running, the player's choice counts.
+    7. If every source answered and none has the picture, drop the entry, so it isn't searched for at every start.
 - **Pickers:** a dialog with list rows (`Dense` focus) and a lit ember on the current choice.
 - **Sliders:** Hearth's slider dialog (left and right change the value, tap or drag on touch).
 - **Text:** the shared keys (below). A field shows a 2 accent caret.
@@ -513,6 +540,11 @@ mute them; the app's own sounds setting does.
   the slider sets how loud the menu sounds are next to the games and videos, as on a console. At 0 % no sound plays.
   Cauldron and Wildfire follow Hearth's value while Hearth is installed, as they follow its look; Ember's key sounds use
   Ember's own slider.
+  - *Handed over:* Hearth's theme provider (`content://<Hearth package>.theme/current`) has the column `soundVolume`, a
+    whole number from 0 to 100, 60 at first. `FireSounds.volume = soundVolume / 100f`. `format` stays 1. Without the
+    column (an older Hearth), use `FireSounds.DEFAULT_VOLUME`. Changes are announced like the look.
+  - *The slider* (Hearth's slider dialog): steps of 5; the new volume is heard while it moves; Cancel brings the old one
+    back.
 
 Call `FireSounds.init(context)` once, then `FireSounds.play(FireSound.X)`. Each app decides when to play which sound and
 whether sounds are on, as today; the kit never plays anything by itself.
@@ -522,8 +554,8 @@ whether sounds are on, as today; the kit never plays anything by itself.
 | `Move` | focus moves, in lists, grids, menus and sliders: the smallest tick |
 | `Edge` | focus can't go further: a soft, low double bump |
 | `Tab` | L1/R1, switching tabs, pages or systems: two quick ticks |
-| `Select` | A: open, confirm, switch on or off, open a menu, the quick menu or a dialog: a pop upwards |
-| `Back` | B: back, cancel, close; removing something, also a favourite: the same pop, downwards |
+| `Select` | A: open, confirm, also when it closes a window; a switch on or off; open a menu, the quick menu or a dialog: a pop upwards |
+| `Back` | B; buttons that cancel or lead back; removing or hiding something, also a favourite: the same pop, downwards |
 | `Favorite` | a game becomes a favourite: a pop and two small glints |
 | `Notify` | the app's own messages, something finished, something that didn't work: a soft two-tone chime |
 | `Launch` | a game or app starts; Hearth's part of the handover: two pops rising into a warm chord |
@@ -534,7 +566,7 @@ whether sounds are on, as today; the kit never plays anything by itself.
 | `AnswerCauldron` | Cauldron's part of the handover from Hearth |
 
 `ToggleOn`, `Open` (play as `Select`), `ToggleOff`, `Close` (as `Back`) and `Error` (as `Notify`) still exist so older
-calls keep working; new code uses the nine above. A switch, a menu or a dialog has no sound of its own: A and B already
+calls keep working; new code uses the nine above, by the rule for A and B below. A switch, a menu or a dialog has no sound of its own: A and B already
 make one.
 
 - **The only sounds.** Firelight's sounds replace every older sound and sound style: Hearth's and Wildfire's "Sound style"
@@ -545,6 +577,10 @@ make one.
 - **One press, one sound.** When a press does several things, only what says most is heard: a menu entry that starts a
   game sounds like a start (`Launch`), not like the menu closing. The focus that jumps along when a dialog, a menu or a
   page appears is silent; only focus the player moves makes `Move`. (Hearth: `Sounds.tap`, `Sounds.focus`.)
+- **A goes up, B goes down.** A sounds like `Select` even when it closes a window (Save, Confirm, a menu entry that opens
+  a page). `Back` is for B, for buttons that cancel or lead back (Cancel, Close, Back, Not now, Later), for skipping the
+  tour, for closing the quick menu, and for removing or hiding something. "Skip" in the setup goes forward, so it is
+  `Select`. A switch plays `Select` for on and for off.
 - **A keyboard drawn by an app** (Hearth's search) uses the key sounds: `Key`, `KeyDelete`, `KeySpace`, `KeyEnter`.
 - **Notifications of other apps** keep Android's own sound. `Notify` is only for the app's own messages.
 - **Rebooting** sounds like power off: `Power`.
