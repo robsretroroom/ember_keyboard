@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -17,12 +18,14 @@ import androidx.compose.ui.unit.sp
 // Firelight kit, part 24 of 25: the Starting screen of the handover from Hearth to Cauldron. Same file in all four
 // apps, see FireSpec.kt. Hearth's and Cauldron's are laid out exactly the same on the same background, so when
 // Cauldron opens nothing moves: only the logo changes, and Cauldron's loading line appears in the free room.
+// Cauldron passes its moving logo as [mark] (Hearth's flame at first, then its pot).
 
 @Composable
-fun FireStarting(app: FireApp, title: String, pal: FirePal, modifier: Modifier = Modifier, progress: Float? = null) {
+fun FireStarting(app: FireApp, title: String, pal: FirePal, modifier: Modifier = Modifier, progress: Float? = null, mark: (@Composable () -> Unit)? = null) {
     FireBackdrop(pal, modifier) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-            FireMark(app, pal, 64.dp, label = null)
+            // an app's own moving logo takes exactly the same room, so the words stay where they are; it may draw beyond it
+            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) { if (mark != null) mark() else FireMark(app, pal, 64.dp, label = null) }
             BasicText("Starting", style = fireText(14f.spx(), pal.sub))
             BasicText(title, style = fireTitle(30.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {

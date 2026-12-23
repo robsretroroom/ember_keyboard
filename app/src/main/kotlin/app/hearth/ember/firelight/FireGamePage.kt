@@ -1,7 +1,8 @@
 package app.hearth.ember.firelight
 
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
@@ -107,7 +108,7 @@ data class FireFact(val label: String, val value: String)
  * (FireBackdrop with the artwork unblurred). With artwork and no need for the cover, pass [cover] null: the text gets
  * the room. Hints: A Play, X Options, Y Favorite, B Back.
  *
- * This is the page held sideways; over its picture (FireBackdrop with clear = true) goes [FireSidewaysVeil]. Held upright it is [FireGameUpright] below the same header.
+ * This is the page held sideways; over its picture (FireBackdrop with clear = true) goes [FireSidewaysVeil], and it is drawn in the palette [onArt]. Held upright it is [FireGameUpright] below the same header.
  */
 @Composable
 fun FireGamePage(
@@ -162,25 +163,47 @@ fun FireGamePage(
 }
 
 /**
- * The veil over the picture of a game page held sideways: only behind the words. A strip behind the header, one behind
- * the hints, and a soft corner behind the logo, the buttons and the facts at the bottom left; [wide] when a summary
- * reaches further to the right. Everything else keeps the picture's own colours.
+ * The veil over the picture of a game page held sideways: one fade from the bottom over the whole width, light enough for
+ * the picture to show through, that begins just above the name. It has no visible start or end, and there is nothing at
+ * the top: the header's words sit on labels of their own ([FireArtLabel]). [nameTop] is where the name begins, as a share
+ * of the screen's height: a name of two lines or a high logo takes the fade up with it, a low one never pulls it down.
  */
 @Composable
-fun FireSidewaysVeil(pal: FirePal, wide: Boolean, modifier: Modifier = Modifier) {
-    val k = if (pal.isDark) 0.82f else 0.88f
-    fun veil(a: Float) = pal.bg.copy(alpha = a)
+fun FireSidewaysVeil(pal: FirePal, modifier: Modifier = Modifier, nameTop: () -> Float = { 0.46f }) {
+    val most = if (pal.isDark) 0.72f else 0.76f
     Canvas(modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(0f to veil(k - 0.08f), 0.10f to veil(k - 0.2f), 0.26f to veil(0f)))
-        drawRect(Brush.verticalGradient((if (wide) 0.62f else 0.78f) to veil(0f), 1f to veil(k - 0.08f)))
-        // the corner: a circle pulled wide around the bottom left
-        val r = size.height * 0.8f
-        val w = size.width * if (wide) 0.85f else 0.62f
-        val corner = Offset(0f, size.height)
-        withTransform({ scale(w / r, 1f, corner) }) {
-            drawRect(Brush.radialGradient(0f to veil(k + 0.06f), (if (wide) 0.62f else 0.5f) to veil(k - 0.08f), 1f to veil(0f), center = corner, radius = r), size = size)
+        val from = nameTop().coerceIn(0f, 0.46f) - 0.22f
+        val stops = Array(26) { i ->
+            val y = i / 25f
+            val x = ((y - from) / 0.48f).coerceIn(0f, 1f)
+            y to pal.bg.copy(alpha = most * x * x * x * (x * (x * 6f - 15f) + 10f))
         }
+        drawRect(Brush.verticalGradient(*stops))
     }
+}
+
+/**
+ * The palette for what lies right on a sharp picture (a game page held sideways): denser glass, and on Light a darker
+ * second text colour, so buttons and small words read on any picture.
+ */
+fun FirePal.onArt(): FirePal = copy(
+    glass = if (mode == FireMode.Amoled) glass else glass.copy(alpha = 0.82f),
+    sub = if (isDark) sub else tint(Color(0xFF6A4C3B)),
+)
+
+/** A label right on a sharp picture, in the glass of the round buttons: the platform's name, the clock with the battery. [pal] is [onArt]. */
+@Composable
+fun FireArtLabel(pal: FirePal, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.height(30.dp).background(pal.glass, RoundedCornerShape(50)).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, content = content,
+    )
+}
+
+/** The soft halo behind a game's name on the picture: a wide one and a close one. Text takes one shadow, so the name is drawn twice, the first time only for its halo. */
+@Composable
+fun fireHalos(pal: FirePal): Pair<Shadow, Shadow> = with(LocalDensity.current) {
+    Shadow(pal.bg.copy(alpha = 0.75f), blurRadius = 16.dp.toPx()) to Shadow(pal.bg.copy(alpha = 0.45f), blurRadius = 4.5.dp.toPx())
 }
 
 /**

@@ -49,7 +49,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
 | `FireQuick.kt` | `FireQuickPanel`, its movement (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`, `fireQuickPull`, `FireQuickGrip`), `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
-| `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireGameWords` under the covers of Showcase held upright, `FireSidewaysVeil` over the picture held sideways, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
+| `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireGameWords` under the covers of Showcase held upright, `FireSidewaysVeil` over the picture held sideways with `onArt`, `FireArtLabel` and `fireHalos` for the words on it, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
 | `FireSounds.kt` | Not a drawing part: the sounds of all four apps, `FireSound`, `FireSounds.play`, the splash sounds. See "Sounds". |
 | `HearthFolder.kt` | Not a drawing part: the names of the one Hearth folder and the format of `suite.json`. See "The Hearth folder". |
@@ -89,7 +89,7 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 | Setup | `FireSetupFrame` with `FireOptionCard` and the app's `…SetupSteps` |
 | Splash | `FireSplashFrame` with the app's logo animation (`HearthSplashLogo`) |
 | Tour | `FireTourVeil` and `FireTourCard` |
-| Handover (Hearth, Cauldron) | `FireStarting` (Cauldron passes `progress`) |
+| Handover (Hearth, Cauldron) | `FireStarting` (Cauldron passes `progress` and `mark`) |
 | Settings (all four) | `FireSettingsHome` with the app's `…SettingsCards` |
 | App icons | not code: each app's launcher icon (to be drawn) |
 | Dialog, Picker, Permission, Update | `FireScrim` and `FireDialogCard` (pickers: `FireRow` with `ember`) |
@@ -302,8 +302,14 @@ settings.
 - **Home and lists:** as today, in Firelight's surfaces and focus. Hearth's Continue tile is the focused one at start.
 - **Game page:** artwork sharp, the game's logo (or the serif title), details, Play, Options, Favorite. No cover when
   there is artwork; the cover only stands in when there is none. The picture keeps its own colours (`FireBackdrop` with
-  `clear = true`: no even veil, no warm light); only what is behind the words is toned down (`FireSidewaysVeil`): the
-  corner with the logo, buttons and text, and the edges with the header and the hints.
+  `clear = true`: no even veil, no warm light); only what is behind the words is toned down (`FireSidewaysVeil`): one
+  soft fade from the bottom over the whole width that begins just above the name, 72 % at its strongest (76 % on Light).
+  Nothing is toned down at the top. Everything on the picture uses the palette `pal.onArt()` (denser glass, a darker
+  second text colour on Light). The platform's name and the clock with the battery each sit on a `FireArtLabel` beside
+  the round buttons. The name has a soft halo in the background's colour (`fireHalos`, drawn twice), a logo the same in
+  its own shape (Hearth: `HaloTransformation`). The words stand low: the line when it was last played is beside the hints
+  and ends before them. The fade begins just above the name wherever that is (`nameTop`): a name of two lines, a high
+  logo or a narrow screen (4:3) takes it up, a low name never pulls it down.
 - **Game page held upright** (`FireGameUpright`): the wide artwork would only show a narrow strip there, blown up until it
   is all pixels, so it is the soft background of Showcase and the start page (`FireBackdrop`, not `clear`, with the
   Background blur setting). In front the cover, 62.5 % of the screen's width and the same size for every game, with or
@@ -356,7 +362,11 @@ settings.
   the logo 210 wide, the name 32 in the serif, "by Rob's Retro Room" 12 under it, the same fade in and out. Each app
   keeps its own logo animation inside that frame. A tap skips it; without animations it is not shown.
 - **Handover:** Hearth's and Cauldron's Starting screens are laid out the same on the same background; only the logo
-  changes, and Cauldron's loading line appears under it. A Starting screen stays until the other app has taken over the
+  changes, and Cauldron's loading line appears under it. Cauldron passes its moving logo to `FireStarting` as `mark`, in
+  both places it shows the screen (while it finds the game, and while the game loads). Hearth sends along what it needs, so
+  Cauldron doesn't have to ask or guess: `title` (the game's name as Hearth shows it), `hearthMode` (`light`, `dark` or
+  `amoled`) and `hearthAccentBase` (`#AARRGGBB`), from which `firePal(mode, accent)` gives the very same colours, and
+  `hearthVolume`. An older Hearth sends only the five colours `hearthBg` … `hearthDark`. A Starting screen stays until the other app has taken over the
   display (`ON_STOP`), but at most 2.5 seconds, so the screen behind it does not flash in between.
 - **Tiles with an icon or a picture** (`FireIconTile`: apps, running apps, sites): the picture on top on its own
   background, a quiet bar with the name below. Focused, only the bar flips. A one-colour icon beside the name flips with
@@ -608,12 +618,16 @@ make one.
   embers. Cauldron is playful: bubbles pop with a little lift in their note, and the flare is a bubbling run into a
   bright chord. The previews are the artifacts "The Firelight splashes" and "The Firelight handover".
 - **The handover:** Hearth plays `Launch` as it hands the game over. Cauldron plays `AnswerCauldron` when its handover
-  animation starts: three soft bubbles as its pot lands, Cauldron answering Hearth.
+  animation starts: three soft bubbles, the first as its pot lands (0.95 s), Cauldron answering Hearth. Both are equally
+  loud: Cauldron uses `hearthVolume` (0 to 100, `FireSounds.volume = hearthVolume / 100f`; 0 when Hearth's sounds are off, and
+  then Cauldron is silent too) and falls back to `soundVolume`. Cauldron has often only just started then, so it calls
+  `FireSounds.init(context, first = FireSound.AnswerCauldron)`; a sound that goes with a picture waits up to 0.4 s until it is loaded.
 - **Skipping a splash** stops its sound (`FireSounds.stop(FireSound.SplashX)`), so it doesn't play on over the next screen.
 - **Holding a direction** doesn't pile taps up: the same sound within 40 ms (taps) or 70 ms (the rest) is skipped.
 - **All equally loud.** No sound sticks out: every one is equally loud to the ear on a handheld's small speakers, the splashes
   and longer sounds a touch softer. That is not the same as equally high peaks, so a new or changed sound is measured before it
-  goes in (`FireLoud` in `FireSounds.kt`). The apps never make a single sound louder or softer; there is only "Sound volume".
+  goes in ("How loud" in `FireSounds.kt`). No peak goes above 0.85 and nothing is pushed beyond it: that only makes a sound rough,
+  so a few low ones (space, Hearth's splash) stay a little softer. The apps never make a single sound louder or softer; there is only "Sound volume".
 - **No long chords in the menu.** `Launch` and `Power` are made from the same parts as `Select` and `Back` and last half a
   second. Only the splashes ring out.
 - **A change to a sound** goes in `FireSounds.kt` in Hearth first, with `FireSounds.VERSION` raised, so the apps make the

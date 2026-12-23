@@ -17,7 +17,8 @@ import kotlin.math.sin
 // https://claude.ai/artifact/TrjTxRMD94F94g3YR1mUu2 (opens for its owner).
 //
 // The menu sounds are small, dark snaps, pops and ticks, in the spirit of a console's menu: the ones you hear all the time
-// are barely there, and only starting something and power off ring out. Up for forward (A), down for back (B). Each app's
+// are the shortest, and starting something and power off are A's and B's sound with one short note behind them. All of them
+// are equally loud (see "How loud" below). Up for forward (A), down for back (B). Each app's
 // splash, Cauldron's handover and Ember's keys keep their own voice: a soft, dark marimba in D major. Everything shares one
 // small, close room. They are made here in code when the app starts, so no app ships audio files, and they play through the
 // media volume (USAGE_GAME), so the volume keys change them, as on a console; many handhelds have no separate volume for
@@ -33,7 +34,7 @@ import kotlin.math.sin
 enum class FireSound(val file: String) {
     /** Focus moves, in lists, grids, menus and sliders: the smallest tick. */
     Move("move"),
-    /** Focus can't go further: a soft, low double bump. */
+    /** Focus can't go further: a soft double bump, just high enough for small speakers. */
     Edge("edge"),
     /** L1/R1, switching tabs, pages or systems: two quick ticks, the second higher. */
     Tab("tab"),
@@ -55,9 +56,9 @@ enum class FireSound(val file: String) {
     Notify("notify"),
     /** Plays the same as [Notify]. */
     Error("error"),
-    /** A game or app starts: two pops rising into a warm chord that rings out. Also Hearth's part of the handover. */
+    /** A game or app starts: A's pop with one short note behind it. Also Hearth's part of the handover. */
     Launch("launch"),
-    /** Power off or reboot: two pops falling into a low chord that fades. */
+    /** Power off or reboot: B's pop with one short, low note behind it. */
     Power("power"),
     /** Ember: a key typed. */
     Key("key"),
@@ -78,7 +79,7 @@ enum class FireSound(val file: String) {
     SplashCauldron("splash_cauldron"),
     /** Cauldron's short splash each time it opens: two bubbles. */
     OpenCauldron("open_cauldron"),
-    /** The handover: Cauldron answers Hearth's launch with three soft bubbles as its pot lands. Play it when the animation starts. */
+    /** The handover: Cauldron answers Hearth's launch with three soft bubbles, the first as its pot lands (0.95 s). Play it when the animation starts. */
     AnswerCauldron("answer_cauldron"),
 }
 
@@ -87,6 +88,13 @@ enum class FireSound(val file: String) {
  * Cauldron's bubble: the same note, its pitch lifting by that much as it pops.
  */
 private class FireNote(val at: Int, val hz: Double, val ms: Int, val gain: Double, val decay: Double, val rise: Double = 1.0)
+
+/*
+ * How loud. Every sound is about equally loud to the ear on a handheld's small speakers, not equally high: a tiny tick needs a much
+ * higher peak than a note that rings. The number behind each sound is its peak, measured so that all of them come out the same, and
+ * never above 0.85: a sound that would need more stays a little softer, because pushing it further only makes it rough. A new or
+ * changed sound has to be measured again.
+ */
 
 /** The notes and loudness of the marimba sounds: the splashes, Cauldron's handover and Ember's keys. */
 private object FireScore {
@@ -107,30 +115,30 @@ private object FireScore {
     }
 
     fun of(s: FireSound): Pair<List<FireNote>, Double> = when (s) {
-        FireSound.Key -> listOf(n(0, A4, 80, 1.0, 22.0)) to 0.11
-        FireSound.KeyDelete -> listOf(n(0, Fs4, 70, 1.0, 24.0)) to 0.10
-        FireSound.KeySpace -> listOf(n(0, D4, 110, 1.0, 18.0)) to 0.12
-        FireSound.KeyEnter -> listOf(n(0, A4, 90, 1.0, 18.0), n(45, D5, 160, 1.0, 14.0)) to 0.15
+        FireSound.Key -> listOf(n(0, A4, 80, 1.0, 22.0)) to 0.62
+        FireSound.KeyDelete -> listOf(n(0, Fs4, 70, 1.0, 24.0)) to 0.85
+        FireSound.KeySpace -> listOf(n(0, D4, 110, 1.0, 18.0)) to 0.85
+        FireSound.KeyEnter -> listOf(n(0, A4, 90, 1.0, 18.0), n(45, D5, 160, 1.0, 14.0)) to 0.44
         FireSound.SplashHearth -> (
             listOf(A3, B3, D4, E4, Fs4).mapIndexed { k, f -> n(pc((4 + 7 * k) * 0.8 + 1), f, 170, 0.55 + 0.08 * k, 12.0) } +
                 listOf(D3 to 0.9, A3 to 0.8, D4 to 0.7, Fs4 to 0.45).map { (f, g) -> n(pc(29.0), f, 2600, g * 0.9, 1.6) } +
                 n(pc(29.0) + 180, A4, 2400, 0.35 * 0.9, 1.7)
-            ) to 0.36
+            ) to 0.85
         FireSound.SplashWildfire -> (
             listOf(11.0 to (D4 to A4), 19.0 to (A3 to E4), 27.0 to (A4 to E5)).flatMap { (p, fifth) ->
                 listOf(n(pc(p), fifth.first, 260, 0.6, 9.0), n(pc(p), fifth.second, 260, 0.6, 9.0))
             } +
                 listOf(D4, A4, E5, Fs5, A5).mapIndexed { i, f -> if (i >= 3) n(pc(30.0) + i * 70, f, 1800, 0.55, 2.2) else n(pc(30.0) + i * 70, f, 600, 0.55, 5.0) } +
                 listOf(n(pc(52.0), A5, 500, 0.22, 6.0), n(pc(55.0), B5, 500, 0.17, 6.0), n(pc(58.0), D6, 500, 0.13, 6.0))
-            ) to 0.36
+            ) to 0.31
         FireSound.SplashCauldron -> (
             listOf(1240 to A4, 1540 to D5, 1840 to B4).map { (t, f) -> bubble(t, f, 170, 0.7, 15.0) } +
                 listOf(D4, Fs4, A4, D5).mapIndexed { i, f -> bubble(1600 + i * 55, f, 240, 0.6, 11.0, 1.12) } +
                 listOf(D4 to 0.8, A4 to 0.6, Fs5 to 0.35).map { (f, g) -> n(1830, f, 1600, g * 0.75, 2.4) } +
                 listOf(bubble(3490, Fs5, 120, 0.22, 20.0), bubble(4290, D5, 120, 0.22, 20.0))
-            ) to 0.34
-        FireSound.OpenCauldron -> listOf(bubble(710, A4, 170, 0.7, 15.0), bubble(860, D5, 220, 0.75, 13.0)) to 0.22
-        FireSound.AnswerCauldron -> listOf(1400 to A4, 1600 to D5, 1800 to B4).map { (t, f) -> bubble(t, f, 160, 1.0, 16.0) } to 0.16
+            ) to 0.54
+        FireSound.OpenCauldron -> listOf(bubble(710, A4, 170, 0.7, 15.0), bubble(860, D5, 220, 0.75, 13.0)) to 0.30
+        FireSound.AnswerCauldron -> listOf(950 to A4, 1150 to D5, 1350 to B4).map { (t, f) -> bubble(t, f, 160, 1.0, 16.0) } to 0.33
         else -> error("$s is a menu sound, made by FireSnaps")
     }
 }
@@ -141,7 +149,7 @@ private object FireScore {
  */
 object FireSounds {
     /** Raise when a sound changes, so the files made by an older version are made again. */
-    const val VERSION = 3
+    const val VERSION = 5
     private const val RATE = 44100
 
     @Volatile var enabled = true
@@ -157,7 +165,15 @@ object FireSounds {
     private val last = ConcurrentHashMap<FireSound, Long>()
     private val streams = ConcurrentHashMap<FireSound, Int>()
 
-    fun init(context: Context) {
+    /** Sounds that go with a picture and may be asked for before they are loaded, when the app has only just started. */
+    private val waiting = ConcurrentHashMap<FireSound, Long>()
+    private fun waits(s: FireSound) = when (s) {
+        FireSound.SplashHearth, FireSound.SplashWildfire, FireSound.SplashCauldron, FireSound.OpenCauldron, FireSound.AnswerCauldron -> true
+        else -> false
+    }
+
+    /** Call once when the app starts. [first] is loaded before the others: the sound a start needs at once, for Cauldron [FireSound.AnswerCauldron] when Hearth starts a game. */
+    fun init(context: Context, first: FireSound? = null) {
         if (pool != null) return
         val sp = SoundPool.Builder()
             .setMaxStreams(5)
@@ -169,18 +185,24 @@ object FireSounds {
             )
             .build()
         pool = sp
+        sp.setOnLoadCompleteListener { _, id, status ->
+            val s = synchronized(ids) { ids.entries.find { it.value == id }?.key } ?: return@setOnLoadCompleteListener
+            val asked = waiting.remove(s) ?: return@setOnLoadCompleteListener
+            // later than this it would no longer fit its picture
+            if (status == 0 && System.currentTimeMillis() - asked < 400) start(s)
+        }
         val dir = File(context.cacheDir, "firelight-sounds-$VERSION")
         Thread {
             runCatching {
                 dir.mkdirs()
-                for (s in FireSound.entries) {
+                for (s in listOfNotNull(first) + (FireSound.entries - setOfNotNull(first))) {
                     val f = File(dir, "${s.file}.wav")
                     if (!f.exists() || f.length() < 64) {
                         val tmp = File(dir, "${s.file}.tmp")
                         writeWav(tmp, render(s))
                         tmp.renameTo(f)
                     }
-                    ids[s] = sp.load(f.path, 1)
+                    synchronized(ids) { ids[s] = sp.load(f.path, 1) }
                 }
             }
         }.apply { name = "FireSounds"; isDaemon = true }.start()
@@ -192,21 +214,30 @@ object FireSounds {
         val now = System.currentTimeMillis()
         if (now - (last[sound] ?: 0L) < minGapMs) return
         last[sound] = now
-        val id = ids[sound] ?: return
+        if (waits(sound)) waiting[sound] = now
+        if (start(sound)) waiting.remove(sound)
+    }
+
+    /** False when it isn't loaded yet. */
+    private fun start(sound: FireSound): Boolean {
         val v = volume.coerceIn(0f, 1f)
-        if (v <= 0f) return
+        if (!enabled || v <= 0f) return true
+        val id = ids[sound] ?: return false
         val stream = pool?.play(id, v, v, 1, 0, 1f) ?: 0
         if (stream != 0) streams[sound] = stream
+        return stream != 0
     }
 
     /** Stops [sound] if it is still playing, for example a splash's sound when the splash is skipped. */
     fun stop(sound: FireSound) {
+        waiting.remove(sound)
         val stream = streams.remove(sound) ?: return
         pool?.stop(stream)
     }
 
     /** Stops every sound that is still playing. */
     fun stopAll() {
+        waiting.clear()
         for (s in streams.keys.toList()) stop(s)
     }
 
@@ -271,8 +302,8 @@ object FireSounds {
             v *= e
             x[i] = v
         }
-        lowPass(x, if (bubble) 1900.0 else 1700.0)
-        lowPass(x, if (bubble) 2600.0 else 2400.0)
+        lowPass(x, if (bubble) 3610.0 else 3230.0)
+        lowPass(x, if (bubble) 4940.0 else 4560.0)
         for (i in x.indices) x[i] *= n.gain
         return x
     }
@@ -280,7 +311,7 @@ object FireSounds {
     /** The small, close room every sound shares: three soft early reflections and 0.2 s of tail. */
     private fun room(dry: DoubleArray): DoubleArray {
         val z = dry.copyOf(dry.size + RATE / 5)
-        for ((d, g) in listOf(0.023 to 0.12, 0.041 to 0.08, 0.067 to 0.05)) {
+        for ((d, g) in listOf(0.023 to 0.072, 0.041 to 0.048, 0.067 to 0.03)) {
             val k = (d * RATE).toInt()
             val echo = z.copyOfRange(0, z.size - k)
             lowPass(echo, 1400.0)
@@ -319,30 +350,22 @@ object FireSounds {
  */
 private object FireSnaps {
     private const val R = 44100
-    private const val D3 = 146.83; private const val Fs3 = 185.0; private const val A3 = 220.0; private const val D4 = 293.66
+    private const val D4 = 293.66
     private const val Fs4 = 369.99; private const val A4 = 440.0; private const val D5 = 587.33; private const val Fs5 = 739.99
 
     /** The samples of a menu sound, or null for the marimba sounds. */
     fun render(s: FireSound): FloatArray? = when (s) {
-        FireSound.Move -> finish(dark(tick(500.0, 26), 1500.0), 0.13)
-        FireSound.Edge -> finish(dark(mix(0 to pop(260.0, 180.0, 90, 45.0, 0.012, 0.2), 55 to scaled(pop(220.0, 160.0, 80, 55.0, 0.012, 0.15), 0.45)), 1400.0), 0.17)
+        FireSound.Move -> finish(dark(tick(500.0, 26), 2850.0), 0.85)
+        FireSound.Edge -> finish(dark(mix(0 to pop(520.0, 390.0, 90, 45.0, 0.012, 0.35), 60 to scaled(pop(440.0, 330.0, 85, 50.0, 0.012, 0.35), 0.7)), 3040.0), 0.85)
         FireSound.Select, FireSound.ToggleOn, FireSound.Open ->
-            finish(dark(mix(0 to pop(330.0, 660.0, 110, 32.0), 0 to scaled(tick(900.0, 18), 0.25))), 0.27)
+            finish(dark(mix(0 to pop(330.0, 660.0, 110, 32.0), 0 to scaled(tick(900.0, 18), 0.25))), 0.60)
         FireSound.Back, FireSound.ToggleOff, FireSound.Close ->
-            finish(dark(mix(0 to pop(620.0, 330.0, 110, 32.0), 0 to scaled(tick(700.0, 18), 0.2))), 0.24)
-        FireSound.Tab -> finish(dark(mix(0 to tick(440.0, 30), 45 to scaled(tick(580.0, 34), 0.9)), 1600.0), 0.16)
-        FireSound.Favorite -> finish(dark(mix(0 to pop(400.0, 800.0, 100, 32.0), 70 to scaled(chime(D5, 380, 9.0), 0.45), 140 to scaled(chime(Fs5, 500, 8.0), 0.35))), 0.25)
-        FireSound.Notify, FireSound.Error -> finish(dark(mix(0 to chime(A4, 700, 5.0), 130 to scaled(chime(D5, 900, 4.5), 0.75)), 2000.0), 0.24)
-        FireSound.Launch -> finish(dark(mix(
-            0 to pop(250.0, 500.0, 140, 24.0), 90 to scaled(pop(370.0, 740.0, 140, 24.0), 0.8),
-            190 to scaled(chime(D4, 1700, 2.4), 0.8), 190 to scaled(chime(Fs4, 1700, 2.4), 0.55),
-            190 to scaled(chime(A4, 1700, 2.4), 0.5), 190 to scaled(chime(D5, 1700, 2.6), 0.35),
-        ), 2000.0), 0.36)
-        FireSound.Power -> finish(dark(mix(
-            0 to pop(600.0, 300.0, 160, 22.0), 110 to scaled(pop(400.0, 200.0, 180, 20.0), 0.8),
-            230 to scaled(chime(D4, 1900, 2.1), 0.7), 230 to scaled(chime(A3, 1900, 2.1), 0.6),
-            230 to scaled(chime(Fs3, 1900, 2.1), 0.4), 500 to scaled(chime(D3, 1800, 2.0), 0.5),
-        ), 1700.0), 0.30)
+            finish(dark(mix(0 to pop(620.0, 330.0, 110, 32.0), 0 to scaled(tick(700.0, 18), 0.2))), 0.84)
+        FireSound.Tab -> finish(dark(mix(0 to tick(440.0, 30), 45 to scaled(tick(580.0, 34), 0.9)), 3040.0), 0.69)
+        FireSound.Favorite -> finish(dark(mix(0 to pop(400.0, 800.0, 100, 32.0), 70 to scaled(chime(D5, 380, 9.0), 0.45), 140 to scaled(chime(Fs5, 500, 8.0), 0.35))), 0.36)
+        FireSound.Notify, FireSound.Error -> finish(dark(mix(0 to chime(A4, 700, 5.0), 130 to scaled(chime(D5, 900, 4.5), 0.75)), 3800.0), 0.31)
+        FireSound.Launch -> finish(dark(mix(0 to pop(330.0, 660.0, 110, 32.0), 0 to scaled(tick(900.0, 18), 0.25), 60 to scaled(chime(D5, 420, 9.0), 0.5))), 0.49)
+        FireSound.Power -> finish(dark(mix(0 to pop(620.0, 330.0, 110, 32.0), 0 to scaled(tick(700.0, 18), 0.2), 60 to scaled(chime(D4, 420, 9.0), 0.6))), 0.77)
         else -> null
     }
 
@@ -399,8 +422,8 @@ private object FireSnaps {
         return y
     }
 
-    /** Dark on top: two soft low-passes. */
-    private fun dark(x: DoubleArray, hz: Double = 2200.0): DoubleArray { lowPass(x, hz); lowPass(x, hz * 1.3); return x }
+    /** A little dark on top: two soft low-passes. */
+    private fun dark(x: DoubleArray, hz: Double = 4180.0): DoubleArray { lowPass(x, hz); lowPass(x, hz * 1.3); return x }
 
     private fun lowPass(x: DoubleArray, hz: Double) {
         val a = exp(-2 * PI * hz / R)
@@ -411,7 +434,7 @@ private object FireSnaps {
     /** The shared small room, then loudness [level], the silent tail cut, and a short fade. */
     private fun finish(dry: DoubleArray, level: Double): FloatArray {
         val z = dry.copyOf(dry.size + (0.15 * R).toInt())
-        for ((d, g) in listOf(0.019 to 0.10, 0.033 to 0.07, 0.051 to 0.04)) {
+        for ((d, g) in listOf(0.019 to 0.06, 0.033 to 0.042, 0.051 to 0.024)) {
             val k = (d * R).toInt()
             val echo = z.copyOfRange(0, z.size - k)
             lowPass(echo, 1500.0)
