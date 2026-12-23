@@ -50,18 +50,18 @@ fun FireField(
             .height(height)
             .fireFocus(focused, FireFocusKind.Dense, height / 2, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 18.dp, stroke = 2f)
+        if (icon != null) FireIcon(icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 18.dp, stroke = 2f)
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             val empty = text.isEmpty()
             BasicText(
                 if (empty) hint else text,
                 Modifier.weight(1f, fill = false),
-                style = fireText(textSize.sp, if (empty) (if (focused) pal.onFocusSub else pal.sub) else (if (focused) pal.onFocus else pal.text)),
+                style = fireText(textSize.sp, if (empty) (fireInk(focused, pal.onFocusSub, pal.sub, animate)) else (fireInk(focused, pal.onFocus, pal.text, animate))),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

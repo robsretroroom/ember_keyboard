@@ -39,6 +39,8 @@ enum class FireButtonStyle {
     Solid,
     /** The main action of a dialog: Update, Continue, Remove. Orange; focused it keeps the orange and gets a cream ring. */
     Accent,
+    /** The main action of the dialog that switches the device off, and nothing else: red, stays red when focused. */
+    Danger,
     /** The main action of a page: Play, Resume, Next. Cream like focus; focused it gets the ring. */
     Primary,
     /** A quiet button inside a solid card or a dialog. */
@@ -69,20 +71,25 @@ fun FireButton(
     onTap: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(50)
-    val fill = when {
-        style == FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
-        focused || style == FireButtonStyle.Primary -> Modifier.background(pal.focusFill, shape)
-        style == FireButtonStyle.Glass -> Modifier.fireGlass(pal, shape)
-        style == FireButtonStyle.Solid -> Modifier.fireSolid(pal, shape)
+    val rest = when (style) {
+        FireButtonStyle.Glass -> Modifier.fireGlass(pal, shape)
+        FireButtonStyle.Solid -> Modifier.fireSolid(pal, shape)
         else -> Modifier.background(pal.text.copy(alpha = 0.08f), shape).border(1.dp, pal.line, shape)
     }
-    val fg = when {
-        style == FireButtonStyle.Accent -> pal.onAccent
-        focused || style == FireButtonStyle.Primary -> pal.onFocus
-        else -> pal.text
+    val fill = when (style) {
+        FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
+        FireButtonStyle.Danger -> Modifier.background(if (focused) pal.dangerFocus else pal.danger, shape)
+        FireButtonStyle.Primary -> Modifier.background(pal.focusFill, shape)
+        else -> Modifier.fireFocusFill(focused, pal, shape, animate, rest)
     }
-    // on the orange of a main action the ring is cream, so focus shows
-    val ringPal = if (style == FireButtonStyle.Accent) pal.copy(innerRing = pal.focusFill) else pal
+    val fg = when (style) {
+        FireButtonStyle.Accent -> pal.onAccent
+        FireButtonStyle.Danger -> pal.onDanger
+        FireButtonStyle.Primary -> pal.onFocus
+        else -> fireInk(focused, pal.onFocus, pal.text, animate)
+    }
+    // on the orange or red of a main action the ring is cream, so focus shows
+    val ringPal = if (style == FireButtonStyle.Accent || style == FireButtonStyle.Danger) pal.copy(innerRing = pal.focusFill) else pal
     Row(
         modifier
             .fireFocus(focused, FireFocusKind.Dense, height / 2, ringPal, animate)
@@ -112,13 +119,15 @@ fun FireIconButton(
     onTap: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(50)
-    val fill = when {
-        focused -> Modifier.background(pal.focusFill, shape)
-        style == FireButtonStyle.Solid -> Modifier.fireSolid(pal, shape)
-        style == FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
-        else -> Modifier.fireGlass(pal, shape)
-    }
-    val fg = if (focused) pal.onFocus else if (style == FireButtonStyle.Accent) pal.onAccent else pal.text
+    val fill = Modifier.fireFocusFill(
+        focused, pal, shape, animate,
+        when (style) {
+            FireButtonStyle.Solid -> Modifier.fireSolid(pal, shape)
+            FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
+            else -> Modifier.fireGlass(pal, shape)
+        },
+    )
+    val fg = fireInk(focused, pal.onFocus, if (style == FireButtonStyle.Accent) pal.onAccent else pal.text, animate)
     Box(
         modifier
             .fireFocus(focused, FireFocusKind.Dense, 22.dp, pal, animate)
@@ -151,15 +160,15 @@ fun FireRow(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
-    val fg = if (focused) pal.onFocus else pal.text
-    val fgSub = if (focused) pal.onFocusSub else pal.sub
+    val fg = fireInk(focused, pal.onFocus, pal.text, animate)
+    val fgSub = fireInk(focused, pal.onFocusSub, pal.sub, animate)
     Row(
         modifier
             .fillMaxWidth()
             .fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, pal, animate)
             .heightIn(min = 48.dp)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier)
+            .fireFocusFill(focused, pal, shape, animate)
             .fireTap(label, onTap)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -167,9 +176,9 @@ fun FireRow(
     ) {
         if (ember != null) FireEmberDot(ember, pal)
         leading?.invoke()
-        if (icon != null) FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 20.dp)
+        if (icon != null) FireIcon(icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 20.dp)
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-            BasicText(label, style = fireText(FireType.ROW, fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(label, Modifier.fireLongName(focused, animate), style = fireText(FireType.ROW, fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, fgSub), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (trailing != null) trailing()

@@ -21,7 +21,7 @@ smoked glass, a cream glow on the focused item, lit and unlit embers for on and 
 
 ## The Firelight kit
 
-25 files in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
+25 drawing files and `HearthFolder.kt` in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
 from the package line. Use them; do not rebuild their parts by hand. They only draw: none of them is focusable or
 decides where focus goes. Each app passes `focused` and puts its own focus handling in the modifiers, as today.
 
@@ -29,7 +29,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 |---|---|
 | `FireSpec.kt` | Every measurement: focus (GROW 4, RING 1, GLOW 8, INNER_RING 2, REACH 12), GAP 24, EDGE 12, header and hint bar 56, corner radii, focus time. |
 | `FirePalette.kt` | `FirePal`, every colour of Dark, Light and AMOLED; `firePal(mode, accent)`; `fireModeOf(name, isDark)` for Hearth's theme names. |
-| `FireFocus.kt` | `Modifier.fireFocus(...)`: the one focus look of all four apps, `Grow` or `Dense`. |
+| `FireFocus.kt` | `Modifier.fireFocus(...)`: the one focus look of all four apps, `Grow` or `Dense`; `fireFocusFill` and `fireInk` fade the fill and the text with it; `fireLongName` scrolls a cut-off name by. |
 | `FireSurfaces.kt` | `fireGlass`, `fireSolid`, `FireBackdrop` (background, artwork, warm light), `FireEmberDot`. |
 | `FireHints.kt` | `FireHintRow`: hints that are measured and dropped by priority, never guessed. |
 | `FireMarks.kt` | `FireMark`: the four logos in one colour, with the flame size for setup. |
@@ -39,18 +39,19 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireKeys.kt` | Hearth's key rows and sizes, `FireKey`. |
 | `FireDialog.kt` | `FireScrim`, `FireDialogCard`. |
 | `FireStates.kt` | `FireLoadingLine`, `FireMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
-| `FireMenus.kt` | `FireMenuPanel` (Start menu), `FirePopupMenu` (the small menu next to an item). |
+| `FireMenus.kt` | `FireMenuPanel` (Start menu) with `FireMenuScrim` behind it, `FirePopupMenu` (the small menu next to an item). |
 | `FireSetup.kt` | `FireSetupFrame`, `FireOptionCard`, `fireSetupFlame`. |
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
-| `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background), `LocalFireBand`, `fireBarFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
+| `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background), `LocalFireBand`, `fireBarFade`, `fireSideFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
 | `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `fireCameraSides`, `Modifier.fireClearOfCamera` and `FIRE_CAMERA_GAP` (sideways), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
-| `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireCover`, `FireMissingCover`. |
+| `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireIconTile` (an icon or picture over a bar with the name) with `fireLightOutline`, `FirePictureTile` (a picture to choose, with the check mark), `FireCover`, `FireMissingCover`. |
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
-| `FireQuick.kt` | `FireQuickPanel`, `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
+| `FireQuick.kt` | `FireQuickPanel`, its movement (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`, `fireQuickPull`, `FireQuickGrip`), `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
-| `FireGamePage.kt` | `FireGamePage`, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
+| `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireSidewaysVeil` and `FireUprightVeil` over the picture, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
+| `HearthFolder.kt` | Not a drawing part: the names of the one Hearth folder and the format of `suite.json`. See "The Hearth folder". |
 | `FireSettings.kt` | `FireSettingsPage` (the pages behind the cards), `FireSettingRow`, `FireSettingGroup`, `FireSettingValue`, `FireSwatches`, `FireSettingBar`, `FireAboutPanel`, `fireSettingsTabs`; `FireLicences`. |
 
 ### Each app's own kit
@@ -92,7 +93,7 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 | App icons | not code: each app's launcher icon (to be drawn) |
 | Dialog, Picker, Permission, Update | `FireScrim` and `FireDialogCard` (pickers: `FireRow` with `ember`) |
 | Search | `FireSearchScreen` with `FireKeyGrid` |
-| Start menu | `FireMenuPanel` with `FireRow` |
+| Start menu | `FireMenuPanel` with `FireRow`, over `FireMenuScrim` |
 | Loading line and a message | `FireLoadingLine`, `FireMessage` |
 | Empty and error screens | `FireStateScreen` with `FireDimMark` or `FireCoal` |
 | Long-press menu | `FirePopupMenu` with `FireRow` |
@@ -119,6 +120,11 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 
 **Active tab.** The active tab is cream only while focus is on the tabs (`FireTabs(focused = true)`). When focus is
 on the content below, it is a quiet grey pill (`focused = false`). The same goes for Wildfire's Normal/Private.
+
+**More tabs than fit.** A tab bar in the header has a widest size held sideways (Hearth: 384, five entries) and never
+pushes the other buttons away. The rest scrolls inside it: by finger, with L1/R1 and with the D-pad. The names fade out
+over 34 at each end that continues (`fireSideFade`), and not at an end that is the last one. The open tab and the one with the focus always
+stand clear of the fade.
 
 ## Picture comparison
 
@@ -182,19 +188,42 @@ Hearth moved first. What it found that holds for every app:
 - **Say the state, not the action** ("Connected", "On", "Off"); **don't offer what is already done** (no "Create
   folder" once it exists); **no game logo right above its own cover** (show the name as text; the logo stays on the
   game page and the pause menu).
-- **Taps on touch:** a tap on a game that isn't selected selects and opens it; upright, a side cover slides to the
-  middle first. Only on touch (`LocalInputModeManager`), so the controller path is untouched. Cauldron's library
-  stays as it is (Paul's decision): there the first tap selects a game and the second starts it, so a wrong tap never
-  starts a game.
+- **Taps on touch:** held sideways, one tap on a game selects and opens it. In Showcase held upright a tap on a cover at
+  the side only brings it to the middle; a tap on the cover resting in the middle opens its game. The controller path is
+  untouched. Cauldron's library stays as it is (Paul's decision): there the first tap selects a game and the second
+  starts it, so a wrong tap never starts a game.
+- **After a dialog** the focus goes straight back to the item that opened it, without stopping on the first item. The
+  dialog has to let go of the focus before it is given back (Hearth: `dialogLetsGo`). The same goes for a screen that
+  opens from a button and returns to it. Wildfire's dialogs are built like Hearth's were; Cauldron's do not give the
+  focus back.
+- **Swapping a page** (Settings with L1/R1, a card that opens a page): when the row with the focus goes away with its page,
+  Android puts the focus on the first thing of the screen, the back arrow, until the new page asks for it. Before the
+  swap, move the focus to an unseen place of its own, and for a moment let nothing in the header take it (Hearth:
+  `parkFocus`, `LocalHeaderShut`); then it goes straight to the new page's first row.
+- **A card that changes** (tours, dialogs with steps): its buttons stay and only change their words and what they do. With
+  another button for every step, the one with the focus goes away, and for a moment the item the tour marks takes the
+  focus: it flashes.
+- **Lists of finished or past things** (notifications, downloads, launches): every entry has an X beside it, X on the
+  controller removes the selected entry, and one "Clear all" sits at the bottom. What is still running is not removed; it
+  has "Stop".
+- **Backgrounds that follow the selection** wait 0.3 seconds, so moving on quickly does not flicker, then fade. The same
+  picture again does not fade, and without animations it changes at once.
+- **A row that slides to a game passes the ones between:** they must not count as selected. In Showcase held upright this
+  stopped the row halfway, on the wrong game (Hearth's `ShowcasePortrait`, `jumping`; Cauldron has the same code).
 
 ## Screen layout
 
 Every screen, in every app:
 
 1. **Header**, 56 high: the logo (or tabs, or a back button) on the left; search, clock and battery on the right.
+   An app with a quick menu has its round button there too (`FireIcons.quickMenu`): held sideways between search and the
+   clock, held upright at the right end of the header, with the turned symbol (`quickMenuUpright`), because the menu comes
+   from below there. No swipe from the screen's edge opens it: that swipe is Android's back. The button is on every
+   screen where Select opens the menu.
 2. **Content** in the middle, 28 from the sides (16 on compact screens, as Hearth's `sidePad()`), at least `FireSpec.EDGE` (12) below the header and above the bar.
 3. **Hint bar**, 56 high: touch buttons on the left (Apps, view, Search settings), the controller hints on the right
-   in a `FireHintRow`. Every hint is also a touch target.
+   in a `FireHintRow`. Every hint is also a touch target, the key and the word beside it, but **the controller never
+   stops on a hint**: it has the button itself. The same goes for the L1/R1 keys beside tabs.
    Hint keys are 40 (`FireSpec.HINT_KEY`, letter 14), a comfortable finger target; 28 (`HINT_KEY_COMPACT`, letter 12)
    only inside Ember's keyboard and for the L1/R1 keys beside tabs.
    **With or without the band.** Hearth's bar has no band, line or glow on any screen, and neither has Cauldron's in
@@ -215,6 +244,9 @@ Every screen, in every app:
   own orange. That is meant; don't change the apps' default or their list of accents to match the canvas.
 - The hint keys follow it too: the same light keys with dark letters, in the accent's tint, so they read as well as
   before (Cauldron's on-screen controls with them).
+- **Red** (`FirePal.danger`) is only for switching the device off: the whole row or button red with white text, in every
+  theme and accent; focused it stays red, with the ring in the colour of focus. Everything else, also deleting, keeps the
+  normal colours.
 - What keeps its own colour: the logos, cover art and pictures, and colours with a meaning of their own (Wildfire's
   Private, a favourite's gold star).
 - A part never writes a warm colour of its own: it takes it from `FirePal`, or, where it needs one the palette does
@@ -243,6 +275,10 @@ The same everywhere, through `Modifier.fireFocus`:
 - **Dense** for keys, list rows, tabs, menu rows, text fields and buttons in a row: a 2 ring inside, nothing outside,
   no growing.
 - The focused item is filled with `focusFill` (cream; dark brown on Light) and drawn above its neighbours.
+- **Losing focus is soft:** fill, text and outline of the item that lost focus fade together (`FOCUS_OUT_MS`, 180); its
+  outline is at a third of its strength at once (`FOCUS_OUT_RING`), so no bare outline is left behind. The new item is
+  focused as fast as before. Fill with `fireFocusFill`, colour text and icons with `fireInk`, never with a plain
+  `if (focused)`. Without animations everything changes at once.
 - Grids and lists have at least 12 padding at top and bottom, so their first and last rows keep their glow.
 
 ## Embers
@@ -255,8 +291,19 @@ setup steps still to come are coals.
 
 - **Home and lists:** as today, in Firelight's surfaces and focus. Hearth's Continue tile is the focused one at start.
 - **Game page:** artwork sharp, the game's logo (or the serif title), details, Play, Options, Favorite. No cover when
-  there is artwork; the cover only stands in when there is none.
-- **Game logos** sit in a fixed box, bottom-left, trimmed of their margins: 520 × 120 on the game page (as wide as the
+  there is artwork; the cover only stands in when there is none. The picture keeps its own colours (`FireBackdrop` with
+  `clear = true`: no even veil, no warm light); only what is behind the words is toned down (`FireSidewaysVeil`): the
+  corner with the logo, buttons and text, and the edges with the header and the hints.
+- **Game page held upright** (`FireGameUpright`, `FireUprightVeil`): the logo big in the middle on a band of the tiles'
+  tinted glass, from edge to edge (without a logo the serif title on the same band). The band is as high for every game
+  and always at the same height, with or without text; it only moves up on a screen too short for both. Above the
+  buttons, centred, the line when it was last played, the facts and up to three lines of the summary; near the thumb
+  Play as wide as it gets, the star and the menu, at the same height as in Showcase, so they stay in place when the page
+  opens. The picture is clear at the top and darkens towards the bottom. Without artwork there is no band: the cover
+  stands above the name.
+- **Showcase and card view held upright:** the cover takes the room there is and keeps its size from game to game; Play,
+  the star and the menu are at the bottom, near the thumb (Hearth: `ShowcasePortrait`, `GameCards`).
+- **Game logos** sit in a fixed box, bottom-left (held upright in the middle of its band, 420 × 130), trimmed of their margins: 520 × 120 on the game page (as wide as the
   Play row), 420 × 56 in the pause menu. A logo narrower than about 2.5 times its height shows the serif title in the
   pause menu instead. The box keeps its height with or without a logo, so nothing below it moves.
 - **Settings:** the first page is cards, one card per page, as many as the app needs (Hearth has eight). The canvas
@@ -271,13 +318,30 @@ setup steps still to come are coals.
   row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words.
 - **Tours:** a solid card beside the item; the item shows its normal focus glow inside a hole 12 larger than the item,
   with no extra ring. The hole always takes the **whole** element the step names (the outermost focusable item, with its
-  grow): never a part inside it, such as one key of the edit tools or the left half of the Continue card. The matching button in the hint bar glows too. Start skips the tour at any time, and every card
+  grow): never a part inside it, such as one key of the edit tools or the left half of the Continue card. With a strip of
+  buttons it goes around the buttons, not the empty strip, with the same air on every side and clear of the screen edge. The matching button in the hint bar glows too. Start skips the tour at any time, and every card
   shows "Skip tour" in the hints.
 - **Splash:** the same frame in Hearth, Cauldron and Wildfire: 5.2 seconds, the theme's background with the warm light,
   the logo 210 wide, the name 32 in the serif, "by Rob's Retro Room" 12 under it, the same fade in and out. Each app
   keeps its own logo animation inside that frame. A tap skips it; without animations it is not shown.
 - **Handover:** Hearth's and Cauldron's Starting screens are laid out the same on the same background; only the logo
-  changes, and Cauldron's loading line appears under it.
+  changes, and Cauldron's loading line appears under it. A Starting screen stays until the other app has taken over the
+  display (`ON_STOP`), but at most 2.5 seconds, so the screen behind it does not flash in between.
+- **Tiles with an icon or a picture** (`FireIconTile`: apps, running apps, sites): the picture on top on its own
+  background, a quiet bar with the name below. Focused, only the bar flips. A one-colour icon beside the name flips with
+  the text (`fireLightOutline` tells it); coloured icons stay as they are.
+- **The quick menu's symbol** (`FireIcons.quickMenu`, a screen with the panel open) always means the quick menu, and
+  nothing else uses it. The sliders are for settings.
+- **The quick menu moves** (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`): it slides in from the right, or from below
+  held upright, in about a quarter of a second, and out the same way; the dark behind it fades along. A finger can pull it
+  shut by its outer edge (`FireQuickGrip`: a faint handle 3 by 36, the text colour at 20 %, 45 % while held) and, held
+  upright, by the row of tabs (`fireQuickPull`). Let go past a third of the way, or with a quick flick, it closes, else it
+  slides back. Never by the inside: sliders go sideways and lists up and down there. **The focus goes in only when the
+  menu is fully open and back only when it is fully closed.** On the way buttons do nothing, but Select or B turns it
+  around. An entry that leads to another screen closes it at once. Hearth and Wildfire work the same.
+  The handle stands 11 from the edge (12 held upright), and the content has the same room on both sides held sideways: 18 from the handle to
+  the cards and 18 from the cards to a bar of round tabs beside them (`FireQuickSpec.ROOM`, `CONTENT_START`). Held
+  upright the round tabs start 31 below the panel's top edge (`TABS_TOP`).
 - **App icons:** each white logo on a dark warm tile with the warm light from below, plus a one-colour version for
   Android's themed icons.
 
@@ -304,12 +368,21 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 
 - **Dialogs:** one solid card in the middle, at most 560 wide, `scrim` behind it. Serif title, one or two lines of
   text, buttons at the bottom right: Cancel first, then the main action in the accent. B always cancels. Focus starts
-  on the main action, and on Cancel when the action deletes something. Dialogs are solid everywhere.
+  on the main action, and on Cancel when the action deletes something, or when the text has to be read first (something
+  from the internet). Dialogs are solid everywhere. No signs in a button's text (no check mark). A dialog without a main
+  action has no button in the accent, and a button that deletes something on the side stays quiet.
+- **Choosing pictures** (Hearth's and Cauldron's "Pictures for …"): the window stays open after a choice, so cover, wide
+  capsule, background and logo are set in one go; only Done or B closes it. The picture in use has a check mark
+  (`FirePictureTile`), the focus is only the frame; "Saving…" lies over a new one until it is there. An ember behind each
+  kind is lit when it has a picture. A picture that is not in the list (uploaded, from another source, from before)
+  stands first. What was replaced is deleted only when the window closes, so a choice can be taken back. Upload and Remove
+  keep it open too. The buttons are below the pictures, Done on the accent.
 - **Pickers:** a dialog with list rows (`Dense` focus) and a lit ember on the current choice.
 - **Sliders:** Hearth's slider dialog (left and right change the value, tap or drag on touch).
 - **Text:** the shared keys (below). A field shows a 2 accent caret.
 - **Messages at the bottom:** one line on a solid pill, centred, 12 above the hint bar, 3 seconds, never takes focus,
-  only one at a time (a new one replaces the old). A lit ember for done, a coal for failed.
+  only one at a time (a new one replaces the old). A lit ember for done, a coal for failed. One that says what to do may
+  stay for 5 seconds. Never show one right before another app takes over the screen: nobody can read it.
 - **Loading:** a 3 high accent line under the header. A whole-screen load shows the app's logo in `markDim` with
   "Loading…". No spinners.
 - **Empty screens:** centred: the logo in `markDim`, a serif title, one sentence, one button that fixes it (it takes
@@ -319,10 +392,11 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Search (Hearth, Cauldron, Wildfire):** the field takes the header's place. Hearth's own keys, shared by all three:
   keys on the left, results beside them (below them on a screen held upright). Without a controller on a narrow
   screen the phone's keyboard opens instead, as Hearth does today. Ember is for typing into web pages and other apps.
-- **Start menus:** a panel on the right, 360 wide, 12 below the header and from the right edge. It ends right below
-  its last entry; only a menu too long for the space between the header and the hint bar fills it completely
-  (`FireMenuPanel` does this; place it at the top end of that space). Glass over the app's own screens, solid over a
-  game or a web page. List rows with an icon. Start or B closes it.
+- **Start menus** open where they are opened from, at the bottom right: held sideways right above "Start Menu" in the hint
+  bar, held upright right above the Menu button, 12 from it and in line with the right edge of the content. 360 wide, as
+  high as the entries; a longer menu grows upwards, at most to the header (`FireMenuPanel` at the bottom end of that
+  space). `FireMenuScrim` dims the rest and leaves "Start Menu" or the button lit, with a ring around the key or button.
+  Glass over the app's own screens, solid over a game or a web page. List rows with an icon. Start or B closes it.
 - **Closing by touch, without a crash:** never put the click that closes a dialog or menu on `FireScrim` with the
   dialog or menu inside it, nor on any box around `FireDialogCard` or `FireMenuPanel`. Both set a `paneTitle`, and
   Compose crashes with "merge function called on unmergeable property PaneTitle" (Hearth did, opening its Start menu).
@@ -342,6 +416,52 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Update:** a dialog with the new and the current version, three short lines of what changed, Later and Update.
 - **Licences:** a settings page under System, list rows, one per licence.
 - **Crash:** the error layout with Restart and Copy details. Nothing is sent anywhere.
+
+## The Hearth folder
+
+One folder for the whole suite, on internal storage or on an SD card:
+
+```
+<internal storage or SD card>/Hearth/
+  Roms/<platform>/   the games
+  Roms/bios/         BIOS files
+  Saves/             Cauldron's save backups (Cauldron creates and writes it)
+  Backups/           each app's own backups: hearth-backup-*.json, cauldron-backup-*.json
+  Shared/            each app's own shared file: hearth-shared.json, cauldron-shared.json
+  suite.json         the marker
+```
+
+The names and the format are in `HearthFolder.kt`, the same in all four apps and checked by the build like the kit. Never
+spell them by hand.
+
+**suite.json**, format 1. `games` is only there when the games are not in `Roms`: a volume as in Android's document links
+(`primary` for internal storage, else the SD card's id) and the path on it.
+
+```json
+{ "format": 1, "games": { "volume": "primary", "path": "MyGames" } }
+```
+
+- **Recognising it:** a folder called `Hearth` with `suite.json`, or, from before there was one, with `Roms`. The first
+  app that finds one without `suite.json` adds it.
+- **Before creating anything,** look on internal storage and every SD card. One found: offer it, and create only what is
+  missing. Two found: ask which one to keep and what happens to the games in the other one (copy what is missing, move
+  them, leave them); nothing is marked at first, an app never chooses. None: ask internal storage or SD card.
+- **A game folder of one's own** (`/sdcard/MyGames`) stays where it is. The Hearth folder is made on the same storage and
+  its marker names the games' folder.
+- **Changing suite.json:** keep the fields you do not know, write a new file first and rename it. Never rewrite one with a
+  higher format, but do use the folder.
+- **Each app writes only its own files.** No app moves, renames or deletes another app's files, and no app deletes a
+  folder, not even an empty one.
+- **Copying and moving games** (only when the player asked for it): nothing is overwritten, there is a check for room
+  first, a copy is compared with the original before it counts, and only then may a moved file go. It can be stopped.
+- **The SD card is out:** "Hearth folder not found". Nothing is deleted, nothing is made elsewhere instead, and games on
+  that card stay in the library.
+- **Where it is:** Hearth answers on `content://<Hearth's package>.theme/current`, the same row that gives the theme:
+  `folder` is the Hearth folder and `romRoot` the folder of the games, full paths, empty when there is none. A change is
+  announced on that address. An app without Hearth finds or makes the folder by the rules above.
+- **The old place,** `Documents/Hearth`: Hearth copied its files from there and left them. For a few versions it still
+  writes its backups and `hearth-shared.json` there too, and reads both places. When a file is in both, the newer
+  setting of each game counts.
 
 ## Behaviour stays each app's own
 
@@ -380,8 +500,9 @@ decides where focus is. When a change to the look seems to need a change in beha
 - **Screen shapes:** layouts adapt the way they do today (Hearth's compact and upright rules stay). Firelight adds
   one rule: the header, the hint bar and the 12 edge stay inside the safe area, away from cutouts and rounded corners.
 - **Focus memory:** each app keeps what it does today (see above).
-- **Long names:** one line, cut with "…". The focused item shows the full name, by scrolling it once after a short
-  pause, only with animations on.
+- **Long names:** in lists, rows and tiles one line, cut with "…"; the focused item shows the full name, by scrolling it by
+  after a short wait and again after 2.5 seconds (`fireLongName`), only with animations on. A large title that stands alone uses the whole
+  width and gets a second line.
 - **Sounds:** each app keeps the sounds it has and when it plays them.
 - **Page changes:** each app keeps its own transitions and timing; only their colours follow Firelight.
 - **Missing artwork:** a game without a cover shows a warm tile (`solid` with the warm light from below) with its

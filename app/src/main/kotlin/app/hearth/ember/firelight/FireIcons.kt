@@ -57,6 +57,10 @@ object FireIcons {
     val down = listOf("M5 9l7 7 7-7")
     val check = listOf("M5 12.5l4.5 4.5L19 7.5")
     // quick menus
+    /** Always the quick menu, and nothing else: a screen with the panel open at the right. */
+    val quickMenu = listOf("M5.5 4h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1-2.5 2.5h-13a2.5 2.5 0 0 1-2.5-2.5v-11a2.5 2.5 0 0 1 2.5-2.5z", "M14 4v16", "M17.1 8.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0M17.1 12a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0M17.1 15.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0")
+    /** The same where the panel comes from below: on a phone held upright. */
+    val quickMenuUpright = listOf("M6.5 3h11a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1-2.5 2.5h-11a2.5 2.5 0 0 1-2.5-2.5v-13a2.5 2.5 0 0 1 2.5-2.5z", "M4 14h16", "M8.1 17.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0M11.6 17.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0M15.1 17.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0")
     val sun = listOf("M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5")
     val volume = listOf("M4 9.5h3.5L12 6v12l-4.5-3.5H4z", "M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11")
     val mute = listOf("M4 9.5h3.5L12 6v12l-4.5-3.5H4z", "M16 9l5 6M21 9l-5 6")

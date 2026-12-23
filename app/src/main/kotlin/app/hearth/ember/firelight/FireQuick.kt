@@ -1,5 +1,27 @@
 package app.hearth.ember.firelight
 
+import kotlin.math.roundToInt
+import kotlin.math.abs
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +56,30 @@ import androidx.compose.ui.unit.dp
 // Same file in all four apps, see FireSpec.kt.
 
 object FireQuickSpec {
-    val PANEL_WIDTH = 440.dp
+    val PANEL_WIDTH = 450.dp
+
+    // the movement: see FireQuickSlide
+    /** All the way in or out, in milliseconds; a part of the way takes less, but at least [SLIDE_MIN]. */
+    const val SLIDE = 260
+    const val SLIDE_MIN = 120
+    /** Let go past this share of the way, it closes. */
+    const val LET_GO = 1f / 3f
+    /** A flick, per second. */
+    val FLICK = 600.dp
+    /** How far the area to grab reaches past the panel's edge, and into it. */
+    val GRAB = 24.dp
+    val GRAB_IN = 24.dp
+    val HANDLE_LONG = 36.dp
+    val HANDLE_THIN = 3.dp
+    /** From the panel's edge to the handle, held sideways and upright ([HANDLE_TOP]). */
+    val HANDLE_EDGE = 11.dp
+    val HANDLE_TOP = 12.dp
+    /** The room on both sides of the content, held sideways: from the handle to it, and from it to a bar of round tabs beside it. */
+    val ROOM = 18.dp
+    /** Where the content starts: edge, handle, room. */
+    val CONTENT_START = HANDLE_EDGE + HANDLE_THIN + ROOM
+    /** Held upright, from the panel's top edge to the round tabs. */
+    val TABS_TOP = 31.dp
 }
 
 /**
@@ -65,7 +110,7 @@ fun FireQuickPanel(
             .fillMaxHeight()
             .background(fill)
             .drawBehind { drawRect(pal.line, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }
-            .padding(start = 20.dp, end = 20.dp + camera, top = 18.dp, bottom = 18.dp),
+            .padding(start = FireQuickSpec.CONTENT_START, end = 20.dp + camera, top = 18.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -75,6 +120,110 @@ fun FireQuickPanel(
         }
         content()
     }
+}
+
+/**
+ * How far a quick menu is pushed aside: 0 fully open, 1 fully closed. It slides in from its edge and out again, and a
+ * finger can pull it shut by its outer edge ([fireQuickPull], [FireQuickGrip]).
+ *
+ * **The focus waits for it.** It goes into the menu once [fullyOpen] is true and back to where it came from once
+ * [closed] is true, never on the way. While the menu moves, the controller does nothing, except that Select or B turns
+ * it around.
+ */
+@Stable
+class FireQuickSlide {
+    var away by mutableFloatStateOf(1f)
+        internal set
+    /** A finger holds it. */
+    var held by mutableStateOf(false)
+        internal set
+    /** The way from open to closed, in pixels. */
+    var reach = 1f
+        internal set
+    val closed: Boolean get() = away >= 1f && !held
+    val fullyOpen: Boolean get() = away <= 0f && !held
+
+    /** Closed or open at once, without the movement: for an entry that leads to another screen, and for a tour. */
+    fun shut() { held = false; away = 1f }
+    fun show() { held = false; away = 0f }
+}
+
+/** Moves [slide] to where [open] says, in about a quarter of a second, or at once without animations. Not while a finger holds it. */
+@Composable
+fun FireQuickMotion(slide: FireQuickSlide, open: Boolean, animate: Boolean, onOpened: () -> Unit = {}, onClosed: () -> Unit = {}) {
+    val opened by rememberUpdatedState(onOpened)
+    val shut by rememberUpdatedState(onClosed)
+    LaunchedEffect(open, slide.held) {
+        if (slide.held) return@LaunchedEffect
+        val to = if (open) 0f else 1f
+        if (animate && slide.away != to) {
+            val ms = maxOf(FireQuickSpec.SLIDE_MIN, (FireQuickSpec.SLIDE * abs(to - slide.away)).toInt())
+            animate(slide.away, to, animationSpec = tween(ms, easing = EaseOutCubic)) { v, _ -> slide.away = v }
+        }
+        slide.away = to
+        if (open) opened() else shut()
+    }
+}
+
+/** Puts the menu where [slide] says: to the right, or down with [upright]. Goes before the panel's own clip and background. */
+fun Modifier.fireQuickPlace(slide: FireQuickSlide, upright: Boolean): Modifier = this.layout { m, c ->
+    val p = m.measure(c)
+    slide.reach = (if (upright) p.height else p.width).coerceAtLeast(1).toFloat()
+    layout(p.width, p.height) {
+        val by = (slide.away * slide.reach).roundToInt()
+        if (upright) p.place(0, by) else p.place(by, 0)
+    }
+}
+
+/**
+ * A finger pulls the menu here: to the right, or down with [upright]. Taps go through. [onLetGo] says whether it should be
+ * open then: a third of the way, or a quick flick, closes it. Only for the outer edge (and the row of tabs of an upright
+ * menu), because sliders inside go sideways and lists up and down.
+ */
+fun Modifier.fireQuickPull(slide: FireQuickSlide, upright: Boolean, onLetGo: (open: Boolean) -> Unit): Modifier = this.pointerInput(slide, upright) {
+    val speed = VelocityTracker()
+    var way = 0f
+    val begin = { speed.resetTracking(); way = 0f; slide.held = true }
+    val end = {
+        val v = speed.calculateVelocity().x
+        val flick = FireQuickSpec.FLICK.toPx()
+        onLetGo(if (v > flick) false else if (v < -flick) true else slide.away <= FireQuickSpec.LET_GO)
+        slide.held = false
+    }
+    val move = { change: PointerInputChange, by: Float ->
+        change.consume()
+        way += by
+        // the way of the finger, not its place on the menu: the menu moves along under it
+        speed.addPosition(change.uptimeMillis, Offset(way, 0f))
+        slide.away = (slide.away + by / slide.reach).coerceIn(0f, 1f)
+    }
+    if (upright) detectVerticalDragGestures({ begin() }, { end() }, { end() }, { c, by -> move(c, by) })
+    else detectHorizontalDragGestures({ begin() }, { end() }, { end() }, { c, by -> move(c, by) })
+}
+
+/**
+ * The outer edge of a quick menu, to pull it shut: a faint handle, and an area to grab that reaches past the edge on both
+ * sides. Lies over the panel in a box that has [fireQuickPlace], so it moves along.
+ */
+@Composable
+fun BoxScope.FireQuickGrip(slide: FireQuickSlide, upright: Boolean, pal: FirePal, onLetGo: (open: Boolean) -> Unit) {
+    val out = FireQuickSpec.GRAB
+    val pull = Modifier.fireQuickPull(slide, upright, onLetGo)
+    // outside the panel a tap still closes the menu; inside, on the very edge, it does nothing
+    if (upright) {
+        Box(Modifier.align(Alignment.TopCenter).offset(y = -out).fillMaxWidth().height(out).then(pull))
+    } else {
+        Box(Modifier.align(Alignment.CenterStart).offset(x = -out).fillMaxHeight().width(out).then(pull))
+        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(FireQuickSpec.GRAB_IN).then(pull).pointerInput(Unit) { detectTapGestures { } })
+    }
+    val long = FireQuickSpec.HANDLE_LONG
+    val thin = FireQuickSpec.HANDLE_THIN
+    Box(
+        Modifier.align(if (upright) Alignment.TopCenter else Alignment.CenterStart)
+            .padding(start = if (upright) 0.dp else FireQuickSpec.HANDLE_EDGE, top = if (upright) FireQuickSpec.HANDLE_TOP else 0.dp)
+            .size(if (upright) long else thin, if (upright) thin else long)
+            .background(pal.text.copy(alpha = if (slide.held) 0.45f else 0.2f), RoundedCornerShape(50)),
+    )
 }
 
 /** The icon tabs at the top of a quick menu, with the quiet L1 and R1 badges at the ends. [labels] are read by TalkBack. */
@@ -116,16 +265,16 @@ fun FireSliderCard(
             .fillMaxWidth()
             .fireFocus(focused, FireFocusKind.Dense, 18.dp, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 20.dp, stroke = 2f)
+        FireIcon(icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 20.dp, stroke = 2f)
         Column(Modifier.weight(1f)) {
             Row {
-                BasicText(label, Modifier.weight(1f), style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold))
-                BasicText("$percent%", style = fireText(14f.spx(), if (focused) pal.onFocusSub else pal.sub, FontWeight.SemiBold))
+                BasicText(label, Modifier.weight(1f), style = fireText(14f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold))
+                BasicText("$percent%", style = fireText(14f.spx(), fireInk(focused, pal.onFocusSub, pal.sub, animate), FontWeight.SemiBold))
             }
             Spacer(Modifier.height(10.dp))
             FireBarTrack(percent / 100f, pal, if (focused) pal.tint(Color(0xFFEAD3BE)) else pal.text.copy(alpha = 0.16f))
@@ -161,18 +310,18 @@ fun FireToggleTile(
             .height(height)
             .fireFocus(focused, FireFocusKind.Grow, 18.dp, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .fireTap(label, onTap)
             .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FireIcon(icon, if (focused) pal.onFocusAccent else if (on) pal.accent else pal.sub.copy(alpha = 0.75f), size = 20.dp, stroke = 2f)
+        FireIcon(icon, fireInk(focused, pal.onFocusAccent, if (on) pal.accent else pal.sub.copy(alpha = 0.75f), animate), size = 20.dp, stroke = 2f)
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            BasicText(label, style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(label, style = fireText(14f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FireEmberDot(on, pal, size = 6.dp)
-                BasicText(sub, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(sub, style = fireText(FireType.CAPS, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -195,28 +344,32 @@ fun FireQuickRow(
     /** In place of [value]: a FireSwitch, a small button. */
     trailing: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
+    /** Only for switching the device off: the whole row red with white text. Focused it stays red, with the ring in the colour of focus. */
+    danger: Boolean = false,
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val text = if (danger) pal.onDanger else fireInk(focused, pal.onFocus, pal.text, animate)
+    val quiet = if (danger) pal.onDanger.copy(alpha = 0.88f) else fireInk(focused, pal.onFocusSub, pal.sub, animate)
     Row(
         modifier
             .fillMaxWidth()
             .height(if (sub != null) 58.dp else 52.dp)
-            .fireFocus(focused, FireFocusKind.Dense, 16.dp, pal, animate)
+            .fireFocus(focused, FireFocusKind.Dense, 16.dp, if (danger) pal.copy(innerRing = pal.focusFill) else pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .then(if (danger) Modifier.background(if (focused) pal.dangerFocus else pal.danger, shape) else Modifier.fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape)))
             .fireTap(label, onTap)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) leading()
-        if (icon != null) FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 18.dp, stroke = 2f)
+        if (icon != null) FireIcon(icon, if (danger) pal.onDanger else fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 18.dp, stroke = 2f)
         Column(Modifier.weight(1f)) {
-            BasicText(label, style = fireText(FireType.BUTTON, if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub != null) BasicText(sub, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(label, Modifier.fireLongName(focused, animate), style = fireText(FireType.BUTTON, text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) BasicText(sub, style = fireText(FireType.CAPS, quiet), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (ember != null) FireEmberDot(ember, pal)
-        if (trailing != null) trailing() else BasicText(value, style = fireText(FireType.BUTTON, if (focused) pal.onFocusSub else pal.sub), maxLines = 1)
+        if (trailing != null) trailing() else BasicText(value, style = fireText(FireType.BUTTON, quiet), maxLines = 1)
     }
 }
 
@@ -301,7 +454,7 @@ fun FireNoticeRow(from: String, title: String, text: String, ago: String, pal: F
         modifier.fillMaxWidth()
             .fireFocus(focused, FireFocusKind.Dense, 18.dp, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -310,10 +463,10 @@ fun FireNoticeRow(from: String, title: String, text: String, ago: String, pal: F
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row {
-                BasicText(title, Modifier.weight(1f), style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(ago, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1)
+                BasicText(title, Modifier.weight(1f), style = fireText(14f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(ago, style = fireText(FireType.CAPS, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 1)
             }
-            BasicText(text, style = fireText(FireType.SMALL, if (focused) pal.onFocusSub else pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(text, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -326,13 +479,13 @@ fun FireShortcutTile(label: String, icon: List<String>, pal: FirePal, focused: B
         modifier.height(84.dp)
             .fireFocus(focused, FireFocusKind.Grow, 18.dp, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .fireTap(label, onTap),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 22.dp, stroke = 2f)
-        BasicText(label, style = fireText(13f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1)
+        FireIcon(icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 22.dp, stroke = 2f)
+        BasicText(label, style = fireText(13f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1)
     }
 }
 

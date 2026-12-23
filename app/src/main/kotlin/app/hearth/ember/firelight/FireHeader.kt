@@ -114,13 +114,13 @@ fun FireTabs(
                             .fireFocus(on && focused, FireFocusKind.Dense, 18.dp, pal, animate)
                             .height(36.dp)
                             .clip(shape)
-                            .then(if (on) Modifier.background(if (focused) pal.focusFill else pal.text.copy(alpha = 0.14f), shape) else Modifier)
+                            .fireFocusFill(on && focused, pal, shape, animate, if (on) Modifier.background(pal.text.copy(alpha = 0.14f), shape) else Modifier)
                             .padding(horizontal = if (on) 14.dp else 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         BasicText(
                             t.label,
-                            style = fireText(14.sp, if (on && focused) pal.onFocus else if (on) pal.text else pal.text.copy(alpha = 0.88f), if (on) FontWeight.SemiBold else FontWeight.Medium),
+                            style = fireText(14.sp, fireInk(on && focused, pal.onFocus, if (on) pal.text else pal.text.copy(alpha = 0.88f), animate), if (on) FontWeight.SemiBold else FontWeight.Medium),
                             maxLines = 1,
                         )
                     }

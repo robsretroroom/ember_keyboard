@@ -106,12 +106,12 @@ fun FireOptionCard(title: String, sub: String, pal: FirePal, focused: Boolean, m
         modifier
             .fireFocus(focused, FireFocusKind.Grow, FireSpec.CARD_RADIUS, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .fireTap(title, onTap)
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BasicText(title, style = fireText(17f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(sub, style = fireText(FireType.SMALL, if (focused) pal.onFocusSub else pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(title, style = fireText(17f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

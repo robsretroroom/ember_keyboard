@@ -45,23 +45,14 @@ fun FireKey(
     onTap: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(FireKeys.RADIUS)
-    val fill = when {
-        focused -> pal.focusFill
-        lit -> pal.accent
-        else -> pal.solid.copy(alpha = 0.72f)
-    }
-    val fg = when {
-        focused -> pal.onFocus
-        lit -> pal.onAccent
-        else -> pal.text
-    }
+    val rest = if (lit) Modifier.background(pal.accent, shape) else Modifier.background(pal.solid.copy(alpha = 0.72f), shape).border(1.dp, pal.line, shape)
+    val fg = fireInk(focused, pal.onFocus, if (lit) pal.onAccent else pal.text, animate)
     Box(
         modifier
             .fireFocus(focused, FireFocusKind.Dense, FireKeys.RADIUS, pal, animate)
             .size(width, size)
             .clip(shape)
-            .background(fill, shape)
-            .then(if (focused || lit) Modifier else Modifier.border(1.dp, pal.line, shape))
+            .fireFocusFill(focused, pal, shape, animate, rest)
             .fireTap(label, onTap),
         contentAlignment = Alignment.Center,
     ) {

@@ -63,6 +63,10 @@ data class FirePal(
     val hueShift: Float = 0f,
     /** How colourful the accent is next to Firelight's orange: 1 for any colourful accent, less for a grey one. */
     val satScale: Float = 1f,
+    /** Red, only for switching the device off: the whole row or button. The same in every theme and accent; [dangerFocus] while it is focused. */
+    val danger: Color = Color(0xFFB3261E),
+    val dangerFocus: Color = Color(0xFFC62F26),
+    val onDanger: Color = Color.White,
 ) {
     val isDark: Boolean get() = mode != FireMode.Light
 

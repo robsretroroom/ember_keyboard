@@ -117,6 +117,30 @@ fun Modifier.fireBarFade(): Modifier = this.drawWithContent {
 }
 
 /**
+ * For a row that scrolls sideways inside a fixed width, such as a tab bar: its content fades out over [reach] at each end
+ * that continues. [start] and [end] run from 0 (nothing more there) to 1. Put it after the row's own background and
+ * outline, so only the content fades.
+ */
+fun Modifier.fireSideFade(start: () -> Float, end: () -> Float, reach: Dp = 34.dp): Modifier = this.drawWithContent {
+    val a = start()
+    val b = end()
+    if (a <= 0f && b <= 0f) { drawContent(); return@drawWithContent }
+    val w = reach.toPx()
+    val canvas = drawContext.canvas
+    canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
+    drawContent()
+    if (a > 0f) drawRect(
+        Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - a), 1f to Color.Black, startX = 0f, endX = w),
+        size = Size(w, size.height), blendMode = BlendMode.DstIn,
+    )
+    if (b > 0f) drawRect(
+        Brush.horizontalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = 1f - b), startX = size.width - w, endX = size.width),
+        topLeft = Offset(size.width - w, 0f), size = Size(w, size.height), blendMode = BlendMode.DstIn,
+    )
+    canvas.restore()
+}
+
+/**
  * The bar at the bottom of every screen, FireSpec.BAR high: [left] for touch buttons (Apps, the view button, Search
  * settings), then the hints on the right. With [band] it sits on a warm band with a thin warm line and a soft glow
  * above it; without, straight on the background (see [LocalFireBand] and [fireBarFade]).

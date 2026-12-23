@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that this app's copy of the Firelight kit, and of the design guide docs/FIRELIGHT.md, is the same as Hearth's.
-# The kit is sixteen files (listed in FILES below) that Hearth, Cauldron, Ember and Wildfire share; only their package line differs. Hearth's copy on its main branch is the original.
+# The kit is 25 drawing files and HearthFolder.kt, the names of the one Hearth folder (all listed in FILES below), that Hearth, Cauldron, Ember and Wildfire share; only their package line differs. Hearth's copy on its main branch is the original.
 #
 #   tools/check-firelight.sh <folder of this app's kit>
 #
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 KIT_DIR="${1:?usage: tools/check-firelight.sh KIT_FOLDER}"
-FILES="FireSpec FirePalette FireFocus FireSurfaces FireHints FireMarks FireType FireIcons FireButtons FireKeys FireDialog FireStates FireMenus FireSetup FireSplash FireTour FireBar FireHeader FireTiles FireCards FireQuick FireField FireGamePage FireStarting FireSettings"
+FILES="FireSpec FirePalette FireFocus FireSurfaces FireHints FireMarks FireType FireIcons FireButtons FireKeys FireDialog FireStates FireMenus FireSetup FireSplash FireTour FireBar FireHeader FireTiles FireCards FireQuick FireField FireGamePage FireStarting FireSettings HearthFolder"
 HEARTH_BASE="${FIRELIGHT_HEARTH_BASE:-https://raw.githubusercontent.com/robsretroroom/hearth_frontend}"
 KIT_PATH="app/src/main/kotlin/app/hearth/home/ui/firelight"
 # Compare with Hearth's branch of the same name when there is one (so a change can be tried on a branch in all four apps

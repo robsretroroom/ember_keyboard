@@ -1,5 +1,17 @@
 package app.hearth.ember.firelight
 
+import androidx.compose.foundation.MarqueeAnimationMode
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,13 +49,49 @@ enum class FireFocusKind {
     Dense,
 }
 
+/** How far an item is into its focus, 0 to 1: FireSpec.FOCUS_MS in, FireSpec.FOCUS_OUT_MS out; at once without [animate]. */
+@Composable
+fun fireFocusShare(focused: Boolean, animate: Boolean): Float {
+    val spec: AnimationSpec<Float> = if (animate) tween(if (focused) FireSpec.FOCUS_MS else FireSpec.FOCUS_OUT_MS) else snap()
+    val t by animateFloatAsState(if (focused) 1f else 0f, spec, label = "fireFocus")
+    return t
+}
+
+/** The colour of a text or an icon on an item that can have focus: [on] while it has it, [off] while not, fading with the item's fill. */
+@Composable
+fun fireInk(focused: Boolean, on: Color, off: Color, animate: Boolean = true): Color = fireMix(off, on, fireFocusShare(focused, animate))
+
+/** [a] at 0, [b] at 1, exactly. */
+fun fireMix(a: Color, b: Color, t: Float): Color = if (t <= 0f) a else if (t >= 1f) b else lerp(a, b, t)
+
+/** The fill of an item that can have focus: [rest] (glass, solid, nothing) while it has none, FirePal.focusFill over it while it has, fading in between. */
+fun Modifier.fireFocusFill(focused: Boolean, pal: FirePal, shape: Shape, animate: Boolean, rest: Modifier = Modifier): Modifier = composed {
+    val t = fireFocusShare(focused, animate)
+    when {
+        t >= 1f -> background(pal.focusFill, shape)
+        t <= 0f -> then(rest)
+        else -> then(rest).background(pal.focusFill.copy(alpha = pal.focusFill.alpha * t), shape)
+    }
+}
+
+/**
+ * A name on one line that may be cut off with "…": while its item has focus it scrolls by, after a short wait, and
+ * again after a pause of 2.5 seconds, so all of it can be read. Only with [animate]; a name that fits stays as it is. For names in lists, rows and tiles; a
+ * large title that stands alone takes the whole width and a second line instead.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.fireLongName(focused: Boolean, animate: Boolean): Modifier =
+    if (focused && animate) this.basicMarquee(Int.MAX_VALUE, MarqueeAnimationMode.Immediately, 2500, 900) else this
+
 /**
  * The Firelight focus of one item, the same in every app. Put it first in the item's modifier chain, before its clip and
  * background, so the glow stays outside the clip:
  *
- *     Modifier.fireFocus(focused, FireFocusKind.Grow, FireSpec.TILE_RADIUS, pal, animate).clip(shape).background(fill)
+ *     Modifier.fireFocus(focused, FireFocusKind.Grow, FireSpec.TILE_RADIUS, pal, animate).clip(shape)
+ *         .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
  *
- * The caller fills the focused item with [FirePal.focusFill] and its text with [FirePal.onFocus]; this draws the rest:
+ * [fireFocusFill] fills the focused item with [FirePal.focusFill] and [fireInk] gives its text [FirePal.onFocus], both
+ * fading together with this; this draws the rest:
  * - a focused item is drawn above its neighbours (zIndex), so the next tile in a grid cannot cover its glow;
  * - Grow: one uniform scale, so the longer side grows FireSpec.GROW and nothing is stretched; growing only with
  *   [animate] on, as in the apps today; then FireSpec.RING and FireSpec.GLOW outside the item;
@@ -58,9 +106,12 @@ fun Modifier.fireFocus(
     corner: Dp,
     pal: FirePal,
     animate: Boolean,
+    /** The item stays see-through while focused (a tile whose picture keeps its background): the glow is drawn only outside it, so it does not tint the inside. */
+    seeThrough: Boolean = false,
 ): Modifier = composed {
-    val spec: AnimationSpec<Float> = if (animate) tween(FireSpec.FOCUS_MS) else snap()
-    val t by animateFloatAsState(if (focused) 1f else 0f, spec, label = "fireFocus")
+    val t = fireFocusShare(focused, animate)
+    // the outline of the item that lost focus is faint at once and gone before its fill, so no bare outline is left behind
+    val k = if (focused) t else FireSpec.FOCUS_OUT_RING * t * t
     var size by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
     val growPx = with(density) { FireSpec.GROW.toPx() }
@@ -86,13 +137,17 @@ fun Modifier.fireFocus(
                     val w = this.size.width
                     val h = this.size.height
                     // the glow: a blurred rounded shape the size of the item; the item's own fill covers its inner part
-                    glowPaint.color = pal.glow.copy(alpha = pal.glow.alpha * t).toArgb()
+                    glowPaint.color = pal.glow.copy(alpha = pal.glow.alpha * k).toArgb()
                     glowPaint.maskFilter = BlurMaskFilter(glowPx, BlurMaskFilter.Blur.NORMAL)
-                    drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, 0f, w, h, cornerPx, cornerPx, glowPaint) }
+                    val glow = { drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, 0f, w, h, cornerPx, cornerPx, glowPaint) } }
+                    if (seeThrough) {
+                        val inside = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(cornerPx))) }
+                        clipPath(inside, ClipOp.Difference) { glow() }
+                    } else glow()
                     // the thin ring just outside the edge
                     val half = ringPx / 2f
                     drawRoundRect(
-                        color = pal.ring.copy(alpha = pal.ring.alpha * t),
+                        color = pal.ring.copy(alpha = pal.ring.alpha * k),
                         topLeft = Offset(-half, -half),
                         size = Size(w + ringPx, h + ringPx),
                         cornerRadius = CornerRadius(cornerPx + half),
@@ -105,7 +160,7 @@ fun Modifier.fireFocus(
                     if (t <= 0f) return@drawWithContent
                     val half = innerPx / 2f
                     drawRoundRect(
-                        color = pal.innerRing.copy(alpha = pal.innerRing.alpha * t),
+                        color = pal.innerRing.copy(alpha = pal.innerRing.alpha * k),
                         topLeft = Offset(half, half),
                         size = Size(this.size.width - innerPx, this.size.height - innerPx),
                         cornerRadius = CornerRadius(maxOf(0f, cornerPx - half)),

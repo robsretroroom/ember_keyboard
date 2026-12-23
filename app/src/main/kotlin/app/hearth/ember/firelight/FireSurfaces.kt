@@ -47,19 +47,21 @@ fun FireBackdrop(
     pal: FirePal,
     modifier: Modifier = Modifier,
     art: (@Composable BoxScope.() -> Unit)? = null,
+    /** A game's own page: [art] keeps its colours, without the dark top and the warm light. The page tones it down itself, only behind its words (FireSidewaysVeil, FireUprightVeil). */
+    clear: Boolean = false,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(modifier.fillMaxSize().background(pal.bg)) {
         if (art != null) {
             Box(Modifier.fillMaxSize()) { art() }
             // the top of the artwork darkens, so the header always reads
-            Box(
+            if (!clear) Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(0f to pal.bg.copy(alpha = 0.85f), 0.4f to Color.Transparent),
                 ),
             )
         }
-        if (pal.warmth > 0f) {
+        if (pal.warmth > 0f && !(clear && art != null)) {
             Box(
                 Modifier.fillMaxSize().drawBehind {
                     val w = size.width

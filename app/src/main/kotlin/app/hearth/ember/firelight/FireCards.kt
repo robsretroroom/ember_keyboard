@@ -40,21 +40,21 @@ fun FireCard(spec: FireCardSpec, pal: FirePal, focused: Boolean, modifier: Modif
         modifier
             .fireFocus(focused, FireFocusKind.Grow, FireSpec.TILE_RADIUS, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .fireTap(spec.title, onTap)
             .padding(22.dp),
     ) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            FireIcon(spec.icon, if (focused) pal.onFocusAccent else pal.text, size = 28.dp)
+            FireIcon(spec.icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 28.dp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(spec.title, style = fireTitle(FireType.CARD_TITLE, if (focused) pal.onFocus else pal.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(spec.sub, style = fireText(FireType.BODY, if (focused) pal.onFocusSub else pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(spec.title, style = fireTitle(FireType.CARD_TITLE, fireInk(focused, pal.onFocus, pal.text, animate)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(spec.sub, style = fireText(FireType.BODY, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         if (spec.badge != null) {
             Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FireEmberDot(true, pal, size = 7.dp)
-                BasicText(spec.badge, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub, FontWeight.SemiBold), maxLines = 1)
+                BasicText(spec.badge, style = fireText(FireType.CAPS, fireInk(focused, pal.onFocusSub, pal.sub, animate), FontWeight.SemiBold), maxLines = 1)
             }
         }
     }

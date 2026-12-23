@@ -107,7 +107,7 @@ fun FireSettingRow(
             .heightIn(min = 64.dp)
             .fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier)
+            .fireFocusFill(focused, pal, shape, animate)
             .fireTap(title, onTap)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -115,8 +115,8 @@ fun FireSettingRow(
     ) {
         if (ember != null) FireEmberDot(ember, pal)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            BasicText(title, style = fireText(FireType.ROW, if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, if (focused) pal.onFocusSub else pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(title, style = fireText(FireType.ROW, fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = right)
     }
@@ -124,8 +124,8 @@ fun FireSettingRow(
 
 /** What a setting is set to, with › when it opens a choice. */
 @Composable
-fun FireSettingValue(text: String, pal: FirePal, focused: Boolean, opens: Boolean = true) {
-    val c = if (focused) pal.onFocusSub else pal.sub
+fun FireSettingValue(text: String, pal: FirePal, focused: Boolean, opens: Boolean = true, animate: Boolean = true) {
+    val c = fireInk(focused, pal.onFocusSub, pal.sub, animate)
     if (text.isNotEmpty()) BasicText(text, style = fireText(FireType.BODY, c), maxLines = 1)
     if (opens) BasicText("\u203A", style = fireText(18.sp, c))
 }
@@ -145,9 +145,9 @@ fun FireSwatches(colors: List<Color>, active: Int, pal: FirePal) {
 
 /** A value on a bar (Background blur 15, Vibration 60%). */
 @Composable
-fun FireSettingBar(fraction: Float, label: String, pal: FirePal, focused: Boolean) {
+fun FireSettingBar(fraction: Float, label: String, pal: FirePal, focused: Boolean, animate: Boolean = true) {
     FireBarTrack(fraction, pal, if (focused) pal.onFocusSub.copy(alpha = 0.25f) else pal.text.copy(alpha = 0.16f), Modifier.width(160.dp))
-    BasicText(label, Modifier.width(40.dp), style = fireText(14.sp, if (focused) pal.onFocusSub else pal.sub, FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.End), maxLines = 1)
+    BasicText(label, Modifier.width(40.dp), style = fireText(14.sp, fireInk(focused, pal.onFocusSub, pal.sub, animate), FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.End), maxLines = 1)
 }
 
 /** "About this setting": what the focused row does, and sometimes its main button ([extra]). 380 wide. */

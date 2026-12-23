@@ -48,4 +48,8 @@ object FireSpec {
 
     /** How long focus takes to settle, with animations on. */
     const val FOCUS_MS = 120
+    /** How long the item that lost focus takes to fade back: its fill, its text and its outline together. */
+    const val FOCUS_OUT_MS = 180
+    /** How strong the outline and the glow of that item still are at once, next to a focused one. They fade faster than its fill, so no bare outline is left behind. */
+    const val FOCUS_OUT_RING = 0.3f
 }
