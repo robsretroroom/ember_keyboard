@@ -3,7 +3,8 @@ package app.hearth.ember.firelight
 import androidx.compose.ui.unit.dp
 
 // Firelight kit, part 1 of 25: the numbers.
-// These 25 files (the Fire*.kt files of this folder, listed in tools/check-firelight.sh) are the same in Hearth,
+// These 25 files (the drawing Fire*.kt files of this folder; with FireSounds.kt and HearthFolder.kt all listed in
+// tools/check-firelight.sh) are the same in Hearth,
 // Cauldron, Ember and Wildfire; only the package line differs. Each app's own Firelight parts and screens live in the
 // folder beside them (firelight/hearth, firelight/cauldron, firelight/ember, firelight/wildfire) and are not shared.
 // Change the shared files in Hearth first, copy them to the other three apps
@@ -11,7 +12,7 @@ import androidx.compose.ui.unit.dp
 
 /** The measurements of the Firelight design, shared by all four apps. */
 object FireSpec {
-    const val VERSION = 3
+    const val VERSION = 4
 
     // Focus of growing items: tiles, cards, covers.
     /** How far a focused growing item grows past its edge, at most, on each side. One uniform scale: the longer side grows this much, the shorter side a little less, so text is never stretched. */

@@ -21,7 +21,7 @@ smoked glass, a cream glow on the focused item, lit and unlit embers for on and 
 
 ## The Firelight kit
 
-25 drawing files and `HearthFolder.kt` in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
+25 drawing files, `FireSounds.kt` and `HearthFolder.kt` in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
 from the package line. Use them; do not rebuild their parts by hand. They only draw: none of them is focusable or
 decides where focus goes. Each app passes `focused` and puts its own focus handling in the modifiers, as today.
 
@@ -51,6 +51,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
 | `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireSidewaysVeil` and `FireUprightVeil` over the picture, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
+| `FireSounds.kt` | Not a drawing part: the sounds of all four apps, `FireSound`, `FireSounds.play`, `FireSplashSounds`. See "Sounds". |
 | `HearthFolder.kt` | Not a drawing part: the names of the one Hearth folder and the format of `suite.json`. See "The Hearth folder". |
 | `FireSettings.kt` | `FireSettingsPage` (the pages behind the cards), `FireSettingRow`, `FireSettingGroup`, `FireSettingValue`, `FireSwatches`, `FireSettingBar`, `FireAboutPanel`, `fireSettingsTabs`; `FireLicences`. |
 
@@ -481,6 +482,47 @@ spell them by hand.
 - **The old place,** `Documents/Hearth`: Hearth copied its files from there and left them. For a few versions it still
   writes its backups and `hearth-shared.json` there too, and reads both places. When a file is in both, the newer
   setting of each game counts.
+
+## Sounds
+
+One voice for all four apps: a soft, dark marimba in D major, in a small, close room. It sounds the way Firelight looks:
+warm, low, rounded, felt more than heard. The sounds differ only in pitch, direction, how many notes and how long, as on a
+console: up for forward, open and on; down for back, close and off; quick single taps for moving. Only starting a game and
+switching off ring out. The listening page is the artifact "Firelight sounds":
+https://claude.ai/artifact/TrjTxRMD94F94g3YR1mUu2 (opens for its owner).
+
+`FireSounds.kt` makes them in code when the app starts (no audio files) and plays them through the interface-sound volume.
+Call `FireSounds.init(context)` once, then `FireSounds.play(FireSound.X)`. Each app decides when to play which sound and
+whether sounds are on, as today; the kit never plays anything by itself.
+
+| Sound | Plays for |
+|---|---|
+| `Move` | focus moves; each step of a slider |
+| `Edge` | focus can't go further |
+| `Tab` | L1/R1, switching tabs or pages |
+| `Select` | open, confirm, A; a new favourite |
+| `Back` | back, cancel, B; removing something |
+| `ToggleOn`, `ToggleOff` | a switch turns on or off |
+| `Open`, `Close` | a menu, the quick menu or a dialog opens or closes |
+| `Notify` | a message or notification; something finished |
+| `Error` | not possible, or it didn't work |
+| `Launch` | a game starts; the fire opening in a splash |
+| `Power` | power off |
+| `Key`, `KeyDelete`, `KeySpace`, `KeyEnter` | typing in Ember |
+
+- **The only sounds.** Firelight's sounds replace every older sound and sound style: Hearth's and Wildfire's "Sound style"
+  (Ember wood, Hearth glow, Chime) and Cauldron's "Sound pack" go, with their settings. The setting that turns sounds on
+  and off stays. Ember's key sounds replace Android's keyboard clicks; its "Key click sound" setting stays, off at first.
+- **Launch plays once.** The app that starts the game plays it: Hearth when it hands a game to Cauldron, Cauldron only
+  when the game is started from its own library.
+- **Few sounds, used everywhere.** Never add a sound for one action; pick the one above that means the same. A new sound
+  needs a decision first.
+- **Splashes** use only these sounds, the same score in every app (`FireSplashSounds`): three `Move` taps at 0.5, 0.9 and
+  1.3 seconds while the logo is built, its parts landing on those beats, then `Launch` at 1.6 seconds as the fire opens. A
+  short splash when an app opens (Cauldron's) plays one `Select`. No crackles, stones or pops of their own.
+- **Holding a direction** doesn't pile taps up: the same sound within 40 ms (taps) or 70 ms (the rest) is skipped.
+- **A change to a sound** goes in `FireSounds.kt` in Hearth first, with `FireSounds.VERSION` raised, so the apps make the
+  files again.
 
 ## Behaviour stays each app's own
 
