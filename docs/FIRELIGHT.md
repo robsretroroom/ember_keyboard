@@ -254,7 +254,9 @@ Every screen, in every app:
   not have, passes it through `pal.tint(…)` so it follows the accent.
 - Titles use Fraunces (bundle it in every app and list it under Licences, OFL); all other text the sans.
   Serif titles get a minimum height, never a fixed one.
-- Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Each app's own animated logo (splash, setup,
+- Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Wildfire's is the W ridge: two peaks in
+  `markDim`, Hearth's flame rising in the dip between them, three embers flying off (it replaced the fire behind three
+  mountains). Each app's own animated logo (splash, setup,
   handover) keeps its code and timing but takes `FirePal.mark`, `markCut` and `markDim`.
 
 ## Surfaces
@@ -537,7 +539,7 @@ whether sounds are on, as today; the kit never plays anything by itself.
 - **Splashes have their own character.** Each app's splash keeps its own animation and timing and gets one sound of its
   own, in the same voice and key, played when the animation starts; its notes are timed to the picture. Hearth is calm and
   grounded: five low, even taps as the stones are set, a deep chord that glows up as the flame lights. Wildfire is wide
-  and open: an open fifth for each mountain, a wide sweep up as the fire opens, three high notes drifting away with the
+  and open: an open fifth for each peak of the W, a wide sweep up as the fire opens, three high notes drifting away with the
   embers. Cauldron is playful: bubbles pop with a little lift in their note, and the flare is a bubbling run into a
   bright chord. The previews are the artifacts "The Firelight splashes" and "The Firelight handover".
 - **The handover:** Hearth plays `Launch` as it hands the game over. Cauldron plays `AnswerCauldron` when its handover

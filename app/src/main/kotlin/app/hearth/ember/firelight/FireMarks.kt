@@ -36,7 +36,7 @@ fun FireMark(app: FireApp, pal: FirePal, size: Dp, modifier: Modifier = Modifier
             FireApp.Hearth -> grid(48f, 48f, 0f, 0f) { hearth(pal, flame) }
             FireApp.Cauldron -> grid(48f, 48f, 0f, 0f) { cauldron(pal, flame) }
             FireApp.Ember -> grid(66f, 70f, 18f, 12f) { ember(pal) }
-            FireApp.Wildfire -> grid(88f, 76f, 10f, 18f) { wildfire(pal) }
+            FireApp.Wildfire -> grid(44f, 38f, 2f, 6f) { wildfire(pal) }
         }
     }
 }
@@ -73,11 +73,8 @@ private val arch by lazy {
 private val potRim by lazy { p("M9 16h30v3H9z") }
 private val potBody by lazy { p("M11 19h26c0 9-5 14-13 14s-13-5-13-14z") }
 private val coal by lazy { p("M24,66 L31,47 L52,38 L74,46 L77,64 L58,76 L36,76 Z") }
+private val ridge by lazy { p("M5,42 L14,25 L21,34.5 Q24,38 27,34.5 L34,25 L43,42 Z") }
 private val coalHeart by lazy { p("M41,59 L46,50 L57,47 L64,55 L56,63 Z") }
-private val fire by lazy { p("M34.26,81 L37.61,58.28 Q39.1,62.01 43.57,63.5 Q40.59,43.39 60.89,31.1 Q59.59,38.54 63.31,43.01 Q66.66,46.74 71.13,43.01 Q72.25,53.44 77.83,59.77 L67.41,81 Z") }
-private val fireHeart by lazy { p("M42.46,67.97 L44.13,56.61 Q44.88,58.47 47.11,59.21 Q45.62,49.16 55.77,43.01 Q55.12,46.74 56.98,48.97 Q58.66,50.83 60.89,48.97 Q61.45,54.19 64.24,57.35 L59.03,67.97 Z") }
-private val mountainsBack by lazy { listOf(p("M13.78,90.68 L30.54,58.28 L46.92,90.68 Z"), p("M59.03,90.68 L77.09,59.03 L94.41,90.68 Z")) }
-private val mountainFront by lazy { p("M33.52,90.68 L51.58,50.83 L69.64,90.68 Z") }
 
 private fun DrawScope.flame(pal: FirePal, amount: Float, dy: Float) {
     if (amount <= 0f) return
@@ -117,11 +114,10 @@ private fun DrawScope.ember(pal: FirePal) {
 }
 
 private fun DrawScope.wildfire(pal: FirePal) {
-    drawPath(fire, pal.mark)
-    drawPath(fireHeart, pal.markCut)
-    mountainsBack.forEach { drawPath(it, pal.markDim) }
-    drawPath(mountainFront, pal.markDim.copy(alpha = 0.8f))
-    drawCircle(pal.mark, 1.3f, Offset(72.2f, 24.6f))
-    drawCircle(pal.mark, 2.05f, Offset(78.6f, 31.8f))
-    drawCircle(pal.mark, 1.3f, Offset(85.3f, 40.8f))
+    // the W ridge: two peaks, Hearth's flame rising in the dip between them, three embers flying off
+    drawPath(ridge, pal.markDim)
+    flame(pal, 0.95f, -1.5f)
+    drawCircle(pal.mark, 1.1f, Offset(33f, 12.5f))
+    drawCircle(pal.mark, 1.5f, Offset(36.8f, 17f))
+    drawCircle(pal.mark, 1f, Offset(40.5f, 22.5f))
 }

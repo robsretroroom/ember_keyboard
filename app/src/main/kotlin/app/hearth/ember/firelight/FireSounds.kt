@@ -64,7 +64,7 @@ enum class FireSound(val file: String) {
     // timed to the picture. Same voice and key as the rest, each with the app's own character.
     /** Hearth's splash after the setup: five low, even taps as the stones are set, a deep warm chord as the flame lights. */
     SplashHearth("splash_hearth"),
-    /** Wildfire's splash: an open fifth for each mountain, a wide sweep up as the fire opens, three embers drifting away. */
+    /** Wildfire's splash: an open fifth for each peak of the W and for the spark in its dip, a wide sweep up as the fire opens, three embers drifting away. */
     SplashWildfire("splash_wildfire"),
     /** Cauldron's splash after the setup: bubbles that pop with a little lift, a bubbling run into a bright chord at the flare. */
     SplashCauldron("splash_cauldron"),
