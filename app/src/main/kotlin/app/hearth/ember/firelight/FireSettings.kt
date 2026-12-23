@@ -122,9 +122,13 @@ fun FireSettingRow(
     }
 }
 
-/** What a setting is set to, with › when it opens a choice. */
+/**
+ * What a setting is set to, with › when it opens a choice. [ember] stands right before the word: lit for something the player
+ * entered that is in use now (an API key: "Set"). Without it ("Not set", "Not accepted") there is no ember at all.
+ */
 @Composable
-fun FireSettingValue(text: String, pal: FirePal, focused: Boolean, opens: Boolean = true, animate: Boolean = true) {
+fun FireSettingValue(text: String, pal: FirePal, focused: Boolean, opens: Boolean = true, animate: Boolean = true, ember: Boolean? = null) {
+    if (ember != null) FireEmberDot(ember, pal)
     val c = fireInk(focused, pal.onFocusSub, pal.sub, animate)
     if (text.isNotEmpty()) BasicText(text, style = fireText(FireType.BODY, c), maxLines = 1)
     if (opens) BasicText("\u203A", style = fireText(18.sp, c))

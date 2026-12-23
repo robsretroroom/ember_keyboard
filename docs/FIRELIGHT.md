@@ -287,6 +287,12 @@ One sign for on and off in all four apps: a **lit ember** (`FireEmberDot`, lit) 
 step; an **unlit coal** means off, missing or still to come. Platforms with no emulator, switches that are off and
 setup steps still to come are coals.
 
+**Something the player entered** (an API key, an account): once it is set and in use, a lit ember stands right before the
+word "Set" at the right end of its row (`FireSettingValue` with `ember = true`), the same for a key typed in and one from a
+backup. Without one the row says "Not set", with no ember, not even a coal: a key is optional, nothing is missing. A key the
+source rejects loses its ember and says "Not accepted", with what to do in the line below. The same in the setup and in the
+settings.
+
 ## Screens
 
 - **Home and lists:** as today, in Firelight's surfaces and focus. Hearth's Continue tile is the focused one at start.
@@ -316,6 +322,19 @@ setup steps still to come are coals.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, whose flame grows with each step, and
   the steps as embers; on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
   row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words.
+- **What the setup does with a choice** (every app that has the step):
+  - *A question that is answered shows its answer.* After choosing between two Hearth folders the card says "Hearth folder
+    chosen", "On internal storage. Press to change", and the focus goes on to Next. After "Not now" it keeps asking. The
+    other folder is still there, so finding two is no reason to ask again.
+  - *Restoring a backup never ends the setup.* The setup goes on with its next step. The folder of the games chosen in the
+    setup stays, and what the backup knows about the games moves over to it; the backup's folder counts only when none was
+    chosen.
+  - *Artwork is fetched at the end,* with the last button, not on the way and not when a key is entered: then the keys are
+    in and the backup is restored. The Artwork step says so under the key: "Missing artwork is fetched after the setup",
+    with "From your backup" before it when the key came with one. "Pick covers automatically" off means nothing is fetched.
+  - *A picture whose file is gone is missing.* A backup knows where the pictures were, not the pictures. That goes for
+    covers, backgrounds, logos and wide capsules. Pictures that are there stay. Restoring later, in the settings, starts
+    the same search.
 - **Tours:** a solid card beside the item; the item shows its normal focus glow inside a hole 12 larger than the item,
   with no extra ring. The hole always takes the **whole** element the step names (the outermost focusable item, with its
   grow): never a part inside it, such as one key of the edit tools or the left half of the Continue card. With a strip of
