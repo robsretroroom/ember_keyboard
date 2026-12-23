@@ -504,11 +504,11 @@ whether sounds are on, as today; the kit never plays anything by itself.
 | `Back` | back, cancel, B; removing something |
 | `ToggleOn`, `ToggleOff` | a switch turns on or off |
 | `Open`, `Close` | a menu, the quick menu or a dialog opens or closes |
-| `Notify` | a message or notification; something finished |
+| `Notify` | the app's own messages; something finished |
 | `Error` | not possible, or it didn't work |
 | `Launch` | a game starts; the fire opening in a splash |
-| `Power` | power off |
-| `Key`, `KeyDelete`, `KeySpace`, `KeyEnter` | typing in Ember |
+| `Power` | power off, reboot |
+| `Key`, `KeyDelete`, `KeySpace`, `KeyEnter` | typing in Ember and on Hearth's search keyboard |
 | `SplashHearth`, `SplashWildfire`, `SplashCauldron` | each app's splash after the setup |
 | `OpenCauldron` | Cauldron's short splash each time it opens |
 | `AnswerCauldron` | Cauldron's part of the handover from Hearth |
@@ -518,6 +518,12 @@ whether sounds are on, as today; the kit never plays anything by itself.
   and off stays. Ember's key sounds replace Android's keyboard clicks; its "Key click sound" setting stays, off at first.
 - **Launch plays once.** The app that starts the game plays it: Hearth when it hands a game to Cauldron, Cauldron only
   when the game is started from its own library. Cauldron answers Hearth's with its bubbles, never with a second launch.
+- **One press, one sound.** When a press does several things, only what says most is heard: a menu entry that starts a
+  game sounds like a start (`Launch`), not like the menu closing. The focus that jumps along when a dialog, a menu or a
+  page appears is silent; only focus the player moves makes `Move`. (Hearth: `Sounds.tap`, `Sounds.focus`.)
+- **A keyboard drawn by an app** (Hearth's search) uses the key sounds: `Key`, `KeyDelete`, `KeySpace`, `KeyEnter`.
+- **Notifications of other apps** keep Android's own sound. `Notify` is only for the app's own messages.
+- **Rebooting** sounds like power off: `Power`.
 - **Few sounds, used everywhere.** Never add a sound for one action; pick the one above that means the same. The splash sounds are the only exception. A new sound
   needs a decision first.
 - **Splashes have their own character.** Each app's splash keeps its own animation and timing and gets one sound of its
