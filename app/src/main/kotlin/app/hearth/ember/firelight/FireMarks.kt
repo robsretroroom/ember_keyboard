@@ -97,8 +97,9 @@ private fun DrawScope.hearth(pal: FirePal, amount: Float) {
 }
 
 private fun DrawScope.cauldron(pal: FirePal, amount: Float) {
-    // the whole pot (rim, body, legs) in the logo's colour; the fire under it and the bubbles above it in the quieter one
-    flame(pal, amount, 4f, pal.markDim)
+    // the whole pot (rim, body, legs) in the logo's colour; a small fire under it (60 % of Hearth's flame) and the bubbles
+    // above it in the quieter one
+    flame(pal, amount * 0.6f, 4f, pal.markDim)
     drawLine(pal.mark, Offset(15f, 31f), Offset(12f, 37f), 2.4f, StrokeCap.Round)
     drawLine(pal.mark, Offset(33f, 31f), Offset(36f, 37f), 2.4f, StrokeCap.Round)
     drawPath(potRim, pal.mark)
