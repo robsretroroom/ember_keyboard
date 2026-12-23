@@ -528,6 +528,7 @@ whether sounds are on, as today; the kit never plays anything by itself.
   bright chord. The previews are the artifacts "The Firelight splashes" and "The Firelight handover".
 - **The handover:** Hearth plays `Launch` as it hands the game over. Cauldron plays `AnswerCauldron` when its handover
   animation starts: three soft bubbles as its pot lands, Cauldron answering Hearth.
+- **Skipping a splash** stops its sound (`FireSounds.stop(FireSound.SplashX)`), so it doesn't play on over the next screen.
 - **Holding a direction** doesn't pile taps up: the same sound within 40 ms (taps) or 70 ms (the rest) is skipped.
 - **A change to a sound** goes in `FireSounds.kt` in Hearth first, with `FireSounds.VERSION` raised, so the apps make the
   files again.
@@ -572,7 +573,7 @@ decides where focus is. When a change to the look seems to need a change in beha
 - **Long names:** in lists, rows and tiles one line, cut with "…"; the focused item shows the full name, by scrolling it by
   after a short wait and again after 2.5 seconds (`fireLongName`), only with animations on. A large title that stands alone uses the whole
   width and gets a second line.
-- **Sounds:** each app keeps the sounds it has and when it plays them.
+- **Sounds:** Firelight's sounds replace the apps' old ones; see "Sounds".
 - **Page changes:** each app keeps its own transitions and timing; only their colours follow Firelight.
 - **Missing artwork:** a game without a cover shows a warm tile (`solid` with the warm light from below) with its
   name in the serif; without a picture, the game page shows the room background.

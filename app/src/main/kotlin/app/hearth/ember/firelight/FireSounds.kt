@@ -155,6 +155,7 @@ object FireSounds {
     @Volatile private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<FireSound, Int>()
     private val last = ConcurrentHashMap<FireSound, Long>()
+    private val streams = ConcurrentHashMap<FireSound, Int>()
 
     fun init(context: Context) {
         if (pool != null) return
@@ -192,7 +193,19 @@ object FireSounds {
         if (now - (last[sound] ?: 0L) < minGapMs) return
         last[sound] = now
         val id = ids[sound] ?: return
-        pool?.play(id, 1f, 1f, 1, 0, 1f)
+        val stream = pool?.play(id, 1f, 1f, 1, 0, 1f) ?: 0
+        if (stream != 0) streams[sound] = stream
+    }
+
+    /** Stops [sound] if it is still playing, for example a splash's sound when the splash is skipped. */
+    fun stop(sound: FireSound) {
+        val stream = streams.remove(sound) ?: return
+        pool?.stop(stream)
+    }
+
+    /** Stops every sound that is still playing. */
+    fun stopAll() {
+        for (s in streams.keys.toList()) stop(s)
     }
 
     private fun defaultGap(s: FireSound): Long = when (s) {
