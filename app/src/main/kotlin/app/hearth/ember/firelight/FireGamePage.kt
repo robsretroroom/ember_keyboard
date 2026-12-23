@@ -1,8 +1,5 @@
 package app.hearth.ember.firelight
 
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
@@ -51,9 +48,15 @@ object FireLogoSpec {
     /** The logo box of a game page held upright, centred: at most this wide and high, and at most [UPRIGHT_SHARE] of the screen's width. */
     val UPRIGHT_W = 420.dp
     val UPRIGHT_H = 130.dp
-    /** The band of tinted glass it sits on, from edge to edge: the same height for every game. */
-    val UPRIGHT_BAND = 174.dp
     const val UPRIGHT_SHARE = 0.76f
+    /** The height of the words under the cover of Showcase held upright ([FireGameWords]). */
+    val WORDS = 180.dp
+    /** The cover in the middle of Showcase held upright, by the width of the screen. */
+    const val SHOWCASE_COVER = 0.7f
+    /** The cover of a game page held upright, by the width of the screen. */
+    const val UPRIGHT_COVER = 0.625f
+    /** The room kept free for the text below that cover: name, status, four facts, three lines. */
+    val UPRIGHT_TEXT = 280.dp
     /** The logo box of Cauldron's pause menu. */
     val PAUSE_W = 420.dp
     val PAUSE_H = 56.dp
@@ -159,23 +162,6 @@ fun FireGamePage(
 }
 
 /**
- * The veil over the picture of a game page held upright: a strip behind the header, then clear, so the picture shows in
- * its own colours, and darker towards the bottom (lighter on Light), so the words read on any artwork.
- */
-@Composable
-fun FireUprightVeil(pal: FirePal, modifier: Modifier = Modifier) {
-    val low = if (pal.isDark) 0.72f else 0.86f
-    Box(
-        modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                0f to pal.bg.copy(alpha = low), 0.06f to pal.bg.copy(alpha = low * 0.8f), 0.17f to pal.bg.copy(alpha = 0f),
-                0.3f to pal.bg.copy(alpha = 0f), 0.64f to pal.bg.copy(alpha = low), 1f to pal.bg.copy(alpha = 0.97f),
-            ),
-        ),
-    )
-}
-
-/**
  * The veil over the picture of a game page held sideways: only behind the words. A strip behind the header, one behind
  * the hints, and a soft corner behind the logo, the buttons and the facts at the bottom left; [wide] when a summary
  * reaches further to the right. Everything else keeps the picture's own colours.
@@ -198,18 +184,59 @@ fun FireSidewaysVeil(pal: FirePal, wide: Boolean, modifier: Modifier = Modifier)
 }
 
 /**
- * A game's page held upright, below the header: the logo big in the middle, on a band of tinted glass from edge to edge
- * ([glass], over a picture), and above the buttons, centred, when it was last played ([status]), the facts and the
- * summary. The band is as high for every game and always sits at the same height, with or without the text; only when a
- * screen is too short for both it moves up, and when even that is not enough, everything above the buttons scrolls. The
- * buttons (Play as wide as it gets, the star, the menu) are near the thumb, at the same height as in Showcase. Without
- * artwork there is no band: [cover] stands above the name, drawn at the height it is given. Behind it all goes the
- * picture (FireBackdrop with clear = true) and [FireUprightVeil].
+ * The words under the cover in the middle of Showcase held upright, which is the game's page there too: the dots with the
+ * game's number, the name, when it was last played ([status]), its facts in [line], up to three lines of the [summary],
+ * all centred. It is always [FireLogoSpec.WORDS] high, whatever a game has, so neither the cover above it nor the name
+ * moves from game to game. A name of two lines takes its room from the summary.
+ */
+@Composable
+fun FireGameWords(
+    title: String,
+    /** The place of the game in its list, from 0, and how many there are. */
+    at: Int,
+    count: Int,
+    status: String,
+    line: String?,
+    summary: String?,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    /** The ember of the status line: lit when the game was played. */
+    lit: Boolean = true,
+) {
+    Column(modifier.fillMaxWidth().height(FireLogoSpec.WORDS), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.height(20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (i in (at - 3).coerceAtLeast(0)..(at + 3).coerceAtMost(count - 1)) FireEmberDot(i == at, pal, size = if (i == at) 8.dp else 6.dp)
+            BasicText("${at + 1} / $count", Modifier.padding(start = 8.dp), style = fireText(FireType.SMALL, pal.sub), maxLines = 1)
+        }
+        BasicText(
+            title, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = fireTitle(26.sp, pal.text).copy(lineHeight = 30.sp, textAlign = TextAlign.Center),
+        )
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FireEmberDot(lit, pal)
+            BasicText(status, style = fireText(FireType.SMALL, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!line.isNullOrBlank()) BasicText(line, Modifier.padding(top = 8.dp), style = fireText(14.sp, pal.text, FontWeight.Medium).copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!summary.isNullOrBlank()) BasicText(
+            summary, Modifier.padding(top = 8.dp).weight(1f, fill = false), maxLines = 3, overflow = TextOverflow.Ellipsis,
+            style = fireText(14.5f.sp, pal.text.copy(alpha = 0.88f), FontWeight.Normal).copy(lineHeight = 20.5f.sp, textAlign = TextAlign.Center),
+        )
+    }
+}
+
+/**
+ * A game's page held upright, below the header: the [cover] in the middle, below it the name, when it was last played
+ * ([status]), the facts and the summary, all centred as one group between the header and the buttons. The cover has the
+ * same size for every game, with or without details ([FireLogoSpec.UPRIGHT_COVER] of the width); only on a screen too short for the
+ * cover and all the text it is smaller, and then for every game. The buttons (Play as wide as it gets, the star, the
+ * menu) are near the thumb, at the same height as in Showcase. A cover carries the game's logo already, so [logoBox] is
+ * only drawn without one. Behind it goes the picture as everywhere else, blurred and toned down (FireBackdrop, not clear).
  *
- * [logoBox] gets the width and height of the logo box: a [FireLogoBox] with center = true.
+ * [cover] fills what it is given. [logoBox] gets the width and height of the logo box: a [FireLogoBox] with center = true.
  */
 @Composable
 fun FireGameUpright(
+    title: String,
     facts: List<FireFact>,
     summary: String?,
     status: String?,
@@ -217,84 +244,59 @@ fun FireGameUpright(
     modifier: Modifier = Modifier,
     /** The ember of the status line: lit when the game was played. */
     lit: Boolean = true,
-    /** The band behind the logo or the name: over a picture. */
-    glass: Boolean = true,
     /** As Showcase held upright, so the buttons stay in the same place when a game's page opens. */
     side: Dp = 20.dp,
     /** From the buttons to the bottom of the page. The default is where Play sits in Showcase, above its row of buttons; with a hint bar under the page it is less (14). */
     bottom: Dp = 96.dp,
+    /** The cover's width by its height. */
+    aspect: Float = 2f / 3f,
+    cover: (@Composable (Modifier) -> Unit)?,
     logoBox: @Composable (Dp, Dp) -> Unit,
-    cover: (@Composable (Dp) -> Unit)? = null,
     buttons: @Composable RowScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize().padding(bottom = bottom)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val room = maxHeight
             val logoW = minOf(maxWidth * FireLogoSpec.UPRIGHT_SHARE, FireLogoSpec.UPRIGHT_W)
-            Layout(
-                content = {
-                    // the logo or the name, on its band
-                    if (cover != null) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        cover((room * 0.42f).coerceIn(150.dp, 340.dp))
-                        Spacer(Modifier.height(12.dp))
-                        logoBox(logoW, FireLogoSpec.UPRIGHT_H)
-                    } else Box(
-                        Modifier.fillMaxWidth().height(FireLogoSpec.UPRIGHT_BAND).then(if (glass) Modifier.fireBand(pal) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) { logoBox(logoW, FireLogoSpec.UPRIGHT_H) }
-                    // the text, right above the buttons
-                    Column(Modifier.fillMaxWidth().padding(horizontal = side), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (status != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                FireEmberDot(lit, pal)
-                                BasicText(status, style = fireText(FireType.SMALL, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        // four facts do not fit beside each other: two and two
-                        facts.chunked(if (facts.size == 4) 2 else 3).forEach { line ->
-                            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                line.forEach { f ->
-                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        BasicText(f.label, style = fireText(FireType.CAPS, pal.sub), maxLines = 1)
-                                        Spacer(Modifier.height(2.dp))
-                                        BasicText(f.value, style = fireText(FireType.ROW, pal.text, FontWeight.SemiBold).copy(textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                        }
-                        if (!summary.isNullOrBlank()) BasicText(
-                            summary, Modifier.padding(top = 16.dp, start = 8.dp, end = 8.dp),
-                            style = fireText(15.sp, pal.text.copy(alpha = 0.88f), FontWeight.Normal).copy(lineHeight = 21.5.sp, textAlign = TextAlign.Center), maxLines = 3, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            ) { parts, c ->
-                val loose = c.copy(minWidth = 0, minHeight = 0)
-                val name = parts[0].measure(loose)
-                val text = parts[1].measure(loose)
-                val gap = 20.dp.roundToPx()
-                val h = maxOf(room.roundToPx(), name.height + gap + text.height)
-                // the middle of what is left with only the status line, so a longer text does not move it
-                val middle = (room.roundToPx() - 40.dp.roundToPx() - name.height) / 2
-                layout(c.maxWidth, h) {
-                    name.place((c.maxWidth - name.width) / 2, minOf(middle, h - text.height - gap - name.height).coerceAtLeast(0))
-                    text.place((c.maxWidth - text.width) / 2, h - text.height)
+            // sized for 2:3 and for all the text there can be, so it is the same whatever a game has
+            val coverW = minOf(maxWidth * FireLogoSpec.UPRIGHT_COVER, (room - FireLogoSpec.UPRIGHT_TEXT).coerceAtLeast(120.dp) * (2f / 3f), 380.dp)
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room).padding(horizontal = side),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (cover != null) {
+                    val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
+                    cover(Modifier.size(coverW, coverW / aspect).shadow(16.dp, shape))
+                    BasicText(
+                        title, Modifier.padding(top = 20.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        style = fireTitle(30.sp, pal.text).copy(lineHeight = 34.sp, textAlign = TextAlign.Center),
+                    )
+                } else logoBox(logoW, FireLogoSpec.UPRIGHT_H)
+                if (status != null) Row(Modifier.padding(top = if (cover != null) 12.dp else 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FireEmberDot(lit, pal)
+                    BasicText(status, style = fireText(FireType.SMALL, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                // four facts do not fit beside each other: two and two
+                facts.chunked(if (facts.size == 4) 2 else 3).forEach { line ->
+                    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        line.forEach { f ->
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                BasicText(f.label, style = fireText(FireType.CAPS, pal.sub), maxLines = 1)
+                                Spacer(Modifier.height(2.dp))
+                                BasicText(f.value, style = fireText(FireType.ROW, pal.text, FontWeight.SemiBold).copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                if (!summary.isNullOrBlank()) BasicText(
+                    summary, Modifier.padding(top = 14.dp, start = 8.dp, end = 8.dp),
+                    style = fireText(15.sp, pal.text.copy(alpha = 0.88f), FontWeight.Normal).copy(lineHeight = 21.5.sp, textAlign = TextAlign.Center), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+        Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
     }
 }
-
-/** A band of the tiles' tinted glass across the screen, see-through in every mode, with a thin line above and below. */
-private fun Modifier.fireBand(pal: FirePal): Modifier = this
-    .background(pal.glass.copy(alpha = 0.62f))
-    .drawBehind {
-        val w = 1.dp.toPx()
-        drawRect(pal.line, size = Size(size.width, w))
-        drawRect(pal.line, topLeft = Offset(0f, size.height - w), size = Size(size.width, w))
-    }
 
 /** The cover of a game page: 300 by 400, rounded, on a deep shadow with a thin warm edge. */
 @Composable
