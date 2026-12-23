@@ -501,7 +501,9 @@ console: up for forward, open and on; down for back, close and off; quick single
 switching off ring out. The listening page is the artifact "Firelight sounds":
 https://claude.ai/artifact/TrjTxRMD94F94g3YR1mUu2 (opens for its owner).
 
-`FireSounds.kt` makes them in code when the app starts (no audio files) and plays them through the interface-sound volume.
+`FireSounds.kt` makes them in code when the app starts (no audio files) and plays them on the media volume, so the
+volume keys change them as on a console (many handhelds have no separate volume for system sounds). Silent mode doesn't
+mute them; the app's own sounds setting does.
 Call `FireSounds.init(context)` once, then `FireSounds.play(FireSound.X)`. Each app decides when to play which sound and
 whether sounds are on, as today; the kit never plays anything by itself.
 

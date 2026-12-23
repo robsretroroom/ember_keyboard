@@ -19,7 +19,8 @@ import kotlin.math.sin
 // One voice for everything: a soft, dark marimba in D major, in a small, close room. The sounds differ only in pitch,
 // direction, how many notes and how long: up for forward, open and on; down for back, close and off; single quick taps
 // for moving. They are made here in code when the app starts, so no app ships audio files, and they play through the
-// interface-sound volume (USAGE_ASSISTANCE_SONIFICATION): silent mode and the volume keys apply as for any other app.
+// media volume (USAGE_GAME), so the volume keys change them, as on a console; many handhelds have no separate volume for
+// system sounds. Silent mode doesn't mute them: the app's own sounds setting does.
 //
 // The kit only makes and plays the sounds. Each app decides when to play which one and whether sounds are on, as today.
 
@@ -163,7 +164,7 @@ object FireSounds {
             .setMaxStreams(5)
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build(),
             )
