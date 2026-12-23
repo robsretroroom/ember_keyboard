@@ -59,17 +59,44 @@ enum class FireSound(val file: String) {
     KeySpace("key_space"),
     /** Ember: enter. */
     KeyEnter("key_enter"),
+
+    // Each app's splash and Cauldron's part of the handover: one sound each, played when the animation starts, its notes
+    // timed to the picture. Same voice and key as the rest, each with the app's own character.
+    /** Hearth's splash after the setup: five low, even taps as the stones are set, a deep warm chord as the flame lights. */
+    SplashHearth("splash_hearth"),
+    /** Wildfire's splash: an open fifth for each mountain, a wide sweep up as the fire opens, three embers drifting away. */
+    SplashWildfire("splash_wildfire"),
+    /** Cauldron's splash after the setup: bubbles that pop with a little lift, a bubbling run into a bright chord at the flare. */
+    SplashCauldron("splash_cauldron"),
+    /** Cauldron's short splash each time it opens: two bubbles. */
+    OpenCauldron("open_cauldron"),
+    /** The handover: Cauldron answers Hearth's launch with three soft bubbles as its pot lands. Play it when the animation starts. */
+    AnswerCauldron("answer_cauldron"),
 }
 
-/** One note of a sound: start in ms, pitch in Hz, length in ms, loudness, how fast it fades. */
-private class FireNote(val at: Int, val hz: Double, val ms: Int, val gain: Double, val decay: Double)
+/**
+ * One note of a sound: start in ms, pitch in Hz, length in ms, loudness, how fast it fades. [rise] above 1 makes it
+ * Cauldron's bubble: the same note, its pitch lifting by that much as it pops.
+ */
+private class FireNote(val at: Int, val hz: Double, val ms: Int, val gain: Double, val decay: Double, val rise: Double = 1.0)
 
 /** The notes of every sound and its loudness. */
 private object FireScore {
-    const val A3 = 220.0; const val D4 = 293.66; const val Fs4 = 369.99; const val A4 = 440.0
-    const val B4 = 493.88; const val D5 = 587.33; const val Fs5 = 739.99
+    const val D3 = 146.83; const val A3 = 220.0; const val B3 = 246.94; const val D4 = 293.66; const val E4 = 329.63
+    const val Fs4 = 369.99; const val A4 = 440.0; const val B4 = 493.88; const val D5 = 587.33; const val E5 = 659.26
+    const val Fs5 = 739.99; const val A5 = 880.0; const val B5 = 987.77; const val D6 = 1174.66
 
     private fun n(at: Int, hz: Double, ms: Int, gain: Double, decay: Double) = FireNote(at, hz, ms, gain, decay)
+    private fun bubble(at: Int, hz: Double, ms: Int, gain: Double, decay: Double, rise: Double = 1.19) = FireNote(at, hz, ms, gain, decay, rise)
+    /** A splash's time in percent of FireSplashSpec.TOTAL_MS (52 ms per percent), as the apps' splash code counts it. */
+    private fun pc(p: Double) = (p * FireSplashSpec.TOTAL_MS / 100).toInt()
+
+    /** When a sound fades out by itself at the end, in ms from its start, or null. */
+    fun fadeOut(s: FireSound): Pair<Int, Int>? = when (s) {
+        FireSound.SplashHearth, FireSound.SplashWildfire -> 4400 to 5200
+        FireSound.SplashCauldron -> 4600 to 5200
+        else -> null
+    }
 
     fun of(s: FireSound): Pair<List<FireNote>, Double> = when (s) {
         FireSound.Move -> listOf(n(0, A4, 130, 1.0, 14.0)) to 0.16
@@ -92,19 +119,27 @@ private object FireScore {
         FireSound.KeyDelete -> listOf(n(0, Fs4, 70, 1.0, 24.0)) to 0.10
         FireSound.KeySpace -> listOf(n(0, D4, 110, 1.0, 18.0)) to 0.12
         FireSound.KeyEnter -> listOf(n(0, A4, 90, 1.0, 18.0), n(45, D5, 160, 1.0, 14.0)) to 0.15
+        FireSound.SplashHearth -> (
+            listOf(A3, B3, D4, E4, Fs4).mapIndexed { k, f -> n(pc((4 + 7 * k) * 0.8 + 1), f, 170, 0.55 + 0.08 * k, 12.0) } +
+                listOf(D3 to 0.9, A3 to 0.8, D4 to 0.7, Fs4 to 0.45).map { (f, g) -> n(pc(29.0), f, 2600, g * 0.9, 1.6) } +
+                n(pc(29.0) + 180, A4, 2400, 0.35 * 0.9, 1.7)
+            ) to 0.36
+        FireSound.SplashWildfire -> (
+            listOf(11.0 to (D4 to A4), 19.0 to (A3 to E4), 27.0 to (A4 to E5)).flatMap { (p, fifth) ->
+                listOf(n(pc(p), fifth.first, 260, 0.6, 9.0), n(pc(p), fifth.second, 260, 0.6, 9.0))
+            } +
+                listOf(D4, A4, E5, Fs5, A5).mapIndexed { i, f -> if (i >= 3) n(pc(30.0) + i * 70, f, 1800, 0.55, 2.2) else n(pc(30.0) + i * 70, f, 600, 0.55, 5.0) } +
+                listOf(n(pc(52.0), A5, 500, 0.22, 6.0), n(pc(55.0), B5, 500, 0.17, 6.0), n(pc(58.0), D6, 500, 0.13, 6.0))
+            ) to 0.36
+        FireSound.SplashCauldron -> (
+            listOf(1240 to A4, 1540 to D5, 1840 to B4).map { (t, f) -> bubble(t, f, 170, 0.7, 15.0) } +
+                listOf(D4, Fs4, A4, D5).mapIndexed { i, f -> bubble(1600 + i * 55, f, 240, 0.6, 11.0, 1.12) } +
+                listOf(D4 to 0.8, A4 to 0.6, Fs5 to 0.35).map { (f, g) -> n(1830, f, 1600, g * 0.75, 2.4) } +
+                listOf(bubble(3490, Fs5, 120, 0.22, 20.0), bubble(4290, D5, 120, 0.22, 20.0))
+            ) to 0.34
+        FireSound.OpenCauldron -> listOf(bubble(710, A4, 170, 0.7, 15.0), bubble(860, D5, 220, 0.75, 13.0)) to 0.22
+        FireSound.AnswerCauldron -> listOf(1400 to A4, 1600 to D5, 1800 to B4).map { (t, f) -> bubble(t, f, 160, 1.0, 16.0) } to 0.16
     }
-}
-
-/** The sounds of a splash: when, in ms from its start, which sound plays. The same for every app. */
-object FireSplashSounds {
-    /** The 5.2 second splash after the setup: three soft taps while the logo is built, launch as the fire opens. */
-    val FULL: List<Pair<Int, FireSound>> = listOf(500 to FireSound.Move, 900 to FireSound.Move, 1300 to FireSound.Move, 1600 to FireSound.Launch)
-    /** The beats the logo lands on, in ms: each tap of [FULL]. */
-    val BEATS: List<Int> = listOf(500, 900, 1300)
-    /** When the fire opens, in ms. */
-    const val FIRE_MS = 1600
-    /** A short splash each time an app opens (Cauldron's, 1.15 s): one select as the logo settles. */
-    val SHORT: List<Pair<Int, FireSound>> = listOf(450 to FireSound.Select)
 }
 
 /**
@@ -113,7 +148,7 @@ object FireSplashSounds {
  */
 object FireSounds {
     /** Raise when a sound changes, so the files made by an older version are made again. */
-    const val VERSION = 1
+    const val VERSION = 2
     private const val RATE = 44100
 
     @Volatile var enabled = true
@@ -124,7 +159,7 @@ object FireSounds {
     fun init(context: Context) {
         if (pool != null) return
         val sp = SoundPool.Builder()
-            .setMaxStreams(4)
+            .setMaxStreams(5)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -162,6 +197,7 @@ object FireSounds {
 
     private fun defaultGap(s: FireSound): Long = when (s) {
         FireSound.Move, FireSound.Edge, FireSound.Key, FireSound.KeyDelete, FireSound.KeySpace -> 40
+        FireSound.SplashHearth, FireSound.SplashWildfire, FireSound.SplashCauldron, FireSound.OpenCauldron, FireSound.AnswerCauldron -> 0
         else -> 70
     }
 
@@ -176,6 +212,11 @@ object FireSounds {
             for (i in x.indices) if (s + i < y.size) y[s + i] += x[i]
         }
         y = room(y)
+        FireScore.fadeOut(sound)?.let { (from, to) ->
+            val a = from * RATE / 1000
+            val b = to * RATE / 1000
+            for (i in a until y.size) y[i] *= if (i >= b) 0.0 else Math.pow((b - i).toDouble() / (b - a), 1.5)
+        }
         var peak = 0.0
         for (v in y) peak = max(peak, abs(v))
         if (peak > 0) for (i in y.indices) y[i] = y[i] / peak * level
@@ -189,25 +230,33 @@ object FireSounds {
         return out
     }
 
-    /** One note of the voice: the tone, a quiet high partial that fades fast, a warm low layer; a soft mallet; dark on top. */
+    /**
+     * One note of the voice: the tone, a quiet high partial that fades fast, a warm low layer; a soft mallet; dark on top.
+     * A bubble ([FireNote.rise] above 1) has a slightly quicker mallet and lifts its pitch as it pops.
+     */
     private fun note(n: FireNote): DoubleArray {
         val len = n.ms * RATE / 1000
         val x = DoubleArray(len)
-        val att = (0.006 * RATE).toInt()
+        val bubble = n.rise != 1.0
+        val att = ((if (bubble) 0.004 else 0.006) * RATE).toInt()
         val fade = (0.012 * RATE).toInt()
+        var ph = 0.0
         for (i in 0 until len) {
             val t = i.toDouble() / RATE
-            var v = sin(2 * PI * n.hz * t) +
-                0.18 * sin(2 * PI * n.hz * 3.93 * t) * exp(-t * n.decay * 4) +
-                0.12 * sin(2 * PI * n.hz * 0.5 * t) * exp(-t * n.decay * 1.2)
+            val hz = if (bubble) n.hz * (1 + (n.rise - 1) * (1 - exp(-t * 45))) else n.hz
+            ph += 2 * PI * hz / RATE
+            val p = if (bubble) ph else 2 * PI * n.hz * t
+            var v = sin(p) +
+                0.18 * sin(p * 3.93) * exp(-t * n.decay * 4) +
+                0.12 * sin(p * 0.5) * exp(-t * n.decay * 1.2)
             var e = exp(-t * n.decay)
             if (i < att) { val q = sin(i.toDouble() / att * PI / 2); e *= q * q }
             if (i >= len - fade) e *= (len - i).toDouble() / fade
             v *= e
             x[i] = v
         }
-        lowPass(x, 1700.0)
-        lowPass(x, 2400.0)
+        lowPass(x, if (bubble) 1900.0 else 1700.0)
+        lowPass(x, if (bubble) 2600.0 else 2400.0)
         for (i in x.indices) x[i] *= n.gain
         return x
     }
