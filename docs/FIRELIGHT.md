@@ -392,6 +392,19 @@ While the screens move to Firelight, the work is built as separate apps that ins
 Hearth, Cauldron and Wildfire need Android 12 (minSdk 31); Ember stays on Android 8 (minSdk 26) and never uses glass.
 `NewApi` is fatal in lint in Hearth, Cauldron and Wildfire: a call to anything newer stops the build.
 
+## The same everywhere
+
+Five rules Hearth already follows on every screen. Each app checks its own screens against them.
+
+1. **Overlays stop above the hint bar.** Menus, sheets, side panels and dialogs never run under it; when they are
+   higher than the room, they scroll inside.
+2. **One look per element.** The favourite star, a text field, a progress line, a dialog's buttons: each looks the
+   same on every screen of an app and in every app (Hearth's look). No second version for one screen.
+3. **Icons in every row or in none.** Within one list or menu, either every row has an icon or no row has one.
+4. **Titles in the serif.** Screen titles, panel titles and the names of games are in the serif; never the plain font.
+5. **Scrolling lists are clipped and faded.** A list that scrolls is cut off at its panel's edge with a soft fade
+   (`fireSideFade` for a row that scrolls sideways), never hard and never over other parts of the screen.
+
 ## Shared parts
 
 Decided for all four apps. Mockups: the canvas section "The parts every app shares".
