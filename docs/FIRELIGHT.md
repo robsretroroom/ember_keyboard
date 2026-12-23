@@ -256,8 +256,8 @@ Every screen, in every app:
   Serif titles get a minimum height, never a fixed one.
 - Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Wildfire's is the W ridge: two peaks in
   `markDim`, Hearth's flame rising in the dip between them, three embers flying off (it replaced the fire behind three
-  mountains). Cauldron's pot is whole in `mark` (rim, body and legs); the small fire under it (60 % of Hearth's flame) and
-  the bubbles above it are `markDim`. Each app's own animated logo (splash, setup,
+  mountains). Cauldron's pot (rim, body and legs) and the small fire under it (60 % of Hearth's flame) are `mark`, with a
+  thin gap in `markCut` between them; the bubbles above it are `markDim`. Each app's own animated logo (splash, setup,
   handover) keeps its code and timing but takes `FirePal.mark`, `markCut` and `markDim`.
 
 ## Surfaces

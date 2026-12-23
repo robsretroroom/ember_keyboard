@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -97,9 +98,22 @@ private fun DrawScope.hearth(pal: FirePal, amount: Float) {
 }
 
 private fun DrawScope.cauldron(pal: FirePal, amount: Float) {
-    // the whole pot (rim, body, legs) in the logo's colour; a small fire under it (60 % of Hearth's flame) and the bubbles
-    // above it in the quieter one
-    flame(pal, amount * 0.6f, 4f, pal.markDim)
+    // the whole pot (rim, body, legs) and a small fire under it (60 % of Hearth's flame) in the logo's colour, a thin gap in
+    // the cut colour between them so they don't run together when small; the bubbles above in the quieter colour
+    val s = amount * 0.6f
+    flame(pal, s, 4f)
+    if (s > 0f) {
+        // the gap only where it crosses the flame, so the pot gets no outline over background art
+        translate(0f, 4f) {
+            scale(s, s, pivot = Offset(24f, 37f)) {
+                clipPath(flameOuter) {
+                    scale(1f / s, 1f / s, pivot = Offset(24f, 37f)) {
+                        translate(0f, -4f) { drawPath(potBody, pal.markCut, style = Stroke(2.6f)) }
+                    }
+                }
+            }
+        }
+    }
     drawLine(pal.mark, Offset(15f, 31f), Offset(12f, 37f), 2.4f, StrokeCap.Round)
     drawLine(pal.mark, Offset(33f, 31f), Offset(36f, 37f), 2.4f, StrokeCap.Round)
     drawPath(potRim, pal.mark)
