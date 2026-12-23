@@ -118,7 +118,11 @@ fun firePal(mode: FireMode, accent: Color = FireEmber): FirePal {
 }
 
 private fun baseFirePal(mode: FireMode, accent: Color): FirePal {
-    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF2A1208) else Color(0xFFFFF3E6)
+    // Text on the accent: dark brown or cream, whichever stands out more (WCAG contrast). Cream on Ember's orange is only
+    // 2.1:1; dark brown there is about 8:1.
+    val dark = Color(0xFF2A1208)
+    val cream = Color(0xFFFFF3E6)
+    val onAccent = if ((accent.luminance() + 0.05f) / (dark.luminance() + 0.05f) >= (cream.luminance() + 0.05f) / (accent.luminance() + 0.05f)) dark else cream
     return when (mode) {
         FireMode.Dark -> FirePal(
             mode = mode,

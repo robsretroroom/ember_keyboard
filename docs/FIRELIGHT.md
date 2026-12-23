@@ -401,7 +401,9 @@ Five rules Hearth already follows on every screen. Each app checks its own scree
 2. **One look per element.** The favourite star, a text field, a progress line, a dialog's buttons: each looks the
    same on every screen of an app and in every app (Hearth's look). No second version for one screen.
 3. **Icons in every row or in none.** Within one list or menu, either every row has an icon or no row has one.
-4. **Titles in the serif.** Screen titles, panel titles and the names of games are in the serif; never the plain font.
+4. **Titles in the serif.** Screen titles, panel and dialog titles, and a game's name where it is the title (the game
+   page, Showcase, the game menu, the Continue card, the focused row of a list) are in the serif; never the plain font.
+   The other rows of a list and the names in search results stay in the plain font, as in Hearth's list view.
 5. **Scrolling lists are clipped and faded.** A list that scrolls is cut off at its panel's edge with a soft fade
    (`fireSideFade` for a row that scrolls sideways), never hard and never over other parts of the screen.
 
