@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -76,11 +77,11 @@ private val coal by lazy { p("M24,66 L31,47 L52,38 L74,46 L77,64 L58,76 L36,76 Z
 private val ridge by lazy { p("M5,42 L14,25 L21,34.5 Q24,38 27,34.5 L34,25 L43,42 Z") }
 private val coalHeart by lazy { p("M41,59 L46,50 L57,47 L64,55 L56,63 Z") }
 
-private fun DrawScope.flame(pal: FirePal, amount: Float, dy: Float) {
+private fun DrawScope.flame(pal: FirePal, amount: Float, dy: Float, color: Color = pal.mark) {
     if (amount <= 0f) return
     translate(0f, dy) {
         scale(amount, amount, pivot = Offset(24f, 37f)) {
-            drawPath(flameOuter, pal.mark)
+            drawPath(flameOuter, color)
             drawPath(flameInner, pal.markCut)
         }
     }
@@ -96,14 +97,15 @@ private fun DrawScope.hearth(pal: FirePal, amount: Float) {
 }
 
 private fun DrawScope.cauldron(pal: FirePal, amount: Float) {
-    flame(pal, amount, 4f)
-    drawLine(pal.markDim, Offset(15f, 31f), Offset(12f, 37f), 2.4f, StrokeCap.Round)
-    drawLine(pal.markDim, Offset(33f, 31f), Offset(36f, 37f), 2.4f, StrokeCap.Round)
-    drawPath(potRim, pal.markDim)
+    // the whole pot (rim, body, legs) in the logo's colour; the fire under it and the bubbles above it in the quieter one
+    flame(pal, amount, 4f, pal.markDim)
+    drawLine(pal.mark, Offset(15f, 31f), Offset(12f, 37f), 2.4f, StrokeCap.Round)
+    drawLine(pal.mark, Offset(33f, 31f), Offset(36f, 37f), 2.4f, StrokeCap.Round)
+    drawPath(potRim, pal.mark)
     drawPath(potBody, pal.mark)
-    drawCircle(pal.mark, 2f, Offset(20f, 11f))
-    drawCircle(pal.mark, 1.5f, Offset(27f, 8f))
-    drawCircle(pal.mark, 1.1f, Offset(24f, 4f))
+    drawCircle(pal.markDim, 2f, Offset(20f, 11f))
+    drawCircle(pal.markDim, 1.5f, Offset(27f, 8f))
+    drawCircle(pal.markDim, 1.1f, Offset(24f, 4f))
 }
 
 private fun DrawScope.ember(pal: FirePal) {

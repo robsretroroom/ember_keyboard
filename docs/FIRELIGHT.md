@@ -256,7 +256,8 @@ Every screen, in every app:
   Serif titles get a minimum height, never a fixed one.
 - Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Wildfire's is the W ridge: two peaks in
   `markDim`, Hearth's flame rising in the dip between them, three embers flying off (it replaced the fire behind three
-  mountains). Each app's own animated logo (splash, setup,
+  mountains). Cauldron's pot is whole in `mark` (rim, body and legs); the fire under it and the bubbles above it are
+  `markDim`. Each app's own animated logo (splash, setup,
   handover) keeps its code and timing but takes `FirePal.mark`, `markCut` and `markDim`.
 
 ## Surfaces
@@ -538,8 +539,7 @@ spell them by hand.
 ## Sounds
 
 Nine menu sounds for all four apps, in the spirit of a console's menu (the Switch was the model): small, dark snaps, pops
-and ticks instead of notes, in a small, close room. The ones you hear all the time are barely there; only starting
-something and power off ring out. Up for forward (A), down for back (B). Like Firelight's look: warm, low, rounded, felt
+and ticks instead of notes, in a small, close room. The ones you hear all the time are the shortest; starting something and power off add one short note. Up for forward (A), down for back (B). Like Firelight's look: warm, low, rounded, felt
 more than heard. The listening page is the artifact "Firelight sounds: the smaller set", voice F:
 https://claude.ai/artifact/3JKvognY7ACNNQuhrCXgTo (opens for its owner).
 
@@ -567,14 +567,14 @@ whether sounds are on, as today; the kit never plays anything by itself.
 | Sound | Plays for |
 |---|---|
 | `Move` | focus moves, in lists, grids, menus and sliders: the smallest tick |
-| `Edge` | focus can't go further: a soft, low double bump |
+| `Edge` | focus can't go further: a soft double bump |
 | `Tab` | L1/R1, switching tabs, pages or systems: two quick ticks |
 | `Select` | A: open, confirm, also when it closes a window; a switch on or off; open a menu, the quick menu or a dialog: a pop upwards |
 | `Back` | B; buttons that cancel or lead back; removing or hiding something, also a favourite: the same pop, downwards |
 | `Favorite` | a game becomes a favourite: a pop and two small glints |
 | `Notify` | the app's own messages, something finished, something that didn't work: a soft two-tone chime |
-| `Launch` | a game or app starts; Hearth's part of the handover: two pops rising into a warm chord |
-| `Power` | power off, reboot: two pops falling into a low chord |
+| `Launch` | a game or app starts; Hearth's part of the handover: A's pop with one short note behind it |
+| `Power` | power off, reboot: B's pop with one short, low note behind it |
 | `Key`, `KeyDelete`, `KeySpace`, `KeyEnter` | typing in Ember and on Hearth's search keyboard |
 | `SplashHearth`, `SplashWildfire`, `SplashCauldron` | each app's splash after the setup |
 | `OpenCauldron` | Cauldron's short splash each time it opens |
@@ -611,6 +611,11 @@ make one.
   animation starts: three soft bubbles as its pot lands, Cauldron answering Hearth.
 - **Skipping a splash** stops its sound (`FireSounds.stop(FireSound.SplashX)`), so it doesn't play on over the next screen.
 - **Holding a direction** doesn't pile taps up: the same sound within 40 ms (taps) or 70 ms (the rest) is skipped.
+- **All equally loud.** No sound sticks out: every one is equally loud to the ear on a handheld's small speakers, the splashes
+  and longer sounds a touch softer. That is not the same as equally high peaks, so a new or changed sound is measured before it
+  goes in (`FireLoud` in `FireSounds.kt`). The apps never make a single sound louder or softer; there is only "Sound volume".
+- **No long chords in the menu.** `Launch` and `Power` are made from the same parts as `Select` and `Back` and last half a
+  second. Only the splashes ring out.
 - **A change to a sound** goes in `FireSounds.kt` in Hearth first, with `FireSounds.VERSION` raised, so the apps make the
   files again.
 
