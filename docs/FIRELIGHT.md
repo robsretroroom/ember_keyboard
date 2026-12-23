@@ -504,6 +504,12 @@ https://claude.ai/artifact/TrjTxRMD94F94g3YR1mUu2 (opens for its owner).
 `FireSounds.kt` makes them in code when the app starts (no audio files) and plays them on the media volume, so the
 volume keys change them as on a console (many handhelds have no separate volume for system sounds). Silent mode doesn't
 mute them; the app's own sounds setting does.
+
+- **Sound volume.** Every app that plays sounds has a "Sound volume" slider under its sounds setting, from 0 to 100 %,
+  60 % at first (`FireSounds.DEFAULT_VOLUME`), set with `FireSounds.volume`. The volume keys set how loud everything is;
+  the slider sets how loud the menu sounds are next to the games and videos, as on a console. At 0 % no sound plays.
+  Cauldron and Wildfire follow Hearth's value while Hearth is installed, as they follow its look; Ember's key sounds use
+  Ember's own slider.
 Call `FireSounds.init(context)` once, then `FireSounds.play(FireSound.X)`. Each app decides when to play which sound and
 whether sounds are on, as today; the kit never plays anything by itself.
 

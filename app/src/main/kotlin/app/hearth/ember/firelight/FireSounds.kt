@@ -153,6 +153,13 @@ object FireSounds {
     private const val RATE = 44100
 
     @Volatile var enabled = true
+
+    /**
+     * How loud the sounds are, from 0 to 1, on top of the media volume the volume keys set. The app's "Sound volume"
+     * setting; [DEFAULT_VOLUME] at first. Menu sounds sit quieter than the games, as on a console.
+     */
+    @Volatile var volume = DEFAULT_VOLUME
+    const val DEFAULT_VOLUME = 0.6f
     @Volatile private var pool: SoundPool? = null
     private val ids = ConcurrentHashMap<FireSound, Int>()
     private val last = ConcurrentHashMap<FireSound, Long>()
@@ -194,7 +201,9 @@ object FireSounds {
         if (now - (last[sound] ?: 0L) < minGapMs) return
         last[sound] = now
         val id = ids[sound] ?: return
-        val stream = pool?.play(id, 1f, 1f, 1, 0, 1f) ?: 0
+        val v = volume.coerceIn(0f, 1f)
+        if (v <= 0f) return
+        val stream = pool?.play(id, v, v, 1, 0, 1f) ?: 0
         if (stream != 0) streams[sound] = stream
     }
 
