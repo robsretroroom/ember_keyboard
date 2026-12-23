@@ -495,11 +495,14 @@ spell them by hand.
 
 ## Sounds
 
-One voice for all four apps: a soft, dark marimba in D major, in a small, close room. It sounds the way Firelight looks:
-warm, low, rounded, felt more than heard. The sounds differ only in pitch, direction, how many notes and how long, as on a
-console: up for forward, open and on; down for back, close and off; quick single taps for moving. Only starting a game and
-switching off ring out. The listening page is the artifact "Firelight sounds":
-https://claude.ai/artifact/TrjTxRMD94F94g3YR1mUu2 (opens for its owner).
+Nine menu sounds for all four apps, in the spirit of a console's menu (the Switch was the model): small, dark snaps, pops
+and ticks instead of notes, in a small, close room. The ones you hear all the time are barely there; only starting
+something and power off ring out. Up for forward (A), down for back (B). Like Firelight's look: warm, low, rounded, felt
+more than heard. The listening page is the artifact "Firelight sounds: the smaller set", voice F:
+https://claude.ai/artifact/3JKvognY7ACNNQuhrCXgTo (opens for its owner).
+
+Each app's splash, Cauldron's handover and Ember's key sounds keep their own voice: a soft, dark marimba in D major
+("Firelight sounds": https://claude.ai/artifact/TrjTxRMD94F94g3YR1mUu2).
 
 `FireSounds.kt` makes them in code when the app starts (no audio files) and plays them on the media volume, so the
 volume keys change them as on a console (many handhelds have no separate volume for system sounds). Silent mode doesn't
@@ -510,26 +513,29 @@ mute them; the app's own sounds setting does.
   the slider sets how loud the menu sounds are next to the games and videos, as on a console. At 0 % no sound plays.
   Cauldron and Wildfire follow Hearth's value while Hearth is installed, as they follow its look; Ember's key sounds use
   Ember's own slider.
+
 Call `FireSounds.init(context)` once, then `FireSounds.play(FireSound.X)`. Each app decides when to play which sound and
 whether sounds are on, as today; the kit never plays anything by itself.
 
 | Sound | Plays for |
 |---|---|
-| `Move` | focus moves; each step of a slider |
-| `Edge` | focus can't go further |
-| `Tab` | L1/R1, switching tabs or pages |
-| `Select` | open, confirm, A; a new favourite |
-| `Back` | back, cancel, B; removing something |
-| `ToggleOn`, `ToggleOff` | a switch turns on or off |
-| `Open`, `Close` | a menu, the quick menu or a dialog opens or closes |
-| `Notify` | the app's own messages; something finished |
-| `Error` | not possible, or it didn't work |
-| `Launch` | a game starts; the fire opening in a splash |
-| `Power` | power off, reboot |
+| `Move` | focus moves, in lists, grids, menus and sliders: the smallest tick |
+| `Edge` | focus can't go further: a soft, low double bump |
+| `Tab` | L1/R1, switching tabs, pages or systems: two quick ticks |
+| `Select` | A: open, confirm, switch on or off, open a menu, the quick menu or a dialog: a pop upwards |
+| `Back` | B: back, cancel, close; removing something, also a favourite: the same pop, downwards |
+| `Favorite` | a game becomes a favourite: a pop and two small glints |
+| `Notify` | the app's own messages, something finished, something that didn't work: a soft two-tone chime |
+| `Launch` | a game or app starts; Hearth's part of the handover: two pops rising into a warm chord |
+| `Power` | power off, reboot: two pops falling into a low chord |
 | `Key`, `KeyDelete`, `KeySpace`, `KeyEnter` | typing in Ember and on Hearth's search keyboard |
 | `SplashHearth`, `SplashWildfire`, `SplashCauldron` | each app's splash after the setup |
 | `OpenCauldron` | Cauldron's short splash each time it opens |
 | `AnswerCauldron` | Cauldron's part of the handover from Hearth |
+
+`ToggleOn`, `Open` (play as `Select`), `ToggleOff`, `Close` (as `Back`) and `Error` (as `Notify`) still exist so older
+calls keep working; new code uses the nine above. A switch, a menu or a dialog has no sound of its own: A and B already
+make one.
 
 - **The only sounds.** Firelight's sounds replace every older sound and sound style: Hearth's and Wildfire's "Sound style"
   (Ember wood, Hearth glow, Chime) and Cauldron's "Sound pack" go, with their settings. The setting that turns sounds on
@@ -545,7 +551,7 @@ whether sounds are on, as today; the kit never plays anything by itself.
 - **Few sounds, used everywhere.** Never add a sound for one action; pick the one above that means the same. The splash sounds are the only exception. A new sound
   needs a decision first.
 - **Splashes have their own character.** Each app's splash keeps its own animation and timing and gets one sound of its
-  own, in the same voice and key, played when the animation starts; its notes are timed to the picture. Hearth is calm and
+  own, in the marimba voice and in D major, played when the animation starts; its notes are timed to the picture. Hearth is calm and
   grounded: five low, even taps as the stones are set, a deep chord that glows up as the flame lights. Wildfire is wide
   and open: an open fifth for each peak of the W, a wide sweep up as the fire opens, three high notes drifting away with the
   embers. Cauldron is playful: bubbles pop with a little lift in their note, and the flare is a bubbling run into a

@@ -16,41 +16,48 @@ import kotlin.math.sin
 // the rules are in docs/FIRELIGHT.md, "Sounds". The listening page is the artifact "Firelight sounds":
 // https://claude.ai/artifact/TrjTxRMD94F94g3YR1mUu2 (opens for its owner).
 //
-// One voice for everything: a soft, dark marimba in D major, in a small, close room. The sounds differ only in pitch,
-// direction, how many notes and how long: up for forward, open and on; down for back, close and off; single quick taps
-// for moving. They are made here in code when the app starts, so no app ships audio files, and they play through the
+// The menu sounds are small, dark snaps, pops and ticks, in the spirit of a console's menu: the ones you hear all the time
+// are barely there, and only starting something and power off ring out. Up for forward (A), down for back (B). Each app's
+// splash, Cauldron's handover and Ember's keys keep their own voice: a soft, dark marimba in D major. Everything shares one
+// small, close room. They are made here in code when the app starts, so no app ships audio files, and they play through the
 // media volume (USAGE_GAME), so the volume keys change them, as on a console; many handhelds have no separate volume for
 // system sounds. Silent mode doesn't mute them: the app's own sounds setting does.
 //
 // The kit only makes and plays the sounds. Each app decides when to play which one and whether sounds are on, as today.
 
-/** Every Firelight sound. Several actions share one sound, as on a console; see docs/FIRELIGHT.md, "Sounds". */
+/**
+ * Every Firelight sound. Nine menu sounds; several actions share one, as on a console. See docs/FIRELIGHT.md, "Sounds".
+ * [ToggleOn], [ToggleOff], [Open], [Close] and [Error] are kept so existing calls still work: they play the same as
+ * [Select], [Back] and [Notify].
+ */
 enum class FireSound(val file: String) {
-    /** Focus moves; also each step of a slider. */
+    /** Focus moves, in lists, grids, menus and sliders: the smallest tick. */
     Move("move"),
-    /** Focus can't go further: the same tap, lower. */
+    /** Focus can't go further: a soft, low double bump. */
     Edge("edge"),
-    /** L1/R1, switching tabs or pages: two quick notes. */
+    /** L1/R1, switching tabs, pages or systems: two quick ticks, the second higher. */
     Tab("tab"),
-    /** Open, confirm, A; also a new favourite: up. */
+    /** A: open, confirm, switch on or off, open a menu or dialog. A rounded pop upwards. */
     Select("select"),
-    /** Back, cancel, B; also removing something: down. */
+    /** B: back, cancel, close; also removing something. The same pop, downwards. */
     Back("back"),
-    /** A switch turns on: one step up. */
+    /** A game becomes a favourite: a pop, then two small glints. Removing it plays [Back]. */
+    Favorite("favorite"),
+    /** Plays the same as [Select]. */
     ToggleOn("toggle_on"),
-    /** A switch turns off: one step down. */
+    /** Plays the same as [Back]. */
     ToggleOff("toggle_off"),
-    /** A menu, the quick menu or a dialog opens: three up. */
+    /** Plays the same as [Select]. */
     Open("open"),
-    /** It closes again: three down. */
+    /** Plays the same as [Back]. */
     Close("close"),
-    /** A message or notification; also something finished. */
+    /** The app's own message, something finished, or something that didn't work: a soft two-tone chime. */
     Notify("notify"),
-    /** Not possible, or it didn't work: the same low note twice. */
+    /** Plays the same as [Notify]. */
     Error("error"),
-    /** A game starts; also the fire opening in every splash. */
+    /** A game or app starts: two pops rising into a warm chord that rings out. Also Hearth's part of the handover. */
     Launch("launch"),
-    /** Power off: falling slowly to the lowest note. */
+    /** Power off or reboot: two pops falling into a low chord that fades. */
     Power("power"),
     /** Ember: a key typed. */
     Key("key"),
@@ -81,7 +88,7 @@ enum class FireSound(val file: String) {
  */
 private class FireNote(val at: Int, val hz: Double, val ms: Int, val gain: Double, val decay: Double, val rise: Double = 1.0)
 
-/** The notes of every sound and its loudness. */
+/** The notes and loudness of the marimba sounds: the splashes, Cauldron's handover and Ember's keys. */
 private object FireScore {
     const val D3 = 146.83; const val A3 = 220.0; const val B3 = 246.94; const val D4 = 293.66; const val E4 = 329.63
     const val Fs4 = 369.99; const val A4 = 440.0; const val B4 = 493.88; const val D5 = 587.33; const val E5 = 659.26
@@ -100,23 +107,7 @@ private object FireScore {
     }
 
     fun of(s: FireSound): Pair<List<FireNote>, Double> = when (s) {
-        FireSound.Move -> listOf(n(0, A4, 130, 1.0, 14.0)) to 0.16
-        FireSound.Edge -> listOf(n(0, D4, 140, 1.0, 14.0)) to 0.17
         FireSound.Key -> listOf(n(0, A4, 80, 1.0, 22.0)) to 0.11
-        FireSound.Tab -> listOf(n(0, Fs4, 110, 1.0, 16.0), n(55, A4, 140, 1.0, 14.0)) to 0.18
-        FireSound.Select -> listOf(n(0, A4, 200, 1.0, 10.0), n(80, D5, 420, 1.0, 8.0)) to 0.32
-        FireSound.Back -> listOf(n(0, D5, 200, 0.9, 10.0), n(80, A4, 420, 1.0, 8.0)) to 0.28
-        FireSound.ToggleOn -> listOf(n(0, Fs4, 160, 1.0, 12.0), n(70, A4, 300, 1.0, 10.0)) to 0.24
-        FireSound.ToggleOff -> listOf(n(0, A4, 160, 1.0, 12.0), n(70, Fs4, 300, 1.0, 10.0)) to 0.22
-        FireSound.Open -> listOf(n(0, Fs4, 180, 1.0, 10.0), n(70, A4, 180, 1.0, 10.0), n(140, D5, 450, 1.0, 7.0)) to 0.28
-        FireSound.Close -> listOf(n(0, D5, 180, 0.9, 10.0), n(70, A4, 180, 1.0, 10.0), n(140, Fs4, 450, 1.0, 7.0)) to 0.25
-        FireSound.Notify -> listOf(n(0, D5, 700, 1.0, 4.5), n(160, Fs5, 800, 0.55, 4.5)) to 0.26
-        FireSound.Error -> listOf(n(0, A3, 180, 1.0, 12.0), n(160, A3, 260, 1.0, 10.0)) to 0.26
-        FireSound.Launch -> listOf(
-            n(0, D4, 500, 1.0, 5.0), n(110, Fs4, 500, 1.0, 5.0), n(220, A4, 600, 1.0, 4.0),
-            n(330, D5, 1600, 1.0, 2.2), n(330, A4, 1600, 0.5, 2.2), n(330, Fs4, 1600, 0.4, 2.2),
-        ) to 0.36
-        FireSound.Power -> listOf(n(0, D5, 500, 0.9, 5.0), n(140, A4, 500, 1.0, 5.0), n(280, Fs4, 600, 1.0, 4.0), n(420, D4, 1700, 1.0, 2.0)) to 0.30
         FireSound.KeyDelete -> listOf(n(0, Fs4, 70, 1.0, 24.0)) to 0.10
         FireSound.KeySpace -> listOf(n(0, D4, 110, 1.0, 18.0)) to 0.12
         FireSound.KeyEnter -> listOf(n(0, A4, 90, 1.0, 18.0), n(45, D5, 160, 1.0, 14.0)) to 0.15
@@ -140,6 +131,7 @@ private object FireScore {
             ) to 0.34
         FireSound.OpenCauldron -> listOf(bubble(710, A4, 170, 0.7, 15.0), bubble(860, D5, 220, 0.75, 13.0)) to 0.22
         FireSound.AnswerCauldron -> listOf(1400 to A4, 1600 to D5, 1800 to B4).map { (t, f) -> bubble(t, f, 160, 1.0, 16.0) } to 0.16
+        else -> error("$s is a menu sound, made by FireSnaps")
     }
 }
 
@@ -149,7 +141,7 @@ private object FireScore {
  */
 object FireSounds {
     /** Raise when a sound changes, so the files made by an older version are made again. */
-    const val VERSION = 2
+    const val VERSION = 3
     private const val RATE = 44100
 
     @Volatile var enabled = true
@@ -226,6 +218,7 @@ object FireSounds {
 
     /** The samples of [sound], from -1 to 1, mono at 44.1 kHz. */
     fun render(sound: FireSound): FloatArray {
+        FireSnaps.render(sound)?.let { return it }
         val (notes, level) = FireScore.of(sound)
         val len = notes.maxOf { it.at + it.ms } * RATE / 1000 + 10
         var y = DoubleArray(len)
@@ -315,5 +308,123 @@ object FireSounds {
             w.write(byteArrayOf(1, 0, 1, 0)); w.write(le(RATE)); w.write(le(RATE * 2)); w.write(byteArrayOf(2, 0, 16, 0))
             w.writeBytes("data"); w.write(le(pcm.size)); w.write(pcm)
         }
+    }
+}
+
+/**
+ * The nine menu sounds: small, dark snaps, pops and ticks instead of notes. Made from three parts: a tick (a fingertip on a
+ * wooden button), a pop (a sine whose pitch glides quickly, like the soft snap of a lid) and a chime (a round, dark tone
+ * that rings). The listening page is the artifact "Firelight sounds: the smaller set", voice F:
+ * https://claude.ai/artifact/3JKvognY7ACNNQuhrCXgTo (opens for its owner).
+ */
+private object FireSnaps {
+    private const val R = 44100
+    private const val D3 = 146.83; private const val Fs3 = 185.0; private const val A3 = 220.0; private const val D4 = 293.66
+    private const val Fs4 = 369.99; private const val A4 = 440.0; private const val D5 = 587.33; private const val Fs5 = 739.99
+
+    /** The samples of a menu sound, or null for the marimba sounds. */
+    fun render(s: FireSound): FloatArray? = when (s) {
+        FireSound.Move -> finish(dark(tick(500.0, 26), 1500.0), 0.13)
+        FireSound.Edge -> finish(dark(mix(0 to pop(260.0, 180.0, 90, 45.0, 0.012, 0.2), 55 to scaled(pop(220.0, 160.0, 80, 55.0, 0.012, 0.15), 0.45)), 1400.0), 0.17)
+        FireSound.Select, FireSound.ToggleOn, FireSound.Open ->
+            finish(dark(mix(0 to pop(330.0, 660.0, 110, 32.0), 0 to scaled(tick(900.0, 18), 0.25))), 0.27)
+        FireSound.Back, FireSound.ToggleOff, FireSound.Close ->
+            finish(dark(mix(0 to pop(620.0, 330.0, 110, 32.0), 0 to scaled(tick(700.0, 18), 0.2))), 0.24)
+        FireSound.Tab -> finish(dark(mix(0 to tick(440.0, 30), 45 to scaled(tick(580.0, 34), 0.9)), 1600.0), 0.16)
+        FireSound.Favorite -> finish(dark(mix(0 to pop(400.0, 800.0, 100, 32.0), 70 to scaled(chime(D5, 380, 9.0), 0.45), 140 to scaled(chime(Fs5, 500, 8.0), 0.35))), 0.25)
+        FireSound.Notify, FireSound.Error -> finish(dark(mix(0 to chime(A4, 700, 5.0), 130 to scaled(chime(D5, 900, 4.5), 0.75)), 2000.0), 0.24)
+        FireSound.Launch -> finish(dark(mix(
+            0 to pop(250.0, 500.0, 140, 24.0), 90 to scaled(pop(370.0, 740.0, 140, 24.0), 0.8),
+            190 to scaled(chime(D4, 1700, 2.4), 0.8), 190 to scaled(chime(Fs4, 1700, 2.4), 0.55),
+            190 to scaled(chime(A4, 1700, 2.4), 0.5), 190 to scaled(chime(D5, 1700, 2.6), 0.35),
+        ), 2000.0), 0.36)
+        FireSound.Power -> finish(dark(mix(
+            0 to pop(600.0, 300.0, 160, 22.0), 110 to scaled(pop(400.0, 200.0, 180, 20.0), 0.8),
+            230 to scaled(chime(D4, 1900, 2.1), 0.7), 230 to scaled(chime(A3, 1900, 2.1), 0.6),
+            230 to scaled(chime(Fs3, 1900, 2.1), 0.4), 500 to scaled(chime(D3, 1800, 2.0), 0.5),
+        ), 1700.0), 0.30)
+        else -> null
+    }
+
+    /** A soft start over [att] seconds, then fading by [dec] per second. */
+    private fun env(n: Int, att: Double, dec: Double): DoubleArray {
+        val k = max(1, (att * R).toInt())
+        return DoubleArray(n) { i ->
+            var e = exp(-i.toDouble() / R * dec)
+            if (i < k) { val q = sin((if (k > 1) i.toDouble() / (k - 1) else 0.0) * PI / 2); e *= q * q }
+            e
+        }
+    }
+
+    /** The smallest sound: a short pitched click, a fingertip on a wooden button. */
+    private fun tick(f: Double, ms: Int, dec: Double = 120.0): DoubleArray {
+        val n = R * ms / 1000
+        val e = env(n, 0.0008, dec)
+        var ph = 0.0
+        return DoubleArray(n) { i ->
+            val t = i.toDouble() / R
+            ph += 2 * PI * f * (1 + 0.5 * exp(-t * 900)) / R
+            (sin(ph) + 0.3 * sin(1.5 * ph) * exp(-t * 400)) * e[i]
+        }
+    }
+
+    /** A rounded pop: a sine whose pitch glides quickly from [f0] to [f1], like the soft snap of a lid. */
+    private fun pop(f0: Double, f1: Double, ms: Int, dec: Double = 40.0, sweep: Double = 0.022, body: Double = 0.0): DoubleArray {
+        val n = R * ms / 1000
+        val e = env(n, 0.0015, dec)
+        var ph = 0.0
+        return DoubleArray(n) { i ->
+            val t = i.toDouble() / R
+            ph += 2 * PI * (f1 + (f0 - f1) * exp(-t / sweep * 3)) / R
+            (sin(ph) + 0.15 * sin(2 * ph) * exp(-t * dec * 2) + body * sin(0.5 * ph)) * e[i]
+        }
+    }
+
+    /** A round, dark tone that rings. */
+    private fun chime(f: Double, ms: Int, dec: Double): DoubleArray {
+        val n = R * ms / 1000
+        val e = env(n, 0.004, dec)
+        return DoubleArray(n) { i ->
+            val t = i.toDouble() / R
+            (sin(2 * PI * f * t) + 0.25 * sin(2 * PI * 2 * f * t) * exp(-t * dec * 3) + 0.08 * sin(2 * PI * 3.01 * f * t) * exp(-t * dec * 5)) * e[i]
+        }
+    }
+
+    private fun scaled(x: DoubleArray, g: Double) = DoubleArray(x.size) { x[it] * g }
+
+    /** The parts laid over each other, each at its start in ms. */
+    private fun mix(vararg parts: Pair<Int, DoubleArray>): DoubleArray {
+        val y = DoubleArray(parts.maxOf { it.first * R / 1000 + it.second.size } + 10)
+        for ((at, p) in parts) { val s = at * R / 1000; for (i in p.indices) y[s + i] += p[i] }
+        return y
+    }
+
+    /** Dark on top: two soft low-passes. */
+    private fun dark(x: DoubleArray, hz: Double = 2200.0): DoubleArray { lowPass(x, hz); lowPass(x, hz * 1.3); return x }
+
+    private fun lowPass(x: DoubleArray, hz: Double) {
+        val a = exp(-2 * PI * hz / R)
+        var s = 0.0
+        for (i in x.indices) { s = (1 - a) * x[i] + a * s; x[i] = s }
+    }
+
+    /** The shared small room, then loudness [level], the silent tail cut, and a short fade. */
+    private fun finish(dry: DoubleArray, level: Double): FloatArray {
+        val z = dry.copyOf(dry.size + (0.15 * R).toInt())
+        for ((d, g) in listOf(0.019 to 0.10, 0.033 to 0.07, 0.051 to 0.04)) {
+            val k = (d * R).toInt()
+            val echo = z.copyOfRange(0, z.size - k)
+            lowPass(echo, 1500.0)
+            for (i in echo.indices) z[i + k] += echo[i] * g
+        }
+        var peak = 0.0
+        for (v in z) peak = max(peak, abs(v))
+        var last = 0
+        for (i in z.indices) { z[i] = z[i] / peak * level; if (abs(z[i]) > 0.0008) last = i }
+        val n = (last + (0.008 * R).toInt()).coerceAtMost(z.size)
+        val out = FloatArray(n) { z[it].toFloat() }
+        val k = minOf((0.01 * R).toInt(), n / 4)
+        for (j in 0 until k) out[n - k + j] *= (1.0 - (if (k > 1) j.toDouble() / (k - 1) else 0.0)).toFloat()
+        return out
     }
 }
