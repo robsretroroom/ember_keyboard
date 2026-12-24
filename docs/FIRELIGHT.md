@@ -643,6 +643,20 @@ decides where focus is. When a change to the look seems to need a change in beha
 
 ## Further decisions
 
+- **Cover shapes** (Hearth and Cauldron): each system has its own cover shape, and Favorites and Recent have one
+  shape for their mixed covers. The same five shapes in both apps, in this order: 2:3, 3:4, 1:1, 4:3 (landscape, for
+  the US and European SNES and N64 boxes), 16:9. 2:3 is the default for every system, since it is SteamGridDB's main
+  shape; the catalog's box shapes are not used as defaults. There is no "All" tab, because covers of different shapes
+  side by side would look wrong. SteamGridDB has no 4:3 size: for 4:3 it is asked for its wide grids (460x215,
+  920x430), which are shown cropped from the centre; other sources' box art is used as it is. 4:3 gets its own column
+  width in the grid, between the tall shapes and 16:9.
+  - *Handed over:* while Cauldron follows Hearth ("Match Hearth"), the shapes come from Hearth: Hearth's theme provider
+    (`content://<Hearth package>.theme/current`) has the column `coverShapes`, one text such as
+    `snes=4:3,n64=4:3,nes=2:3,favorites=2:3`: Hearth's system ids with their shape, joined by commas, and `favorites`
+    for Favorites and Recent. `format` stays 1, and changes are announced like the look. Cauldron matches Hearth's
+    system ids to its own as it does for the system folders from Hearth's backup. While it follows Hearth, Cauldron's
+    shape settings show Hearth's value and can't be changed there ("Set in Hearth"). Systems Hearth doesn't have, an
+    older Hearth without the column, and Cauldron without the link use Cauldron's own shapes, which stay saved.
 - **Languages:** stay as they are: Cauldron keeps its translations, the others stay English.
 - **Text size:** follow Android's font size setting up to 1.3 times; above that, text stays at 1.3. Titles and
   labels have a minimum height, never a fixed one, and cut long text with "…".
