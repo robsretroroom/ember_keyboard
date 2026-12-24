@@ -1,6 +1,20 @@
 package app.hearth.ember.firelight
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -223,3 +237,101 @@ fun Modifier.fireClearOfCamera(sides: PaddingValues = fireCameraSides()): Modifi
 /** The camera's space at the end (right) of a screen held sideways, with the gap; zero without one. */
 @Composable
 fun fireCameraEnd(): Dp = fireCameraSides().calculateEndPadding(LocalLayoutDirection.current)
+
+
+/**
+ * One tab of [FireScrollTabs]: [id] is the app's own key, [count] the number of games where the app shows one (system
+ * tabs; Favorites and Recent show none), [lineBefore] puts the thin line before it (between Recent and the systems).
+ */
+data class FireScrollTab(val id: String, val label: String, val count: Int? = null, val lineBefore: Boolean = false)
+
+/** The measurements of the scrolling tab row. */
+object FireScrollTabsSpec {
+    /** The widest the row gets held sideways: Favorites, Recent and three systems. */
+    val MAX_WIDTH = 384.dp
+    /** How far the tabs fade out at an end that goes on. */
+    val FADE = 34.dp
+}
+
+/**
+ * The scrolling tab row of Hearth and Cauldron (Favorites, Recent, then each system), taken from Hearth's platform
+ * tabs: a glass pill at most [maxWidth] wide (null: as wide as the room) that scrolls, fades out only at an end that goes
+ * on, and moves just far enough that the [active] tab stands clear of the fade. The quiet L1 and R1 badges at its ends
+ * can be tapped ([onL1], [onR1]) but never take the controller's focus, like every hint key.
+ *
+ * The row only draws and scrolls. Focus, taps, holding a tab and sounds stay the app's own: [item] draws each tab, and
+ * the app puts its own focus box around [FireScrollTabLabel] there. [state] is the app's, so it can keep the place
+ * between screens and steer focus with it.
+ */
+@Composable
+fun FireScrollTabs(
+    tabs: List<FireScrollTab>,
+    active: String,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
+    maxWidth: Dp? = FireScrollTabsSpec.MAX_WIDTH,
+    keys: Boolean = true,
+    animate: Boolean = true,
+    onL1: (() -> Unit)? = null,
+    onR1: (() -> Unit)? = null,
+    item: @Composable (index: Int, tab: FireScrollTab, on: Boolean) -> Unit = { _, t, on -> FireScrollTabLabel(t, on, false, pal, animate) },
+) {
+    val at = tabs.indexOfFirst { it.id == active }
+    val fadePx = with(LocalDensity.current) { FireScrollTabsSpec.FADE.toPx() }
+    // moves only as far as needed: the open tab always stands clear of the faded ends
+    LaunchedEffect(at, tabs.size) {
+        if (at < 0) return@LaunchedEffect
+        snapshotFlow { state.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
+        if (state.layoutInfo.visibleItemsInfo.none { it.index == at }) state.scrollToItem(at)
+        val info = state.layoutInfo
+        val shown = info.visibleItemsInfo.find { it.index == at } ?: return@LaunchedEffect
+        val start = shown.offset - (if (at > 0) fadePx else 0f) - info.viewportStartOffset
+        val end = shown.offset + shown.size + (if (at < tabs.lastIndex) fadePx else 0f) - info.viewportEndOffset
+        val by = if (start < 0) start else if (end > 0) end else 0f
+        if (by != 0f) { if (animate) state.animateScrollBy(by) else state.scrollBy(by) }
+    }
+    val fadeStart by animateFloatAsState(if (state.canScrollBackward) 1f else 0f, tween(if (animate) 160 else 0), label = "tabsStart")
+    val fadeEnd by animateFloatAsState(if (state.canScrollForward) 1f else 0f, tween(if (animate) 160 else 0), label = "tabsEnd")
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (keys) { FireHintKey("L1", pal, dim = true, onTap = onL1, size = FireSpec.HINT_KEY_COMPACT); Spacer(Modifier.width(2.dp)) }
+        val shape = RoundedCornerShape(50)
+        LazyRow(
+            Modifier.weight(1f, fill = false).then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier).height(46.dp)
+                .fireGlass(pal, shape).clip(shape).fireSideFade({ fadeStart }, { fadeEnd }, FireScrollTabsSpec.FADE),
+            state = state,
+            contentPadding = PaddingValues(horizontal = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            itemsIndexed(tabs, key = { _, t -> t.id }) { i, t ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (t.lineBefore) Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(pal.line))
+                    item(i, t, t.id == active)
+                }
+            }
+        }
+        if (keys) { Spacer(Modifier.width(2.dp)); FireHintKey("R1", pal, dim = true, onTap = onR1, size = FireSpec.HINT_KEY_COMPACT) }
+    }
+}
+
+/**
+ * What one tab of [FireScrollTabs] shows: its name, and its count in the quieter colour. [on] is the open tab (a soft
+ * fill, semibold), [focused] the tab with the controller's focus (cream; the app draws the focus around it).
+ */
+@Composable
+fun FireScrollTabLabel(tab: FireScrollTab, on: Boolean, focused: Boolean, pal: FirePal, animate: Boolean = true, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.height(36.dp).clip(shape)
+            .fireFocusFill(focused, pal, shape, animate, if (on) Modifier.background(pal.text.copy(alpha = 0.14f), shape) else Modifier)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(tab.label, style = fireText(15.sp, fireInk(focused, pal.onFocus, pal.text, animate), if (on) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+        if (tab.count != null) {
+            Spacer(Modifier.width(6.dp))
+            BasicText(tab.count.toString(), style = fireText(13.sp, fireInk(focused, pal.onFocusSub, pal.sub, animate), FontWeight.Medium), maxLines = 1)
+        }
+    }
+}

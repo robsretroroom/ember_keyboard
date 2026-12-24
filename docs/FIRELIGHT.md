@@ -44,7 +44,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
 | `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background), `LocalFireBand`, `fireBarFade`, `fireSideFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
-| `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `fireCameraSides`, `Modifier.fireClearOfCamera` and `FIRE_CAMERA_GAP` (sideways), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
+| `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `fireCameraSides`, `Modifier.fireClearOfCamera` and `FIRE_CAMERA_GAP` (sideways), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`, `FireScrollTabs` and `FireScrollTabLabel` (the scrolling tab row of Hearth and Cauldron). |
 | `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireIconTile` (an icon or picture over a bar with the name) with `fireLightOutline`, `FirePictureTile` (a picture to choose, with the check mark), `FireCover`, `FireMissingCover`. |
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
 | `FireQuick.kt` | `FireQuickPanel`, its movement (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`, `fireQuickPull`, `FireQuickGrip`), `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
@@ -126,6 +126,16 @@ on the content below, it is a quiet grey pill (`focused = false`). The same goes
 pushes the other buttons away. The rest scrolls inside it: by finger, with L1/R1 and with the D-pad. The names fade out
 over 34 at each end that continues (`fireSideFade`), and not at an end that is the last one. The open tab and the one with the focus always
 stand clear of the fade.
+
+**The system tabs of Hearth and Cauldron** are one part of the kit, `FireScrollTabs`, taken from Hearth's platform
+tabs: Favorites, Recent, a thin line, then each system, in a glass pill at most 384 wide held sideways
+(`FireScrollTabsSpec`). There is no "All" tab: systems have covers of different shapes. A system tab shows its count
+(SNES 14) in the quieter colour; Favorites and Recent show none. The quiet L1 and R1 badges at its ends can be tapped
+and never take the controller's focus. The row only draws and scrolls; which tab has the focus, where the D-pad goes,
+taps, sounds and holding a tab stay each app's own: the app draws each tab through `item`, its own focus box around
+`FireScrollTabLabel`. Holding a system tab opens that system's own settings page in both apps, as "System settings"
+(Cauldron) and "Platform settings" (Hearth) in the Start menu do. Keeping the tab with the focus clear of the fade is
+the app's too (Hearth does it with `LocalBringIntoViewSpec`, which Cauldron's Compose version doesn't have yet).
 
 ## Picture comparison
 
@@ -411,7 +421,7 @@ Hearth, Cauldron and Wildfire need Android 12 (minSdk 31); Ember stays on Androi
 
 ## The same everywhere
 
-Five rules Hearth already follows on every screen. Each app checks its own screens against them.
+Eight rules for every screen. Each app checks its own screens against them.
 
 1. **Overlays stop above the hint bar.** Menus, sheets, side panels and dialogs never run under it; when they are
    higher than the room, they scroll inside.
@@ -423,6 +433,15 @@ Five rules Hearth already follows on every screen. Each app checks its own scree
    The other rows of a list and the names in search results stay in the plain font, as in Hearth's list view.
 5. **Scrolling lists are clipped and faded.** A list that scrolls is cut off at its panel's edge with a soft fade
    (`fireSideFade` for a row that scrolls sideways), never hard and never over other parts of the screen.
+6. **Hint keys can be tapped, never focused.** Every button badge, in the hint bar and beside tab rows (L1, R1), does
+   the same as its button when tapped, and the controller's focus never lands on it.
+7. **Cover corners** (Hearth and Cauldron): 14 in the grid, held sideways in Showcase and on the Continue card
+   (`FireCover`'s own); 22 for the one big cover held upright (Showcase, the game page); 18 for the big cover beside the
+   list; 6 for the small covers of the list on a phone; 8 for search results and other small covers beside text.
+8. **The favourite star and "Last played"**, on every cover of both apps: the star always at the top right, 18 big
+   and 8 from the edges (`FavStar`'s look: `#F2D14B` on dark, `#D99A00` on Light); the "Last played" chip always at the
+   bottom left, 8 from the edges. Never both in one corner, never the star inside the chip. The last-played game held
+   sideways in Showcase is Hearth's wide card with both on it.
 
 ## Shared parts
 
