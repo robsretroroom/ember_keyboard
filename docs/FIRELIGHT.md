@@ -369,8 +369,9 @@ settings.
   - *A picture whose file is gone is missing.* A backup knows where the pictures were, not the pictures. That goes for
     covers, backgrounds, logos and wide capsules. Pictures that are there stay. Restoring later, in the settings, starts
     the same search.
-- **Tours:** a solid card beside the item; the item shows its normal focus glow inside a hole 12 larger than the item,
-  with no extra ring. The hole always takes the **whole** element the step names (the outermost focusable item, with its
+- **Tours:** a solid card beside the item, with a hole 12 larger than the item. The real focus sits on the card's
+  button, so the veil draws the focus glow and a thin ring (1.5) round the item, only outside its edge, as Hearth's tour
+  does (`FireTourVeil`; several items at once with its list form). The hole always takes the **whole** element the step names (the outermost focusable item, with its
   grow): never a part inside it, such as one key of the edit tools or the left half of the Continue card. With a strip of
   buttons it goes around the buttons, not the empty strip, with the same air on every side and clear of the screen edge. The matching button in the hint bar glows too. Start skips the tour at any time, and every card
   shows "Skip tour" in the hints.
@@ -447,7 +448,10 @@ Eight rules for every screen. Each app checks its own screens against them.
 
 Decided for all four apps. Mockups: the canvas section "The parts every app shares".
 
-- **Dialogs:** one solid card in the middle, at most 560 wide, `scrim` behind it. Serif title, one or two lines of
+- **Dialogs:** one solid card in the middle, as Hearth's: at most 520 wide (640 for long texts such as licences and for
+  choices with long rows, 720 for the cover picker; `FireDialogSpec`), never taller than the screen (the content scrolls
+  inside), 22 of padding, `scrim` behind it; a small menu that opens beside its item (a game's menu) dims about half as
+  much (`FireScrim(light = true)`). Serif title 24, one or two lines of
   text, buttons at the bottom right: Cancel first, then the main action in the accent. B always cancels. Focus starts
   on the main action, and on Cancel when the action deletes something, or when the text has to be read first (something
   from the internet). Dialogs are solid everywhere. No signs in a button's text (no check mark). A dialog without a main
@@ -522,8 +526,9 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
   Select pills), outlined and see-through; a pressed button fills `focusFill`. Shown only on touch.
 - **Ember's layers:** the same key grid on every layer; the layer tabs in the top row, a lit ember on the active one.
 - **Update:** a dialog with the new and the current version, three short lines of what changed, Later and Update.
-- **Licences:** a settings page under System, list rows, one per licence: every app uses the kit's `FireLicences`, no
-  screen of its own. L1 and R1 scroll the text (the app moves `textScroll`), `sub` is the line beside the title, and
+- **Licences:** two forms. An app with only its own licences shows them as Hearth does: one dialog 640 wide with the
+  whole text (NOTICE.md, then LICENSE) and Close; the D-pad scrolls it. An app with many licences (Cauldron and its
+  cores) uses the kit's `FireLicences`, a page under System with one row per licence and its text beside it. L1 and R1 scroll the text (the app moves `textScroll`), `sub` is the line beside the title, and
   `onBack` adds a back button for a finger that never takes the controller's focus. Each licence is listed with its real
   name and text; nothing is guessed. An app that downloads cores lists each core with its own licence.
 - **Crash:** the error layout with Restart and Copy details. Nothing is sent anywhere.

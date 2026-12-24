@@ -22,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 
 // Firelight kit, part 11 of 25: dialogs and the dimmed layer behind them. Same file in all four apps, see FireSpec.kt.
@@ -29,8 +32,11 @@ import androidx.compose.ui.unit.dp
 // B always cancels. Focus starts on the main action, and on Cancel when the action deletes something; the app sets it.
 
 object FireDialogSpec {
-    val MAX_WIDTH = 560.dp
-    val PADDING = 28.dp
+    /** Hearth's widths: most dialogs 520; long texts (licences) and choices with long rows 640; the cover picker 720. */
+    val MAX_WIDTH = 520.dp
+    val WIDE = 640.dp
+    val COVER = 720.dp
+    val PADDING = 22.dp
     val BUTTON_GAP = 12.dp
 }
 
@@ -48,24 +54,34 @@ object FireDialogSpec {
  *     }
  */
 @Composable
-fun FireScrim(pal: FirePal, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = {}) {
-    Box(modifier.fillMaxSize().background(pal.scrim), contentAlignment = Alignment.Center, content = content)
+fun FireScrim(pal: FirePal, modifier: Modifier = Modifier, light: Boolean = false, content: @Composable BoxScope.() -> Unit = {}) {
+    // [light]: about half as dim, behind a small menu that opens beside its item (a game's menu), as Hearth's
+    val c = if (light) pal.scrim.copy(alpha = pal.scrim.alpha * 0.55f) else pal.scrim
+    Box(modifier.fillMaxSize().background(c), contentAlignment = Alignment.Center, content = content)
 }
 
-/** The one dialog card. Pickers put FireRows in [content]; sliders and text fields go there too. */
+/**
+ * The one dialog card, as Hearth's: at most [maxWidth] wide ([FireDialogSpec]), never taller than the screen (the content
+ * scrolls inside), 22 of padding, the title 24 in the serif. Pickers put FireRows in [content]; sliders and text fields go
+ * there too. [buttonsTop] is the space above the buttons; each dialog may set its own.
+ */
 @Composable
 fun FireDialogCard(
     title: String,
     pal: FirePal,
     modifier: Modifier = Modifier,
     text: String? = null,
+    maxWidth: Dp = FireDialogSpec.MAX_WIDTH,
+    buttonsTop: Dp = 24.dp,
     content: (@Composable ColumnScope.() -> Unit)? = null,
     buttons: @Composable RowScope.() -> Unit,
 ) {
+    val screenH = LocalConfiguration.current.screenHeightDp.dp
     Column(
         modifier
             .padding(FireSpec.EDGE)
-            .widthIn(max = FireDialogSpec.MAX_WIDTH)
+            .widthIn(max = maxWidth)
+            .heightIn(max = screenH - 16.dp)
             .fireSolid(pal, RoundedCornerShape(FireSpec.CARD_RADIUS))
             .semantics { paneTitle = title }
             .padding(FireDialogSpec.PADDING),
@@ -80,7 +96,7 @@ fun FireDialogCard(
             content()
         }
         Row(
-            Modifier.fillMaxWidth().padding(top = 24.dp),
+            Modifier.fillMaxWidth().padding(top = buttonsTop),
             horizontalArrangement = Arrangement.spacedBy(FireDialogSpec.BUTTON_GAP, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
             content = buttons,

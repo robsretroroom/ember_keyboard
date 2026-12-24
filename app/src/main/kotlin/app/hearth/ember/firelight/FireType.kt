@@ -28,7 +28,7 @@ object FireType {
 
     val SCREEN_TITLE = 30.sp
     val STATE_TITLE = 30.sp
-    val DIALOG_TITLE = 26.sp
+    val DIALOG_TITLE = 24.sp
     val CARD_TITLE = 24.sp
     val SPLASH_NAME = 32.sp
     val ROW = 16.sp

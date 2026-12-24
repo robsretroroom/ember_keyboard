@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -294,7 +295,7 @@ fun FireScrollTabs(
     val fadeStart by animateFloatAsState(if (state.canScrollBackward) 1f else 0f, tween(if (animate) 160 else 0), label = "tabsStart")
     val fadeEnd by animateFloatAsState(if (state.canScrollForward) 1f else 0f, tween(if (animate) 160 else 0), label = "tabsEnd")
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (keys) { FireHintKey("L1", pal, dim = true, onTap = onL1, size = FireSpec.HINT_KEY_COMPACT); Spacer(Modifier.width(2.dp)) }
+        if (keys) { FireTabKey("L1", pal, onL1); Spacer(Modifier.width(2.dp)) }
         val shape = RoundedCornerShape(50)
         LazyRow(
             Modifier.weight(1f, fill = false).then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier).height(46.dp)
@@ -311,7 +312,7 @@ fun FireScrollTabs(
                 }
             }
         }
-        if (keys) { Spacer(Modifier.width(2.dp)); FireHintKey("R1", pal, dim = true, onTap = onR1, size = FireSpec.HINT_KEY_COMPACT) }
+        if (keys) { Spacer(Modifier.width(2.dp)); FireTabKey("R1", pal, onR1) }
     }
 }
 
@@ -333,5 +334,14 @@ fun FireScrollTabLabel(tab: FireScrollTab, on: Boolean, focused: Boolean, pal: F
             Spacer(Modifier.width(6.dp))
             BasicText(tab.count.toString(), style = fireText(13.sp, fireInk(focused, pal.onFocusSub, pal.sub, animate), FontWeight.Medium), maxLines = 1)
         }
+    }
+}
+
+
+/** The quiet L1 or R1 badge beside a tab row, in a touch area of [FireSpec.HINT_KEY] on each side, as Hearth's. It never takes focus. */
+@Composable
+private fun FireTabKey(key: String, pal: FirePal, onTap: (() -> Unit)?) {
+    Box(Modifier.heightIn(min = FireSpec.HINT_KEY).widthIn(min = FireSpec.HINT_KEY).fireTap(key, onTap), contentAlignment = Alignment.Center) {
+        FireHintKey(key, pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
     }
 }
