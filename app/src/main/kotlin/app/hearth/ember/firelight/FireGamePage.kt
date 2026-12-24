@@ -1,9 +1,15 @@
 package app.hearth.ember.firelight
 
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Brush
@@ -105,10 +111,10 @@ data class FireFact(val label: String, val value: String)
 /**
  * A game's page: the header (back, logo, what list it is in), the logo box, the facts, the summary, the buttons (Play,
  * Options, Favorite), a status line with an ember, and the cover at the right. The picture behind it is the app's, sharp
- * (FireBackdrop with the artwork unblurred). With artwork and no need for the cover, pass [cover] null: the text gets
+ * ([FireBanner]). With artwork and no need for the cover, pass [cover] null: the text gets
  * the room. Hints: A Play, X Options, Y Favorite, B Back.
  *
- * This is the page held sideways; over its picture (FireBackdrop with clear = true) goes [FireSidewaysVeil], and it is drawn in the palette [onArt]. Held upright it is [FireGameUpright] below the same header.
+ * This is the page held sideways; its picture is a [FireBanner] on a plain FireBackdrop, and it is drawn in the palette [onArt]. Held upright it is [FireGameUpright] below the same header.
  */
 @Composable
 fun FireGamePage(
@@ -163,23 +169,93 @@ fun FireGamePage(
 }
 
 /**
- * The veil over the picture of a game page held sideways: one fade from the bottom over the whole width, light enough for
- * the picture to show through, that begins just above the name. It has no visible start or end, and there is nothing at
- * the top: the header's words sit on labels of their own ([FireArtLabel]). [nameTop] is where the name begins, as a share
- * of the screen's height: a name of two lines or a high logo takes the fade up with it, a low one never pulls it down.
+ * The wide picture of a game page held sideways: over the whole width from the very top, [FireBannerSpec.SHARE] of the
+ * screen's height, in its own colours. It gets more and more transparent on its way down, without a visible start or
+ * end, and is gone where the words are. Its colours shine on behind the words, very soft, and pass into the warm room
+ * behind it all (a plain FireBackdrop). Both fades follow the name: [nameTop] is where it begins, as a share of the
+ * screen's height. A name of two lines or a high logo takes them up, a low one never pulls them down.
+ *
+ * [picture] fills its box with ContentScale.Crop and [FireBannerSpec.ALIGN]. [glow] fills the screen with the bitmap of
+ * [fireGlow], ContentScale.FillBounds and FilterQuality.High.
  */
 @Composable
-fun FireSidewaysVeil(pal: FirePal, modifier: Modifier = Modifier, nameTop: () -> Float = { 0.46f }) {
-    val most = if (pal.isDark) 0.72f else 0.76f
-    Canvas(modifier.fillMaxSize()) {
-        val from = nameTop().coerceIn(0f, 0.46f) - 0.22f
-        val stops = Array(26) { i ->
-            val y = i / 25f
-            val x = ((y - from) / 0.48f).coerceIn(0f, 1f)
-            y to pal.bg.copy(alpha = most * x * x * x * (x * (x * 6f - 15f) + 10f))
-        }
-        drawRect(Brush.verticalGradient(*stops))
+fun FireBanner(
+    modifier: Modifier = Modifier,
+    nameTop: () -> Float = { FireBannerSpec.NAME },
+    glow: (@Composable BoxScope.() -> Unit)? = null,
+    picture: @Composable BoxScope.() -> Unit,
+) {
+    fun name() = nameTop().coerceIn(0f, FireBannerSpec.NAME)
+    Box(modifier.fillMaxSize()) {
+        if (glow != null) Box(Modifier.fillMaxSize().fireMelt { y -> FireBannerSpec.GLOW * (1f - glide((y - name() - 0.142f) / 0.4f)) }, content = glow)
+        Box(Modifier.fillMaxWidth().fillMaxHeight(FireBannerSpec.SHARE).fireMelt { y -> 1f - glide((y * FireBannerSpec.SHARE - name() + 0.396f) / 0.716f) }, content = picture)
     }
+}
+
+object FireBannerSpec {
+    /** The picture's share of the screen's height. */
+    const val SHARE = 0.778f
+    /** Where the name begins at the lowest, as a share of the screen's height. */
+    const val NAME = 0.458f
+    /** How strongly the picture's colours shine on behind the words. */
+    const val GLOW = 0.42f
+    /** A picture that is not that wide loses more at the bottom than at the top, where the heads are. */
+    val ALIGN: Alignment = BiasAlignment(0f, -0.5f)
+}
+
+/** From 0 to 1 without a visible start or end, gentle in the middle. */
+private fun glide(t: Float): Float { val x = t.coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
+
+/** Lets the content fade from top to bottom: [strength] is how much of it stays at a height from 0 to 1. */
+private fun Modifier.fireMelt(strength: (Float) -> Float): Modifier = this.drawWithContent {
+    // a layer of its own, so the fade takes away the content and not what is behind it
+    val canvas = drawContext.canvas
+    canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
+    drawContent()
+    val stops = Array(26) { i -> i / 25f to Color.Black.copy(alpha = strength(i / 25f)) }
+    drawRect(Brush.verticalGradient(*stops), blendMode = BlendMode.DstIn)
+    canvas.restore()
+}
+
+/**
+ * The colours of the lower part of a [picture], blurred until no shape is left: a tiny bitmap that is drawn over the
+ * whole screen ([FireBanner]'s glow). For a dark look ([dark]) very light colours come out darker and for a light one
+ * very dark ones lighter, so the words on them stay readable. Needs a software bitmap; run it off the main thread.
+ */
+fun fireGlow(picture: Bitmap, dark: Boolean): Bitmap {
+    val w = 64; val h = 36; val k = 4
+    // the part of the picture that shows through behind the words, small first
+    val small = Bitmap.createBitmap(w * k, h * k, Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(small).drawBitmap(
+        picture,
+        android.graphics.Rect((picture.width * 0.1f).toInt(), (picture.height * 0.47f).toInt(), (picture.width * 0.9f).toInt().coerceAtLeast(1), (picture.height * 0.9f).toInt().coerceAtLeast(1)),
+        android.graphics.Rect(0, 0, w * k, h * k), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+    )
+    val px = IntArray(w * k * h * k); small.getPixels(px, 0, w * k, 0, 0, w * k, h * k)
+    val parts = Array(3) { FloatArray(w * h) }
+    for (y in 0 until h * k) for (x in 0 until w * k) {
+        val c = px[y * w * k + x]; val at = (y / k) * w + x / k
+        for (p in 0..2) parts[p][at] += ((c shr (16 - 8 * p)) and 0xFF) / (255f * k * k)
+    }
+    for (p in parts) repeat(3) { soften(p, w, h) }
+    val out = IntArray(w * h) { i ->
+        val c = FloatArray(3) { parts[it][i] }
+        val grey = 0.213f * c[0] + 0.715f * c[1] + 0.072f * c[2]
+        for (p in 0..2) c[p] = (grey + (c[p] - grey) * 1.5f).coerceIn(0f, 1f)
+        val light = 0.213f * c[0] + 0.715f * c[1] + 0.072f * c[2]
+        if (dark && light > 0.7f) for (p in 0..2) c[p] *= 0.7f / light
+        if (!dark && light < 0.4f) { val add = (0.4f - light) / (1f - light); for (p in 0..2) c[p] += (1f - c[p]) * add }
+        fun v(p: Int) = (c[p] * 255f + 0.5f).toInt().coerceIn(0, 255)
+        (0xFF shl 24) or (v(0) shl 16) or (v(1) shl 8) or v(2)
+    }
+    return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+}
+
+/** One round of a plain blur, sideways and then downwards; three of them look like a soft one. */
+private fun soften(p: FloatArray, w: Int, h: Int, r: Int = 4) {
+    val t = FloatArray(p.size)
+    for (y in 0 until h) for (x in 0 until w) { var s = 0f; for (d in -r..r) s += p[y * w + (x + d).coerceIn(0, w - 1)]; t[y * w + x] = s / (2 * r + 1) }
+    for (y in 0 until h) for (x in 0 until w) { var s = 0f; for (d in -r..r) s += t[(y + d).coerceIn(0, h - 1) * w + x]; p[y * w + x] = s / (2 * r + 1) }
 }
 
 /**
@@ -253,7 +329,7 @@ fun FireGameWords(
  * same size for every game, with or without details ([FireLogoSpec.UPRIGHT_COVER] of the width); only on a screen too short for the
  * cover and all the text it is smaller, and then for every game. The buttons (Play as wide as it gets, the star, the
  * menu) are near the thumb, at the same height as in Showcase. A cover carries the game's logo already, so [logoBox] is
- * only drawn without one. Behind it goes the picture as everywhere else, blurred and toned down (FireBackdrop, not clear).
+ * only drawn without one. Behind it goes the picture as everywhere else, blurred and toned down (FireBackdrop).
  *
  * [cover] fills what it is given. [logoBox] gets the width and height of the logo box: a [FireLogoBox] with center = true.
  */

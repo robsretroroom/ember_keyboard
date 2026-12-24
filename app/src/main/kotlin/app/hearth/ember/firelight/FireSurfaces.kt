@@ -39,29 +39,27 @@ fun Modifier.fireSolid(pal: FirePal, shape: Shape): Modifier =
  * screen.
  *
  * [art] is drawn as given. Blur it before, the way Hearth does: Coil's BlurTransformation with the Background blur
- * setting (0 to 30), never Modifier.blur, which left dark bands and edges on some devices. Pass 0 on a game's own page
- * held sideways, which shows its picture sharp.
+ * setting (0 to 30), never Modifier.blur, which left dark bands and edges on some devices. A game's own page held
+ * sideways passes none: its sharp picture is a FireBanner on top.
  */
 @Composable
 fun FireBackdrop(
     pal: FirePal,
     modifier: Modifier = Modifier,
     art: (@Composable BoxScope.() -> Unit)? = null,
-    /** A game's own page held sideways: [art] keeps its colours, without the dark top and the warm light. The page tones it down itself, only behind its words (FireSidewaysVeil). */
-    clear: Boolean = false,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(modifier.fillMaxSize().background(pal.bg)) {
         if (art != null) {
             Box(Modifier.fillMaxSize()) { art() }
             // the top of the artwork darkens, so the header always reads
-            if (!clear) Box(
+            Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(0f to pal.bg.copy(alpha = 0.85f), 0.4f to Color.Transparent),
                 ),
             )
         }
-        if (pal.warmth > 0f && !(clear && art != null)) {
+        if (pal.warmth > 0f) {
             Box(
                 Modifier.fillMaxSize().drawBehind {
                     val w = size.width
