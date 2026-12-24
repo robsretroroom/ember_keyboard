@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -182,7 +184,9 @@ data class FireLicence(val name: String, val licence: String, val owner: String,
 
 /**
  * The licences page: the list at the left, the full text of the focused one at the right (solid, so long text reads
- * well), R1 scrolls the text. [focused] is the focused licence; [rowModifier] wires the app's focus.
+ * well). [focused] is the focused licence; [rowModifier] wires the app's focus. [textScroll] is the app's: L1 and R1
+ * scroll the text with it (the app moves it, the kit only shows it). [sub] is the line beside the title; [onBack], where
+ * the app passes it, puts a back button before the title for a finger (it never takes the controller's focus).
  */
 @Composable
 fun FireLicences(
@@ -195,10 +199,16 @@ fun FireLicences(
     animate: Boolean = true,
     headerRight: @Composable () -> Unit = {},
     rowModifier: (Int) -> Modifier = { Modifier },
-    hints: List<FireHint> = listOf(FireHint("A", "Open"), FireHint("R1", "Scroll"), FireHint("B", "Back")),
+    hints: List<FireHint> = listOf(FireHint("A", "Open"), FireHint("L1/R1", "Scroll"), FireHint("B", "Back")),
+    sub: String = "Settings \u00B7 System",
+    textScroll: ScrollState = rememberScrollState(),
+    onBack: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader(side = side, right = { headerRight() }) { FireBrand(app, "Licences", pal, sub = "Settings \u00B7 System") }
+        FireHeader(side = side, right = { headerRight() }) {
+            if (onBack != null) FireIconButton(FireIcons.back, "Back", pal, focused = false, Modifier.focusProperties { canFocus = false }, animate = animate, onTap = onBack)
+            FireBrand(app, "Licences", pal, sub = sub)
+        }
         Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             Column(
                 Modifier.weight(1f).fillMaxHeight().fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(8.dp).verticalScroll(rememberScrollState()),
@@ -216,7 +226,7 @@ fun FireLicences(
                 ) {
                     BasicText(l.name, style = fireTitle(FireType.CARD_TITLE, pal.text))
                     BasicText(l.owner, style = fireText(FireType.SMALL, pal.sub))
-                    BasicText(l.text, Modifier.weight(1f).verticalScroll(rememberScrollState()), style = fireText(14.sp, pal.text.copy(alpha = 0.92f), FontWeight.Normal).copy(lineHeight = 23.sp))
+                    BasicText(l.text, Modifier.weight(1f).verticalScroll(textScroll), style = fireText(14.sp, pal.text.copy(alpha = 0.92f), FontWeight.Normal).copy(lineHeight = 23.sp))
                 }
             }
         }

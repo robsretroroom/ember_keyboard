@@ -522,7 +522,10 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
   Select pills), outlined and see-through; a pressed button fills `focusFill`. Shown only on touch.
 - **Ember's layers:** the same key grid on every layer; the layer tabs in the top row, a lit ember on the active one.
 - **Update:** a dialog with the new and the current version, three short lines of what changed, Later and Update.
-- **Licences:** a settings page under System, list rows, one per licence.
+- **Licences:** a settings page under System, list rows, one per licence: every app uses the kit's `FireLicences`, no
+  screen of its own. L1 and R1 scroll the text (the app moves `textScroll`), `sub` is the line beside the title, and
+  `onBack` adds a back button for a finger that never takes the controller's focus. Each licence is listed with its real
+  name and text; nothing is guessed. An app that downloads cores lists each core with its own licence.
 - **Crash:** the error layout with Restart and Copy details. Nothing is sent anywhere.
 
 ## The Hearth folder
