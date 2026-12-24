@@ -126,6 +126,8 @@ object FireIconTileSpec {
  * picture always keeps its own background; focused, only the bar turns to the colour of focus. A one-colour icon in the
  * bar ([leading]) flips with the text (see [fireLightOutline]), a coloured one stays as it is. Give the tile its whole
  * height in [modifier]; the bar takes its part of it. A name that is too long scrolls by. Grow focus.
+ * [picked] makes it a choice among tiles (Cauldron's button styles): the name and [sub] stand at the left, and the chosen
+ * tile has a lit ember at the right end of the bar, as the current choice in a picker; null keeps the bar as it was (centred).
  */
 @Composable
 fun FireIconTile(
@@ -138,9 +140,11 @@ fun FireIconTile(
     animate: Boolean = true,
     onTap: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
+    picked: Boolean? = null,
     picture: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
+    val start = leading != null || picked != null
     Column(
         modifier
             .fireFocus(focused, FireFocusKind.Grow, radius, pal, animate, seeThrough = true)
@@ -154,12 +158,12 @@ fun FireIconTile(
                 .fillMaxWidth()
                 .height(if (sub != null) FireIconTileSpec.BAR_TWO else FireIconTileSpec.BAR)
                 .fireFocusFill(focused, pal, RectangleShape, animate, Modifier.background(pal.text.copy(alpha = FireIconTileSpec.BAR_SHADE)))
-                .padding(horizontal = if (leading != null) 12.dp else 8.dp),
-            horizontalArrangement = if (leading != null) Arrangement.spacedBy(10.dp) else Arrangement.Center,
+                .padding(horizontal = if (start) 12.dp else 8.dp),
+            horizontalArrangement = if (start) Arrangement.spacedBy(10.dp) else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()
-            Column(if (leading != null) Modifier.weight(1f) else Modifier) {
+            Column(if (start) Modifier.weight(1f) else Modifier) {
                 BasicText(
                     label, Modifier.fireLongName(focused, animate),
                     style = fireText(if (sub != null) FireType.BODY else FireType.SMALL, fireInk(focused, pal.onFocus, pal.text, animate), if (sub != null) FontWeight.SemiBold else FontWeight.Medium),
@@ -167,6 +171,7 @@ fun FireIconTile(
                 )
                 if (sub != null) BasicText(sub, style = fireText(FireType.CAPS, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (picked == true) FireEmberDot(true, pal)
         }
     }
 }

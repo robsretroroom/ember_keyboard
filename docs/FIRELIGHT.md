@@ -529,7 +529,7 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Permissions:** first our own dialog says why (Not now, Continue), then Android asks. When the answer is no, the
   setting shows a coal and "Allow in Android settings".
 - **On-screen controls (Cauldron):** shown only on touch, in one of three styles, one setting for all games (Settings ›
-  Controls › On-screen › "Button style", three tiles with previews; in the pause menu's Controls page a row with the
+  Controls › On-screen › "Button style", three `FireIconTile`s with previews, the name and a line under it at the left and a lit ember on the chosen one (`picked`), as in pickers; in the pause menu's Controls page a row with the
   usual choice dialog). The style changes only the look, never the positions or sizes set in the layout editor.
   - **Glass** (the default): dark warm glass, a soft edge, cream letters.
   - **Hint keys:** the hint bar's light keys with dark letters; a stick's base lighter than its knob.
