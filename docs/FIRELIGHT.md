@@ -38,7 +38,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireButtons.kt` | `FireButton` (Glass, Solid, Quiet, Accent for a dialog's main action, Primary for a page's main action), `FireIconButton`, `FireRow`. |
 | `FireKeys.kt` | Hearth's key rows and sizes, `FireKey`. |
 | `FireDialog.kt` | `FireScrim`, `FireDialogCard`. |
-| `FireStates.kt` | `FireLoadingLine`, `FireMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
+| `FireStates.kt` | `FireLoadingLine`, `FireMessage`, `FireKeyMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
 | `FireMenus.kt` | `FireMenuPanel` (Start menu) with `FireMenuScrim` behind it, `FirePopupMenu` (the small menu next to an item). |
 | `FireSetup.kt` | `FireSetupFrame`, `FireOptionCard`, `fireSetupFlame`. |
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
@@ -496,6 +496,11 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Messages at the bottom:** one line on a solid pill, centred, 12 above the hint bar, 3 seconds, never takes focus,
   only one at a time (a new one replaces the old). A lit ember for done, a coal for failed. One that says what to do may
   stay for 5 seconds. Never show one right before another app takes over the screen: nobody can read it.
+- **A message to finish a step** (`FireKeyMessage`): the same pill with the accent ring and the focus glow round it, and
+  the button drawn inside the text as the hint bar's light key, compact. One line, centred, 12 above the hint bar, never
+  takes focus. Cauldron uses it for closing: B always goes back one step; only on the library (or the setup's first step
+  at the very first start) the first B shows "Press [B] again to close Cauldron", and a second B within 3 seconds closes
+  it; on touch the words alone, "Swipe back again to close Cauldron". Home and Return to Hearth leave without it.
 - **Loading:** a 3 high accent line under the header. A whole-screen load shows the app's logo in `markDim` with
   "Loading…". No spinners.
 - **Empty screens:** centred: the logo in `markDim`, a serif title, one sentence, one button that fixes it (it takes
@@ -523,8 +528,20 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
   finishes.
 - **Permissions:** first our own dialog says why (Not now, Continue), then Android asks. When the answer is no, the
   setting shows a coal and "Allow in Android settings".
-- **On-screen controls (Cauldron):** the hint keys' letters and shapes (round face buttons, pill shoulders, Start and
-  Select pills), outlined and see-through; a pressed button fills `focusFill`. Shown only on touch.
+- **On-screen controls (Cauldron):** shown only on touch, in one of three styles, one setting for all games (Settings ›
+  Controls › On-screen › "Button style", three tiles with previews; in the pause menu's Controls page a row with the
+  usual choice dialog). The style changes only the look, never the positions or sizes set in the layout editor.
+  - **Glass** (the default): dark warm glass, a soft edge, cream letters.
+  - **Hint keys:** the hint bar's light keys with dark letters; a stick's base lighter than its knob.
+  - **Outlined:** an even 2.5 line, see-through.
+
+  The shapes are the same in all three: round face buttons (letters, numbers, roman numerals or the PlayStation
+  shapes; layouts of 1, 2, 3, 4 and 6), pills for shoulders and triggers (L, R, L1, L2, R1, R2, Z, X1, X2, OPT 1, OPT 2,
+  DIFF.A, DIFF.B), labelled pills for Select, Start and Reset, Coin with its icon, a round pause-menu button, a rounded
+  D-pad with arrows whose pressed arm lights up, sticks as base and knob, N64's C-buttons as four small arrow buttons
+  round a C, and round icon buttons (`FireIcons`) for the extras (microphone, close screen, keyboard). Pressed: cream
+  (`focusFill`) with the focus glow in Glass and Outlined; dark brown with cream letters and the same glow in Hint keys,
+  as the focus on the Light theme.
 - **Ember's layers:** the same key grid on every layer; the layer tabs in the top row, a lit ember on the active one.
 - **Update:** a dialog with the new and the current version, three short lines of what changed, Later and Update.
 - **Licences:** two forms. An app with only its own licences shows them as Hearth does: one dialog 640 wide with the

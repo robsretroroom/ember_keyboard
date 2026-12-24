@@ -85,6 +85,32 @@ fun FireMessage(text: String, pal: FirePal, modifier: Modifier = Modifier, ok: B
     }
 }
 
+/**
+ * A message that stands out, for a step the person has to finish themselves ("Press B again to close Cauldron"): one
+ * line on the solid pill, with the accent ring and the focus glow round it, and [key] drawn inside the text as the hint
+ * bar's light key in its compact size, between [before] and [after]. On touch the app passes no [key] and the words
+ * alone ("Swipe back again to close Cauldron"). It never takes focus; the app shows it 12 above the hint bar and takes it
+ * away after its time (3 seconds for closing). Leave FireSpec.REACH of room round it for the glow.
+ */
+@Composable
+fun FireKeyMessage(before: String, pal: FirePal, modifier: Modifier = Modifier, key: String? = null, after: String = "") {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier
+            .height(FireMessageSpec.HEIGHT)
+            .fireFocus(true, FireFocusKind.Grow, FireMessageSpec.HEIGHT / 2, pal, animate = false)
+            .fireSolid(pal, shape)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (before.isNotEmpty()) BasicText(before, style = fireText(FireType.BODY, pal.text), maxLines = 1)
+        if (key != null) FireHintKey(key, pal, size = FireSpec.HINT_KEY_COMPACT)
+        if (after.isNotEmpty()) BasicText(after, style = fireText(FireType.BODY, pal.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** The coal of an error screen. */
 @Composable
 fun FireCoal(pal: FirePal, modifier: Modifier = Modifier) = FireEmberDot(false, pal, modifier, size = 22.dp)
