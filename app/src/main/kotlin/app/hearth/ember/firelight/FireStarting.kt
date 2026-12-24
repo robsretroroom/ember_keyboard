@@ -18,10 +18,12 @@ import androidx.compose.ui.unit.sp
 // Firelight kit, part 24 of 25: the Starting screen of the handover from Hearth to Cauldron. Same file in all four
 // apps, see FireSpec.kt. Hearth's and Cauldron's are laid out exactly the same on the same background, so when
 // Cauldron opens nothing moves: only the logo changes, and Cauldron's loading line appears in the free room.
-// Cauldron passes its moving logo as [mark] (Hearth's flame at first, then its pot).
+// Cauldron passes its moving logo as [mark] (Hearth's flame at first, then its pot). [loading] true shows the line with a
+// moving light and no fill level (FireLoadingLine), for when nobody knows how far loading is; [progress] fills it to a
+// known amount instead. Neither: no line (Hearth's side).
 
 @Composable
-fun FireStarting(app: FireApp, title: String, pal: FirePal, modifier: Modifier = Modifier, progress: Float? = null, mark: (@Composable () -> Unit)? = null) {
+fun FireStarting(app: FireApp, title: String, pal: FirePal, modifier: Modifier = Modifier, progress: Float? = null, mark: (@Composable () -> Unit)? = null, loading: Boolean = false, animate: Boolean = true) {
     FireBackdrop(pal, modifier) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
             // an app's own moving logo takes exactly the same room, so the words stay where they are; it may draw beyond it
@@ -30,6 +32,7 @@ fun FireStarting(app: FireApp, title: String, pal: FirePal, modifier: Modifier =
             BasicText(title, style = fireTitle(30.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
                 if (progress != null) FireBarTrack(progress, pal, pal.text.copy(alpha = 0.14f), Modifier.width(220.dp), height = 4.dp)
+                else if (loading) FireLoadingLine(pal, Modifier.width(220.dp), animate = animate)
             }
         }
     }

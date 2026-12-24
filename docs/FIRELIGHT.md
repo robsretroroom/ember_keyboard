@@ -379,7 +379,8 @@ settings.
   the logo 210 wide, the name 32 in the serif, "by Rob's Retro Room" 12 under it, the same fade in and out. Each app
   keeps its own logo animation inside that frame. A tap skips it; without animations it is not shown.
 - **Handover:** Hearth's and Cauldron's Starting screens are laid out the same on the same background; only the logo
-  changes, and Cauldron's loading line appears under it. Cauldron passes its moving logo to `FireStarting` as `mark`, in
+  changes, and Cauldron's loading line appears under it: `loading = true`, a line with a light moving along it and no
+  fill level, because cores and games don't report how far they are (never a made-up fill); a plain line without animations. Cauldron passes its moving logo to `FireStarting` as `mark`, in
   both places it shows the screen (while it finds the game, and while the game loads). Hearth sends along what it needs, so
   Cauldron doesn't have to ask or guess: `title` (the game's name as Hearth shows it), `hearthMode` (`light`, `dark` or
   `amoled`) and `hearthAccentBase` (`#AARRGGBB`), from which `firePal(mode, accent)` gives the very same colours, and
