@@ -138,7 +138,8 @@ private fun Frame(
     val fp = LocalFire.current
     // a part opened from the settings stays in the settings: their header, no setup panel (it would hold only the logo)
     if (a.fromSettings) Column(Modifier.fillMaxSize()) {
-        FireHeader(side = 28.dp) { FireBrand(FireApp.Ember, "Settings", fp, sub = "Ember \u00B7 ${settingsPart(step)}") }
+        // the settings' header: back to the settings (not on the confirm step, where A and B are answers)
+        FireHeader(side = 28.dp) { EmberTitle(settingsPart(step), "Settings", canFocus = step != SetupStep.CONFIRM) { a.onBackPressedDispatcher.onBackPressed() } }
         EmberSetupFrame(fp, emptyList(), 0, title, Modifier.weight(1f), text = text, picture = picture, panel = false, buttonsBeside = buttonsBeside, content = content, buttons = buttons)
     } else EmberSetupFrame(
         fp, SETUP_STEPS, setupIndex(step), title,

@@ -16,6 +16,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.key.type
@@ -166,6 +167,30 @@ fun FocusBox(
     }
 }
 
+/**
+ * A screen's title as Hearth's header has it (the kit's [FireScreenTitle]): the round back button, [title] in the serif
+ * and [sub] beside it. The back button is a focus stop as in Hearth (A on it goes back, as B does); [canFocus] false
+ * keeps the controller off it (while a page is swapped, or where A and B are answers).
+ */
+@Composable
+fun EmberTitle(title: String, sub: String?, canFocus: Boolean = true, onBack: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    FireScreenTitle(
+        title, LocalFire.current, sub = sub, onBack = onBack, backFocused = focused, animate = LocalAnim.current,
+        backModifier = Modifier
+            .focusProperties { this.canFocus = canFocus }
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent { e ->
+                // the confirm button arrives as the centre of the D-pad (SettingsActivity.dispatchKeyEvent)
+                if (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter) {
+                    if (e.type == KeyEventType.KeyUp) onBack()
+                    true
+                } else false
+            }
+            .focusable(),
+    )
+}
+
 /** A button: the kit's pill ([FireButton]); [primary] is the page's main action. Ember's FocusBox keeps its focus and click. */
 @Composable
 fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, canFocus: Boolean = true, onClick: () -> Unit) {
@@ -298,10 +323,14 @@ private fun SettingsScreen(a: SettingsActivity) {
         Column(Modifier.fillMaxSize()) {
             val fp = LocalFire.current
             val page = a.tab.coerceIn(0, settingsCards.lastIndex)
-            FireHeader(side = side, right = {
-                // settings save as they change, so leaving is only "Done"; shut while a page is swapped
-                Pill("Done", primary = true, canFocus = !a.parking) { a.finish() }
-            }) { FireBrand(FireApp.Ember, "Settings", fp, sub = if (a.detail) "Ember \u00B7 ${settingsCards[page].title}" else "Ember") }
+            // Hearth's header (the kit's FireScreenTitle): the back button, a focus stop as Hearth's, then "Settings" on the
+            // cards, the page's name with "Settings" beside it on a page. No clock: Ember keeps Android's status bar.
+            // The back button is shut while a page is swapped, so the focus can't land on it on the way.
+            FireHeader(side = side) {
+                EmberTitle(if (a.detail) settingsCards[page].title else "Settings", if (a.detail) "Settings" else null, canFocus = !a.parking) {
+                    a.onBackPressedDispatcher.onBackPressed()
+                }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 // the unseen place for the focus while a page is swapped (see SettingsActivity.parkFocus); in this box it takes no room
                 Box(Modifier.size(1.dp).focusProperties { canFocus = a.parking }.focusRequester(a.focusPark).focusable())
@@ -316,10 +345,9 @@ private fun SettingsScreen(a: SettingsActivity) {
             val pages = { a.parkFocus(); a.tab = (page + 1) % settingsCards.size; a.detail = true }
             HintBar(
                 listOf(
-                    hint(l.letter(Pad.CONFIRM), if (a.detail) "Choose" else "Open"),
+                    hint(l.letter(Pad.CONFIRM), if (a.detail) "Select" else "Open"),
                     hint(l.letter(Pad.BACK), "Back") { a.onBackPressedDispatcher.onBackPressed() },
                     hint("L1/R1", "Page", pages),
-                    hint("Start", "Done") { a.finish() },
                 ),
                 side,
             )
@@ -333,7 +361,7 @@ private fun SettingsHome(a: SettingsActivity, page: Int, side: Dp, width: Dp) {
     val fp = LocalFire.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    val columns = if (width >= 800.dp) 3 else 2
+    val columns = if (width >= FireSettingsHomeSpec.WIDE) 3 else 2
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = FireSpec.EDGE),
         verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
@@ -342,7 +370,7 @@ private fun SettingsHome(a: SettingsActivity, page: Int, side: Dp, width: Dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                 row.forEach { i ->
                     FocusBox(
-                        { a.parkFocus(); a.tab = i; a.detail = true }, Modifier.weight(1f).height(138.dp), RoundedCornerShape(FireSpec.TILE_RADIUS),
+                        { a.parkFocus(); a.tab = i; a.detail = true }, Modifier.weight(1f).height(FireSettingsHomeSpec.CARD_HEIGHT), RoundedCornerShape(FireSpec.TILE_RADIUS),
                         focusRequester = if (i == page) first else null, plain = true,
                     ) {
                         FireCard(settingsCards[i], fp, LocalItemFocused.current, Modifier.fillMaxSize(), LocalAnim.current)
@@ -369,8 +397,8 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
         Row(Modifier.fillMaxWidth().padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FireHintKey("L1", fp, dim = true, onTap = { go(-1) }, size = FireSpec.HINT_KEY_COMPACT)
             Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(tabs)) {
-                FireTabs(fireSettingsTabs(EmberSettingsCards), fireSettingsTabIndex(page), fp, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { t ->
-                    val target = if (t < 3) t else t - 1
+                FireTabs(fireSettingsTabs(EmberSettingsCards), fireSettingsTabIndex(page, EmberSettingsCards.size), fp, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { t ->
+                    val target = if (t < EmberSettingsCards.size) t else t - 1
                     Modifier.pointerInput(target) { detectTapGestures { a.parkFocus(); a.tab = target } }
                 })
             }

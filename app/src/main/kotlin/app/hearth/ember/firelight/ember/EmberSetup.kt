@@ -33,6 +33,10 @@ import app.hearth.ember.firelight.FirePal
 import app.hearth.ember.firelight.FireSetupSpec
 import app.hearth.ember.firelight.FireSpec
 import app.hearth.ember.firelight.FireType
+import app.hearth.ember.firelight.fireSetupFlame
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import app.hearth.ember.firelight.fireCaps
 import app.hearth.ember.firelight.fireGlass
 import app.hearth.ember.firelight.fireSolid
@@ -63,6 +67,9 @@ fun EmberSetupFrame(
     content: @Composable ColumnScope.() -> Unit = {},
     buttons: @Composable RowScope.() -> Unit = {},
 ) {
+    // the logo grows with the steps as Hearth's does (the kit's fireSetupFlame): Ember's two sparks fly off one after the other
+    val anim = LocalAnim.current
+    val flame by animateFloatAsState(if (steps.isEmpty()) 1f else fireSetupFlame(step, steps.size), tween(if (anim) 500 else 0), label = "setupFlame")
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val roomy = maxHeight >= 600.dp
@@ -83,7 +90,7 @@ fun EmberSetupFrame(
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FireMark(FireApp.Ember, pal, 124.dp)
+                FireMark(FireApp.Ember, pal, 124.dp, flame = flame)
                 if (steps.isNotEmpty()) StepList(steps, step, pal)
             }
             Column(
@@ -106,7 +113,7 @@ fun EmberSetupFrame(
             }
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (panel) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FireMark(FireApp.Ember, pal, 40.dp, label = null)
+                FireMark(FireApp.Ember, pal, 40.dp, flame = flame, label = null)
                 if (steps.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     steps.indices.forEach { i -> FireEmberDot(i <= step, pal, size = if (i == step) 10.dp else 8.dp, strong = i == step) }
                 }
