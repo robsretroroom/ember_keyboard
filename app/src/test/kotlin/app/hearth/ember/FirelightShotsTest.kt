@@ -172,8 +172,9 @@ class FirelightShotsTest {
      * says otherwise), [then] runs on the open screen. Fixed data, and six seconds of waiting, so the picture stays the same.
      */
     private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, then: (app.hearth.ember.SettingsActivity) -> Unit = {}) {
-        val app = org.robolectric.RuntimeEnvironment.getApplication()
-        app.hearth.ember.Prefs(app).apply { setupDone = true; prefs(this) }
+        // not called "app": that name would hide the package app.hearth.ember
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
         val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java).setup().get()
         val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         looper.idleFor(java.time.Duration.ofSeconds(1))
