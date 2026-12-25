@@ -68,6 +68,8 @@ class SettingsActivity : ComponentActivity() {
             fromSettings = savedInstanceState.getBoolean("fromSettings")
             tab = savedInstanceState.getInt("tab")
             detail = savedInstanceState.getBoolean("detail")
+            settingsAnyway = savedInstanceState.getBoolean("settingsAnyway")
+            licences = savedInstanceState.getBoolean("licences")
         } else if (!prefs.setupDone) step = SetupStep.WELCOME
         HearthTheme.addListener(hearthChanged)
         refresh()
@@ -83,6 +85,9 @@ class SettingsActivity : ComponentActivity() {
         outState.putBoolean("fromSettings", fromSettings)
         outState.putInt("tab", tab)
         outState.putBoolean("detail", detail)
+        outState.putBoolean("settingsAnyway", settingsAnyway)
+        // a turn of the screen keeps the Licences pop-up open
+        outState.putBoolean("licences", licences)
     }
 
     override fun onResume() {
@@ -188,13 +193,6 @@ class SettingsActivity : ComponentActivity() {
         fromSettings = false
         step = null
         refresh()
-    }
-
-    /** For the pictures of the setup (FirelightShotsTest): shows [to] as the setup would, with Welcome behind it. */
-    internal fun jumpTo(to: SetupStep) {
-        trail = listOf(SetupStep.WELCOME)
-        fromSettings = false
-        step = to
     }
 
     fun openFromSettings(part: SetupStep) {

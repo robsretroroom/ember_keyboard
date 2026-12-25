@@ -168,43 +168,42 @@ class FirelightShotsTest {
     @Test fun realSettings() = real("real_settings", app.hearth.ember.SettingsActivity::class.java)
 
     /**
-     * Ember's own settings screen in a state: [prefs] is set before the screen opens (the setup counts as done unless it
-     * says otherwise), [then] runs on the open screen. Fixed data, and six seconds of waiting, so the picture stays the same.
+     * Ember's own settings screen in a state. [prefs] is set before the screen opens (the setup counts as done unless it
+     * says otherwise); [state] is the screen's saved state, so it opens straight in that state, as after a turn of the
+     * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "licences".
      */
-    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, then: (app.hearth.ember.SettingsActivity) -> Unit = {}) {
+    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, state: android.os.Bundle.() -> Unit = {}) {
         // not called "app": that name would hide the package app.hearth.ember
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
-        val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java).setup().get()
-        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-        looper.idleFor(java.time.Duration.ofSeconds(1))
-        then(a)
-        // the changes are made outside a composition: hand them to Compose, then let it draw a few frames
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        repeat(6) {
-            looper.idleFor(java.time.Duration.ofSeconds(1))
-            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        }
+        val saved = android.os.Bundle().apply { putInt("step", -1); state() }
+        val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java)
+            .create(saved).start().postCreate(saved).resume().visible().get()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
         a.window.decorView.captureRoboImage("build/screens/$name.png")
     }
 
+    private fun page(n: Int): android.os.Bundle.() -> Unit = { putInt("tab", n); putBoolean("detail", true) }
+
     // the settings: the cards, and each page behind them
-    @Test fun realSettingsHome() = realEmber("real_settings_home") { it.settingsAnyway = true }
+    @Test fun realSettingsHome() = realEmber("real_settings_home") { putBoolean("settingsAnyway", true) }
     // in the test Ember is neither on nor chosen, so the settings first show "Ember is turned off"
     @Test fun realNotYourKeyboard() = realEmber("real_not_your_keyboard")
-    @Test fun realSetTyping() = realEmber("real_set_typing") { it.tab = 0; it.detail = true }
-    @Test fun realSetTry() = realEmber("real_set_try") { it.tab = 1; it.detail = true }
-    @Test fun realSetHearth() = realEmber("real_set_hearth") { it.tab = 2; it.detail = true }
-    @Test fun realSetLook() = realEmber("real_set_look") { it.tab = 3; it.detail = true }
-    @Test fun realSetControls() = realEmber("real_set_controls") { it.tab = 4; it.detail = true }
-    @Test fun realSetSystem() = realEmber("real_set_system") { it.tab = 5; it.detail = true }
+    @Test fun realSetTyping() = realEmber("real_set_typing", state = page(0))
+    @Test fun realSetTry() = realEmber("real_set_try", state = page(1))
+    @Test fun realSetHearth() = realEmber("real_set_hearth", state = page(2))
+    @Test fun realSetLook() = realEmber("real_set_look", state = page(3))
+    @Test fun realSetControls() = realEmber("real_set_controls", state = page(4))
+    @Test fun realSetSystem() = realEmber("real_set_system", state = page(5))
 
     // the licences over the System page
-    @Test fun realLicences() = realEmber("real_licences") { it.tab = 5; it.detail = true; it.licences = true }
+    @Test fun realLicences() = realEmber("real_licences") { page(5)(this); putBoolean("licences", true) }
 
-    // the setup, step by step (a first start: the setup is not done yet)
-    private fun realSetup(name: String, step: app.hearth.ember.SetupStep) =
-        realEmber(name, prefs = { it.setupDone = false }) { if (step != app.hearth.ember.SetupStep.WELCOME) it.jumpTo(step) }
+    // the setup, step by step (a first start: the setup is not done yet), with Welcome behind each step
+    private fun realSetup(name: String, step: app.hearth.ember.SetupStep) = realEmber(name, prefs = { it.setupDone = false }) {
+        putInt("step", step.ordinal)
+        if (step != app.hearth.ember.SetupStep.WELCOME) putIntArray("trail", intArrayOf(app.hearth.ember.SetupStep.WELCOME.ordinal))
+    }
     @Test fun realSetupWelcome() = realSetup("real_setup_welcome", app.hearth.ember.SetupStep.WELCOME)
     @Test fun realSetupTurnOn() = realSetup("real_setup_turn_on", app.hearth.ember.SetupStep.TURN_ON)
     @Test fun realSetupLayout() = realSetup("real_setup_layout", app.hearth.ember.SetupStep.LAYOUT)
@@ -213,22 +212,23 @@ class FirelightShotsTest {
     @Test fun realSetupLetter() = realSetup("real_setup_letter", app.hearth.ember.SetupStep.LETTER)
     @Test fun realSetupTry() = realSetup("real_setup_try", app.hearth.ember.SetupStep.TRY)
     @Test fun realSetupReady() = realSetup("real_setup_ready", app.hearth.ember.SetupStep.READY)
+
     // the tour: the veil round the whole handheld drawing, then round the whole keyboard
     @Test fun realTourType() = realSetup("real_tour_type", app.hearth.ember.SetupStep.TOUR_TYPE)
     @Test fun realTourShortcuts() = realSetup("real_tour_shortcuts", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
     @Test fun realTourEdit() = realSetup("real_tour_edit", app.hearth.ember.SetupStep.TOUR_EDIT)
+
+    // the same on a handheld's own screen (Retroid Pocket G2, about 830 by 467), where Ember is really used
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSettingsHomeHandheld() = realEmber("real_settings_home_handheld") { putBoolean("settingsAnyway", true) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookHandheld() = realEmber("real_set_look_handheld", state = page(3))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupTurnOnHandheld() = realSetup("real_setup_turn_on_handheld", app.hearth.ember.SetupStep.TURN_ON)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupLetterHandheld() = realSetup("real_setup_letter_handheld", app.hearth.ember.SetupStep.LETTER)
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realTourTypeHandheld() = realSetup("real_tour_type_handheld", app.hearth.ember.SetupStep.TOUR_TYPE)
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realTourEditHandheld() = realSetup("real_tour_edit_handheld", app.hearth.ember.SetupStep.TOUR_EDIT)
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realSetupLetterHandheld() = realSetup("real_setup_letter_handheld", app.hearth.ember.SetupStep.LETTER)
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realSetupTurnOnHandheld() = realSetup("real_setup_turn_on_handheld", app.hearth.ember.SetupStep.TURN_ON)
-
-    // the same on a handheld's own screen (Retroid Pocket G2, about 830 by 467), where Ember is really used
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realSettingsHomeHandheld() = realEmber("real_settings_home_handheld") { it.settingsAnyway = true }
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realSetLookHandheld() = realEmber("real_set_look_handheld") { it.tab = 3; it.detail = true }
 }
