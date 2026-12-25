@@ -28,6 +28,12 @@ import androidx.compose.ui.unit.Dp
 enum class FireApp { Hearth, Cauldron, Ember, Wildfire }
 
 /**
+ * The palette for a logo that stands on the cream of focus (a focused card, row or button): the logo turns dark like the
+ * text, its quiet parts like the second line, and its gaps take the focus colour. Pass it to [FireMark] there.
+ */
+fun FirePal.markOnFocus(): FirePal = copy(mark = onFocus, markDim = onFocusSub, markCut = focusFill)
+
+/**
  * The logo of [app], [size] wide and high. [flame] scales the flame of Hearth's and Cauldron's logos from 0 (cold) to 1
  * (the logo); setup grows it step by step. [label] is read by screen readers; null when the name stands beside it.
  */

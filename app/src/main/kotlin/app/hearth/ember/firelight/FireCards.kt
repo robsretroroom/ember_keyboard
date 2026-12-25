@@ -24,7 +24,11 @@ import androidx.compose.ui.unit.dp
 // A card opens its pages; L1 and R1 switch between them. Sounds, vibration and animations are under Look and sound.
 
 /** One settings card: [icon] from FireIcons, a serif title, what is inside, and an optional [badge] with a lit ember ("Update"). */
-data class FireCardSpec(val icon: List<String>, val title: String, val sub: String, val badge: String? = null)
+/**
+ * One settings card. [mark], where the app passes it, shows that app's own logo ([FireMark]) in place of the line
+ * [icon], as on the "Hearth" card of the other apps; it turns dark with the text on focus.
+ */
+data class FireCardSpec(val icon: List<String>, val title: String, val sub: String, val badge: String? = null, val mark: FireApp? = null)
 
 /** The bottom row, the same in all four apps. */
 val FireSettingsBottomRow = listOf(
@@ -45,7 +49,8 @@ fun FireCard(spec: FireCardSpec, pal: FirePal, focused: Boolean, modifier: Modif
             .padding(22.dp),
     ) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            FireIcon(spec.icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 28.dp)
+            if (spec.mark != null) FireMark(spec.mark, if (focused) pal.markOnFocus() else pal, 28.dp, label = null)
+            else FireIcon(spec.icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 28.dp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BasicText(spec.title, style = fireTitle(FireType.CARD_TITLE, fireInk(focused, pal.onFocus, pal.text, animate)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicText(spec.sub, style = fireText(FireType.BODY, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
