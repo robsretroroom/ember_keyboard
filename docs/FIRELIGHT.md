@@ -621,8 +621,9 @@ mute them; the app's own sounds setting does.
 - **Sound volume.** Every app that plays sounds has a "Sound volume" slider under its sounds setting, from 0 to 100 %,
   60 % at first (`FireSounds.DEFAULT_VOLUME`), set with `FireSounds.volume`. The volume keys set how loud everything is;
   the slider sets how loud the menu sounds are next to the games and videos, as on a console. At 0 % no sound plays.
-  Cauldron and Wildfire follow Hearth's value while Hearth is installed, as they follow its look; Ember's key sounds use
-  Ember's own slider.
+  Cauldron, Wildfire and Ember follow Hearth's value while Hearth is installed, as they follow its look. Ember has no
+  slider of its own: "Key click sound" turns its key sounds on or off, they play on the media volume like the others, as
+  loud as Hearth's Sound volume, or `FireSounds.DEFAULT_VOLUME` without Hearth.
   - *Handed over:* Hearth's theme provider (`content://<Hearth package>.theme/current`) has the column `soundVolume`, a
     whole number from 0 to 100, 60 at first. `FireSounds.volume = soundVolume / 100f`. `format` stays 1. Without the
     column (an older Hearth), use `FireSounds.DEFAULT_VOLUME`. Changes are announced like the look.
