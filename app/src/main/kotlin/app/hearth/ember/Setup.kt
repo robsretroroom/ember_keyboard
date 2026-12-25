@@ -163,8 +163,20 @@ private fun SetupHints(a: SettingsActivity, step: SetupStep) {
 @Composable
 private fun rememberFirst(): FocusRequester {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.ask() }
     return first
+}
+
+/**
+ * Asks for the focus until it is there. The frames lay their content out in a BoxWithConstraints, which composes it a
+ * moment later, during layout: a first request can come before the button exists, so it is asked again each frame, for
+ * up to half a second.
+ */
+private suspend fun FocusRequester.ask() {
+    repeat(30) {
+        if (runCatching { requestFocus() }.isSuccess) return
+        androidx.compose.runtime.withFrameNanos { }
+    }
 }
 
 // ---------------------------------------------------------------- turn on
@@ -184,7 +196,7 @@ private fun TurnOn(a: SettingsActivity) {
     val enabled = remember(a.tick) { a.enabled() }
     val selected = remember(a.tick) { a.selected() }
     val first = remember { FocusRequester() }
-    LaunchedEffect(enabled, selected) { runCatching { first.requestFocus() } }
+    LaunchedEffect(enabled, selected) { first.ask() }
     val text = if (!enabled) "Android asks you to do this once. It will warn that a keyboard can see what you type. Ember has no internet access, so nothing you type can leave your device."
     else "One more step. The next page opens by itself once Ember is your keyboard."
     Frame(a, SetupStep.TURN_ON, "Turn the keyboard on", text, content = {
@@ -536,7 +548,6 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         }
     }
     kb.look = a.look
-    kb.keySize = a.prefs.keySize
     val sample: @Composable (Modifier) -> Unit = { m ->
         Box(m.height(46.dp).fireSolid(fp, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
             Row {
@@ -550,6 +561,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
     BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
         // a screen with room has the tour card beside the field; a handheld's short screen the card in one row, so the keys stay clear
         val roomy = maxHeight >= 560.dp
+        kb.keySize = if (roomy) a.prefs.keySize else 0
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
                 sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
