@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0-rc2
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or 0.3.0-rc1 and keeps your settings.
+
+- Settings that Hearth sets ("Set in Hearth") are greyed but can still be reached with the controller, and every settings page scrolls all the way to its top and bottom.
+- Switching settings pages no longer lets the focus flash on Done first. The lists fade softly at their edges.
+- The setup's side panel has Hearth's size, and Back is a normal button again (except where A and B answer the question). Parts opened from the settings show the settings' header instead of an empty panel.
+- Try it stays above the keyboard while you type. Its tasks show a coal until done, then a lit ember, and the button says Skip until all four are done, then Next.
+- Key click sound plays Firelight's key sounds on the media volume, as loud as Hearth's Sound volume, or 60 % without Hearth.
+- With Android's "Remove animations" on, the tour shows each step at once.
+- Fixed: X on a clipboard entry that had just run out closed the keyboard.
+
 ## 0.3.0-rc1
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
