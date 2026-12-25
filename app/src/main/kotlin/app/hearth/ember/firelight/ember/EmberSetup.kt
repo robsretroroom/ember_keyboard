@@ -139,7 +139,7 @@ private fun StepList(steps: List<String>, step: Int, pal: FirePal) {
  * The same parts as [app.hearth.ember.firelight.FireTourCard] (solid, caps, embers, title), only in a row.
  */
 @Composable
-fun EmberTourStrip(title: String, step: Int, count: Int, pal: FirePal, modifier: Modifier = Modifier, buttons: @Composable RowScope.() -> Unit) {
+fun EmberTourStrip(title: String, step: Int, count: Int, pal: FirePal, modifier: Modifier = Modifier, text: String? = null, buttons: @Composable RowScope.() -> Unit) {
     Row(
         modifier.fillMaxWidth().fireSolidCard(pal).padding(horizontal = 22.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -150,6 +150,7 @@ fun EmberTourStrip(title: String, step: Int, count: Int, pal: FirePal, modifier:
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(count) { i -> FireEmberDot(i <= step, pal, size = 6.dp) } }
             }
             BasicText(title, style = fireTitle(24.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (text != null) BasicText(text, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 21.sp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
     }

@@ -179,7 +179,13 @@ class FirelightShotsTest {
         val saved = android.os.Bundle().apply { putInt("step", -1); state() }
         val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java)
             .create(saved).start().postCreate(saved).resume().visible().get()
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
+        // what is measured after the first frame (the tour's lit element) changes state: let Compose apply it and draw again
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        repeat(3) {
+            looper.idleFor(java.time.Duration.ofSeconds(2))
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            runCatching { rule.waitForIdle() }
+        }
         a.window.decorView.captureRoboImage("build/screens/$name.png")
     }
 

@@ -42,6 +42,24 @@ private class Shell(
             Color(0xFF0E1013), Color(0xFF1C1F25), Color(0xFF14161A), Color(0xFF22262D), Color(0xFF454B57), Color(0xFF3A3F49))
         val LIGHT = Shell(ramp(0xFF8E949E, 0xFFC3C8D0), Color(0xFFD6DAE1), Color(0xFFA9AFB9), Color(0xFF8E949E), Color(0xFFEDEFF3),
             Color(0xFF15181C), Color(0xFF30353D), Color(0xFFB7BCC5), Color(0xFF22262D), Color(0xFF454B57), Color(0xFF3A3F49))
+
+        /**
+         * Firelight: the same device in the warm colours of [fp], each mixed from its background and text (no colour of
+         * its own), so it follows the theme and the accent: dark on Dark and AMOLED, light with dark buttons on Light.
+         */
+        fun of(fp: app.hearth.ember.firelight.FirePal): Shell {
+            val bg = fp.bg
+            val ink = fp.text
+            fun mix(t: Float) = androidx.compose.ui.graphics.lerp(bg, ink, t)
+            fun deep(t: Float) = androidx.compose.ui.graphics.lerp(bg, Color.Black, t)
+            return if (fp.mode != app.hearth.ember.firelight.FireMode.Light) Shell(
+                (0..8).map { mix(0.07f + 0.13f * it / 8f) }, mix(0.17f), mix(0.32f), deep(0.25f), mix(0.32f),
+                deep(0.45f), mix(0.07f), deep(0.15f), mix(0.11f), mix(0.25f), mix(0.19f),
+            ) else Shell(
+                (0..8).map { mix(0.38f - 0.2f * it / 8f) }, mix(0.12f), mix(0.28f), mix(0.38f), mix(0.04f),
+                mix(0.92f), mix(0.80f), mix(0.24f), mix(0.86f), mix(0.70f), mix(0.76f),
+            )
+        }
     }
 }
 
@@ -104,8 +122,8 @@ class Handheld(pitch: Float, private val k: Float, private val cx: Float, privat
         }
     }
 
-    fun draw(scope: DrawScope, lit: Set<Part>, p: Pal, caps: Boolean) = with(scope) {
-        sh = if (p.dark) Shell.DARK else Shell.LIGHT
+    fun draw(scope: DrawScope, lit: Set<Part>, p: Pal, caps: Boolean, fp: app.hearth.ember.firelight.FirePal? = null) = with(scope) {
+        sh = if (fp != null) Shell.of(fp) else if (p.dark) Shell.DARK else Shell.LIGHT
         // the body, from the back to the front
         for (i in 0..8) fill(round(-220f, -88f, 220f, 88f, 42f, -32f + 4 * i), sh.back[i])
         shoulder(Part.L2 in lit, p.accent, -200f, -130f, -40f, -19f, -95f)
@@ -182,8 +200,9 @@ class Handheld(pitch: Float, private val k: Float, private val cx: Float, privat
 @Composable
 fun HandheldPicture(lit: Set<Part>, modifier: Modifier = Modifier, pitch: Float = 30f, caps: Boolean = false) {
     val p = LocalPal.current
+    val fp = app.hearth.ember.firelight.ember.LocalFire.current
     Canvas(modifier.aspectRatio(470f / 216f).semantics { contentDescription = "A handheld with Ember on its screen" }) {
         val device = Handheld(pitch, 1f, 235f, 115f)
-        scale(size.width / 470f, size.width / 470f, Offset.Zero) { device.draw(this, lit, p, caps) }
+        scale(size.width / 470f, size.width / 470f, Offset.Zero) { device.draw(this, lit, p, caps, fp) }
     }
 }

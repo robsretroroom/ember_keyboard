@@ -269,7 +269,10 @@ fun HintBar(hints: List<Triple<String, String, (() -> Unit)?>>, side: Dp = 28.dp
 // ---------------------------------------------------------------- settings
 
 /** The six cards of the first page, in order: Ember's three, then the three every app has. Each opens its page. */
-val settingsCards: List<FireCardSpec> = EmberSettingsCards + FireSettingsBottomRow
+val settingsCards: List<FireCardSpec> = EmberSettingsCards + FireSettingsBottomRow.zip(
+    // the shared three, with what Ember really has under each (it has no backup, updates or controller list)
+    listOf("Theme, accent, key size, vibration, key click", "Confirm button, moving, the stick and the triggers", "Version, privacy, licences, keyboards"),
+) { card, sub -> card.copy(sub = sub) }
 
 /** Ember's settings: the cards first; A opens one, B goes back to them, L1 and R1 switch pages. */
 @Composable
@@ -540,8 +543,13 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
+    Group("Layout")
+    val layout = LetterLayout.of(pr.layout)
+    SegRow("Letters", layout.sub, LetterLayout.entries.map { it.title }, layout.ordinal, focusRequester = first, onFocus = top) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
+    InfoRow("Keys", "Symbols with R1, emoji with \u263A on the symbols, edit tools with Select. Number fields get a number pad.")
+    InfoRow("Accents", "Hold ${a.look.letter(Pad.CONFIRM)} on a letter, or touch and hold it, for ä, ö, ü, ß, é and more.")
     Group("Typing")
-    ToggleRow("Capital letter at the start of a sentence", "Shift turns on by itself where a sentence begins", pr.autoCaps, first, top) { pr.autoCaps = it; a.refresh() }
+    ToggleRow("Capital letter at the start of a sentence", "Shift turns on by itself where a sentence begins", pr.autoCaps) { pr.autoCaps = it; a.refresh() }
     ToggleRow("Double space types a period", "Space twice after a word adds “. ”", pr.doubleSpace) { pr.doubleSpace = it; a.refresh() }
     Group("Clipboard")
     ToggleRow(
@@ -549,11 +557,6 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
         "The last three things you copy, beside the edit tools. Kept in memory on this device for an hour, never from password fields",
         pr.clipHistory,
     ) { pr.clipHistory = it; a.refresh() }
-    Group("Layout")
-    val layout = LetterLayout.of(pr.layout)
-    SegRow("Letters", layout.sub, LetterLayout.entries.map { it.title }, layout.ordinal) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
-    InfoRow("Keys", "Symbols with R1, emoji with \u263A on the symbols, edit tools with Select. Number fields get a number pad.")
-    InfoRow("Accents", "Hold ${a.look.letter(Pad.CONFIRM)} on a letter, or touch and hold it, for ä, ö, ü, ß, é and more.")
 }
 
 @Composable

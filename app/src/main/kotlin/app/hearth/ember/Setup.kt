@@ -310,7 +310,7 @@ private fun ButtonLetter(a: SettingsActivity) {
         },
     ) {
         BackButton(a)
-        Pill("Next") { a.next() }
+        Pill("Next", primary = true) { a.next() }
     }
 }
 
@@ -425,6 +425,7 @@ private fun polyline(at: List<Offset>) = Path().apply { at.forEachIndexed { i, o
 @Composable
 private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: String, del: String, space: String, close: String) {
     val p = LocalPal.current
+    val fp = LocalFire.current
     val device = Handheld(pitch, 0.91f, 387f, 158f)
     val pad = device.at(-174f, -38f, 6f)
     val stick = device.at(-174f, 36f, 14f)
@@ -432,7 +433,7 @@ private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: Strin
     val rows = List(4) { face.y - 66 + 44 * it }
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "A handheld with a line from each button to its label" }) {
         scale(s * density, s * density, Offset.Zero) {
-            device.draw(this, setOf(Part.DPAD, Part.STICK, Part.FACE), p, false)
+            device.draw(this, setOf(Part.DPAD, Part.STICK, Part.FACE), p, false, fp)
             fun line(at: List<Offset>) = drawPath(polyline(at), p.accent, alpha = show, style = Stroke(1.5f))
             for (o in listOf(pad, stick)) {
                 line(listOf(Offset(176f, o.y), o))
@@ -455,10 +456,11 @@ private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: Strin
 @Composable
 private fun BoxScope.ShortcutCallouts(s: Float, pitch: Float, show: Float) {
     val p = LocalPal.current
+    val fp = LocalFire.current
     val device = Handheld(pitch, 0.91f, 390f, 158f)
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "A handheld from above, with a line from each button to its label" }) {
         scale(s * density, s * density, Offset.Zero) {
-            device.draw(this, setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), p, true)
+            device.draw(this, setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), p, true, fp)
             fun line(at: List<Offset>) {
                 drawPath(polyline(at), p.accent, alpha = show, style = Stroke(1.5f))
                 drawCircle(p.bg, 4f, at.last(), alpha = show)
@@ -545,22 +547,22 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
     }
     val lit = remember { Lit() }
     val text = "Press Select to open the edit tools. Select, copy, cut, paste, undo, jump by word, or move to the next field of a form (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back."
-    Box(Modifier.fillMaxSize().litBox(lit)) {
+    BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
+        // a screen with room has the tour card beside the field; a handheld's short screen the card in one row, so the keys stay clear
+        val roomy = maxHeight >= 560.dp
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = FireSpec.EDGE)) {
-                if (wide) sample(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.4f))
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
+                sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
             }
             Box(Modifier.litItem(lit)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
         }
         FireTourVeil(fp, lit.rect, 26.dp)
-        Column(
+        if (roomy) FireTourCard(
+            "Fix text with Select", text, 2, 3, fp,
             Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            FireTourCard("Fix text with Select", text, 2, 3, fp, Modifier.verticalScroll(rememberScrollState())) {
-                TourButtons(a, "Try it", first)
-            }
-            if (!wide) sample(Modifier.fillMaxWidth())
+        ) { TourButtons(a, "Try it", first) }
+        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE), text = text) {
+            TourButtons(a, "Try it", first)
         }
     }
 }

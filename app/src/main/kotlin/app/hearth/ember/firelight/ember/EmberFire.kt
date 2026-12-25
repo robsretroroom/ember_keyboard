@@ -65,7 +65,7 @@ fun EmberFireType(content: @Composable () -> Unit) {
 
 /** Ember's own three settings cards (top row). */
 val EmberSettingsCards = listOf(
-    FireCardSpec(FireIcons.keys, "Typing", "Layouts, accents, suggestions off, numbers"),
+    FireCardSpec(FireIcons.keys, "Typing", "Letters, accents, emoji, clipboard"),
     FireCardSpec(FireIcons.cursor, "Try it", "A field to try Ember and the tour again"),
     FireCardSpec(FireIcons.home, "Hearth", "Hearth\u2019s buttons and theme"),
 )
