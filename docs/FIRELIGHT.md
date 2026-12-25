@@ -360,7 +360,8 @@ settings.
   tabs are all of the app's own pages, a line, then the shared three (`fireSettingsTabs`). Where the "About this setting" panel is
   shown, a row's second text is one line, and values stay short ("A confirms"), so rows aren't squeezed. Sounds,
   vibration and animations are always under Look and sound.
-- **Setup:** one frame in every app: a glass panel on the left with the logo, whose flame grows with each step, and
+- **Setup:** one frame in every app: a glass panel on the left with the logo, which grows with each step (Hearth's,
+  Cauldron's and Wildfire's flame; Ember's two sparks fly off one after the other), and
   the steps as embers; on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
   row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words. A step
   that can be skipped says "Skip" until all its tasks are done, then "Next" (`fireSetupNext`).
