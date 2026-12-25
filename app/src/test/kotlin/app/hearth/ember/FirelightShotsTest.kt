@@ -158,6 +158,21 @@ class FirelightShotsTest {
     // the licences over the System page
     @Test fun realLicences() = realEmber("real_licences") { it.tab = 5; it.detail = true; it.licences = true }
 
+    // the setup, step by step (a first start: the setup is not done yet)
+    private fun realSetup(name: String, step: app.hearth.ember.SetupStep) =
+        realEmber(name, prefs = { it.setupDone = false }) { if (step != app.hearth.ember.SetupStep.WELCOME) it.jumpTo(step) }
+    @Test fun realSetupWelcome() = realSetup("real_setup_welcome", app.hearth.ember.SetupStep.WELCOME)
+    @Test fun realSetupTurnOn() = realSetup("real_setup_turn_on", app.hearth.ember.SetupStep.TURN_ON)
+    @Test fun realSetupHearth() = realSetup("real_setup_hearth", app.hearth.ember.SetupStep.HEARTH)
+    @Test fun realSetupConfirm() = realSetup("real_setup_confirm", app.hearth.ember.SetupStep.CONFIRM)
+    @Test fun realSetupLetter() = realSetup("real_setup_letter", app.hearth.ember.SetupStep.LETTER)
+    @Test fun realSetupTry() = realSetup("real_setup_try", app.hearth.ember.SetupStep.TRY)
+    @Test fun realSetupReady() = realSetup("real_setup_ready", app.hearth.ember.SetupStep.READY)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupLetterHandheld() = realSetup("real_setup_letter_handheld", app.hearth.ember.SetupStep.LETTER)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupTurnOnHandheld() = realSetup("real_setup_turn_on_handheld", app.hearth.ember.SetupStep.TURN_ON)
+
     // the same on a handheld's own screen (Retroid Pocket G2, about 830 by 467), where Ember is really used
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSettingsHomeHandheld() = realEmber("real_settings_home_handheld") { it.settingsAnyway = true }

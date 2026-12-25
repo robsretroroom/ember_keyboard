@@ -71,6 +71,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.RowScope
+import app.hearth.ember.firelight.*
+import app.hearth.ember.firelight.ember.*
+
+/** The setup's steps as embers in the frame. The parts opened from the settings show none. */
+private val SETUP_STEPS = listOf("Welcome", "Turn on", "Your buttons", "Tour, try it", "Done")
+
+private fun setupIndex(step: SetupStep): Int = when (step) {
+    SetupStep.WELCOME -> 0
+    SetupStep.TURN_ON -> 1
+    SetupStep.HEARTH, SetupStep.CONFIRM, SetupStep.LETTER -> 2
+    SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT, SetupStep.TRY -> 3
+    SetupStep.READY -> 4
+}
 
 /** The setup of the first start: turn Ember on, a tour of the buttons, and a field to try them. Parts of it open from the settings too. */
 @Composable
@@ -80,18 +94,17 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
         val wide = maxWidth >= 600.dp
         val side = if (wide) 28.dp else 20.dp
         Column(Modifier.fillMaxSize()) {
-            if (step != SetupStep.WELCOME && step != SetupStep.READY) TopBar(step, wide, a.fromSettings, side)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (step) {
-                    SetupStep.WELCOME -> Welcome(a, wide)
-                    SetupStep.TURN_ON -> TurnOn(a, wide, side)
-                    SetupStep.HEARTH -> FollowHearth(a, wide, side)
-                    SetupStep.CONFIRM -> ConfirmButton(a, wide, side)
-                    SetupStep.LETTER -> ButtonLetter(a, wide, side)
+                    SetupStep.WELCOME -> Welcome(a)
+                    SetupStep.TURN_ON -> TurnOn(a)
+                    SetupStep.HEARTH -> FollowHearth(a)
+                    SetupStep.CONFIRM -> ConfirmButton(a)
+                    SetupStep.LETTER -> ButtonLetter(a)
                     SetupStep.TOUR_TYPE -> Tour(a, 1, "Move and type", typeTour(a.look), wide, side)
                     SetupStep.TOUR_SHORTCUTS -> Tour(a, 2, "More buttons, less moving", shortcutTour, wide, side)
                     SetupStep.TOUR_EDIT -> EditTour(a, wide, side)
-                    SetupStep.TRY -> TryIt(a, wide, side)
+                    SetupStep.TRY -> TryIt(a, wide)
                     SetupStep.READY -> Ready(a)
                 }
             }
@@ -103,42 +116,27 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
 
 // ---------------------------------------------------------------- the frame around every page
 
+/** Ember's setup frame for [step]: the steps as embers in the setup, none in a part opened from the settings. */
 @Composable
-private fun TopBar(step: SetupStep, wide: Boolean, fromSettings: Boolean, side: Dp) {
-    val stage = when (step) {
-        SetupStep.WELCOME, SetupStep.TURN_ON, SetupStep.HEARTH -> 0
-        SetupStep.TRY, SetupStep.READY -> 2
-        else -> 1
-    }
-    Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (wide) Arrangement.SpaceBetween else Arrangement.Center,
-    ) {
-        if (wide || fromSettings) Row(verticalAlignment = Alignment.CenterVertically) {
-            Logo(32.dp)
-            Spacer(Modifier.width(12.dp))
-            T("Ember", size = 17.sp, weight = FontWeight.Bold)
-        }
-        if (!fromSettings) Progress(stage, if (wide) 26.dp else 12.dp)
-    }
+private fun Frame(
+    a: SettingsActivity,
+    step: SetupStep,
+    title: String,
+    text: String? = null,
+    picture: (@Composable (Modifier) -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit = {},
+    buttons: @Composable RowScope.() -> Unit = {},
+) {
+    EmberSetupFrame(
+        LocalFire.current, if (a.fromSettings) emptyList() else SETUP_STEPS, setupIndex(step), title,
+        text = text, picture = picture, content = content, buttons = buttons,
+    )
 }
 
+/** Back, for a finger: B does it on the controller, so it never takes the controller's focus. */
 @Composable
-private fun Progress(stage: Int, gap: Dp) {
-    val p = LocalPal.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Turn on", "Tour", "Try it").forEachIndexed { i, name ->
-            val reached = i <= stage
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (reached) p.accent else p.btn), contentAlignment = Alignment.Center) {
-                    if (i < stage) EIcon(Ic.Check, p.onAccent, 13.dp)
-                    else T("${i + 1}", size = 11.sp, weight = FontWeight.Bold, color = if (reached) p.onAccent else p.sub)
-                }
-                T(name, size = 13.sp, weight = FontWeight.SemiBold, color = if (i == stage) p.text else p.sub, maxLines = 1)
-            }
-            if (i < 2) Box(Modifier.size(gap, 2.dp).background(if (i < stage) p.accent else p.btn))
-        }
-    }
+private fun BackButton(a: SettingsActivity) {
+    if (a.canGoBack) Pill("Back", canFocus = false) { a.onBackPressedDispatcher.onBackPressed() }
 }
 
 @Composable
@@ -147,46 +145,14 @@ private fun SetupHints(a: SettingsActivity, step: SetupStep) {
     val back = hint(a.look.letter(Pad.BACK), "Back") { a.onBackPressedDispatcher.onBackPressed() }
     HintBar(
         when (step) {
-            SetupStep.WELCOME, SetupStep.TURN_ON, SetupStep.HEARTH -> listOf(hint("D-pad", "Move"), hint("A+B", "Choose"))
-            SetupStep.CONFIRM -> listOf(hint("A+B", "Press the one you use"))
-            SetupStep.LETTER -> listOf(hint("D-pad", "Move"), hint("Your button", "Choose"))
-            SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> listOf(hint(ok, "Next"), back, hint("Start", "Skip tour"))
-            SetupStep.TRY -> listOf(hint(ok, "Choose"), back, hint("Start", "Done"))
+            SetupStep.WELCOME, SetupStep.TURN_ON, SetupStep.HEARTH -> listOf(hint("A/B", "Choose"), hint("D-pad", "Move"))
+            SetupStep.CONFIRM -> listOf(hint("A/B", "Press the one you use"))
+            SetupStep.LETTER -> listOf(hint("Your button", "Choose"), hint("D-pad", "Move"))
+            SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> listOf(hint(ok, "Next"), back, hint("Start", "Skip tour") { a.skipTour() })
+            SetupStep.TRY -> listOf(hint(ok, "Choose"), back, hint("Start", "Done") { a.next() })
             SetupStep.READY -> listOf(hint(ok, "Choose"))
         },
     )
-}
-
-/** Text on the left and the controls on the right; below each other on an upright screen. */
-@Composable
-private fun Split(title: String, text: String, wide: Boolean, side: Dp, controls: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPal.current
-    val words: @Composable () -> Unit = {
-        T(title, size = 25.sp, weight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        T(text, size = 14.sp, color = p.sub, lineHeight = 20.sp)
-    }
-    if (wide) Row(Modifier.fillMaxSize().padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Column(Modifier.weight(0.36f).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) { words() }
-        Column(Modifier.weight(0.64f).verticalScroll(rememberScrollState()).padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { controls() }
-    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 20.dp)) {
-        words()
-        Spacer(Modifier.height(20.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { controls() }
-    }
-}
-
-/** The handheld beside the words and controls, or above them on an upright screen. */
-@Composable
-private fun WithHandheld(wide: Boolean, side: Dp, content: @Composable ColumnScope.() -> Unit) {
-    if (wide) Row(Modifier.fillMaxSize().padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        HandheldPicture(setOf(Part.FACE), Modifier.weight(0.56f))
-        Column(Modifier.weight(0.44f).verticalScroll(rememberScrollState()), content = content)
-    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 20.dp)) {
-        HandheldPicture(setOf(Part.FACE), Modifier.fillMaxWidth())
-        Spacer(Modifier.height(20.dp))
-        content()
-    }
 }
 
 @Composable
@@ -199,66 +165,51 @@ private fun rememberFirst(): FocusRequester {
 // ---------------------------------------------------------------- turn on
 
 @Composable
-private fun Welcome(a: SettingsActivity, wide: Boolean) {
-    val p = LocalPal.current
+private fun Welcome(a: SettingsActivity) {
     val first = rememberFirst()
-    val words: @Composable ColumnScope.() -> Unit = {
-        T("Type anywhere with your controller", size = 26.sp, weight = FontWeight.Bold)
-        T("Setup has three short parts. First you turn Ember on, then you see what the buttons do, and then you try them.", size = 15.sp, color = p.sub, lineHeight = 22.sp)
-        Progress(0, if (wide) 26.dp else 12.dp)
-        T("Ember has no internet access, so nothing you type can leave your device.", size = 13.sp, color = p.sub, lineHeight = 18.sp)
-        Pill("Get started", primary = true, focusRequester = first) { a.next() }
-    }
-    if (wide) Row(Modifier.fillMaxSize().padding(start = 20.dp, top = 20.dp, bottom = 4.dp)) {
-        Column(Modifier.weight(0.36f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(p.surface), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Logo(128.dp)
-            Spacer(Modifier.height(16.dp))
-            T("Ember", size = 26.sp, weight = FontWeight.Bold)
-        }
-        Box(Modifier.weight(0.64f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 40.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp), content = words)
-        }
-    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Logo(96.dp)
-        words()
-    }
+    Frame(
+        a, SetupStep.WELCOME, "Type anywhere with your controller",
+        "Setup has three short parts. First you turn Ember on, then you see what the buttons do, and then you try them.",
+        content = { T("Ember has no internet access, so nothing you type can leave your device.", size = 13.sp, color = LocalPal.current.sub, lineHeight = 18.sp) },
+    ) { Pill("Next", primary = true, focusRequester = first) { a.next() } }
 }
 
 @Composable
-private fun TurnOn(a: SettingsActivity, wide: Boolean, side: Dp) {
+private fun TurnOn(a: SettingsActivity) {
     val enabled = remember(a.tick) { a.enabled() }
     val selected = remember(a.tick) { a.selected() }
     val first = remember { FocusRequester() }
     LaunchedEffect(enabled, selected) { runCatching { first.requestFocus() } }
     val text = if (!enabled) "Android asks you to do this once. It will warn that a keyboard can see what you type. Ember has no internet access, so nothing you type can leave your device."
     else "One more step. The next page opens by itself once Ember is your keyboard."
-    Split("Turn the keyboard on", text, wide, side) {
-        Step(1, "Enable Ember", if (enabled) "Done" else "Turn Ember on in Android’s keyboard list, or use root", enabled, !enabled, if (enabled) ({}) else null) {
+    Frame(a, SetupStep.TURN_ON, "Turn the keyboard on", text, content = {
+        Step("Enable Ember", if (enabled) "Done" else "Turn Ember on in Android’s keyboard list, or use root", enabled, !enabled, if (enabled) ({}) else null) {
             if (!enabled) {
                 Pill("Open settings", primary = true, focusRequester = first) { a.openKeyboardSettings() }
                 Pill("Use root") { a.useRoot() }
             }
         }
-        Step(2, "Make it your keyboard", if (selected) "Done" else "Pick Ember in the list Android shows", selected, enabled && !selected, if (selected) ({}) else null) {
+        Step("Make it your keyboard", if (selected) "Done" else "Pick Ember in the list Android shows", selected, enabled && !selected, if (selected) ({}) else null) {
             if (!selected) Pill("Choose keyboard", primary = enabled, enabled = enabled, focusRequester = if (enabled) first else null) { a.showPicker() }
         }
+    }) {
+        BackButton(a)
         if (enabled && selected) Pill("Next", primary = true, focusRequester = first) { a.next() }
     }
 }
 
 /**
- * One setup step. A step without buttons is itself a focus stop (cardFocus is then its onFocus), so the controller
- * can always walk the whole list; a step with buttons scrolls fully into view when one of them is focused.
+ * One part of turning Ember on, with a lit ember once it is done and a coal before. A part without buttons is itself a
+ * focus stop (cardFocus is then its onFocus), so the controller can always walk the whole list; a part with buttons
+ * scrolls fully into view when one of them is focused.
  */
 @Composable
-private fun Step(n: Int, title: String, desc: String, done: Boolean, current: Boolean, cardFocus: (() -> Unit)?, buttons: @Composable () -> Unit) {
-    val p = LocalPal.current
-    val shape = RoundedCornerShape(14.dp)
+private fun Step(title: String, desc: String, done: Boolean, current: Boolean, cardFocus: (() -> Unit)?, buttons: @Composable () -> Unit) {
+    val fp = LocalFire.current
+    val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
     val inner: @Composable () -> Unit = {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(50)).background(if (done) p.accent else p.btn), contentAlignment = Alignment.Center) {
-                if (done) EIcon(Ic.Check, p.onAccent, 18.dp) else T("$n", size = 14.sp, weight = FontWeight.Bold)
-            }
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            FireEmberDot(done, fp, size = 10.dp, strong = done)
             Spacer(Modifier.width(14.dp))
             RowText(title, desc, Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))
@@ -267,69 +218,68 @@ private fun Step(n: Int, title: String, desc: String, done: Boolean, current: Bo
     }
     val fade = Modifier.alpha(if (done || current) 1f else 0.62f)
     if (cardFocus != null) {
-        FocusBox({}, Modifier.fillMaxWidth().then(fade), shape, onFocus = cardFocus) { inner() }
+        FocusBox({}, Modifier.fillMaxWidth().then(fade), shape, onFocus = cardFocus, radius = FireSpec.ROW_RADIUS) { inner() }
     } else {
-        Box(
-            Modifier.reveal().fillMaxWidth().shadow(1.5.dp, shape).clip(shape).background(p.surface)
-                .then(if (current) Modifier.border(2.dp, p.accent.copy(alpha = 0.55f), shape) else Modifier).then(fade),
-        ) { inner() }
+        Box(Modifier.reveal().fillMaxWidth().fireGlass(fp, shape).then(fade)) { inner() }
     }
 }
 
 @Composable
-private fun FollowHearth(a: SettingsActivity, wide: Boolean, side: Dp) {
+private fun FollowHearth(a: SettingsActivity) {
     val pr = a.prefs
     val first = rememberFirst()
     // read again after each change
     val match = remember(a.tick) { pr.matchHearth }
     val layout = remember(a.tick) { pr.hearthLayout }
-    Split("Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", wide, side) {
+    Frame(a, SetupStep.HEARTH, "Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", content = {
         ToggleRow("Match Hearth", "Use Hearth’s theme and accent colour", match, first) { pr.matchHearth = it; a.refresh() }
         ToggleRow("Use Hearth’s button layout", "Confirm with the same button as in Hearth", layout) { pr.hearthLayout = it; a.refresh() }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { Pill("Next", primary = true) { a.next() } }
+    }) {
+        BackButton(a)
+        Pill("Next", primary = true) { a.next() }
     }
 }
 
 // ---------------------------------------------------------------- the confirm button
 
 @Composable
-private fun ConfirmButton(a: SettingsActivity, wide: Boolean, side: Dp) {
-    val p = LocalPal.current
-    WithHandheld(wide, side) {
-        T("Press the button you use to confirm", size = 23.sp, weight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        T("It is one of these four.", size = 14.sp, color = p.sub)
-        Spacer(Modifier.height(20.dp))
-        // the buttons of this page all mean an answer, so this is for touch alone
+private fun ConfirmButton(a: SettingsActivity) {
+    // the buttons of this page all mean an answer, so it has no Next: pressing the button is the answer
+    Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of these four.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
+        BackButton(a)
+        // for touch alone
         Pill(if (a.fromSettings) "Cancel" else "I only use touch") { a.onlyTouch() }
     }
 }
 
 @Composable
-private fun ButtonLetter(a: SettingsActivity, wide: Boolean, side: Dp) {
-    val p = LocalPal.current
+private fun ButtonLetter(a: SettingsActivity) {
+    val fp = LocalFire.current
     val now = a.look.letter(Pad.CONFIRM)
     val first = rememberFirst()
-    WithHandheld(wide, side) {
-        T("Which letter is on your confirm button?", size = 23.sp, weight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        T("Ember then shows the right letters in the tour and in the hints.", size = 14.sp, color = p.sub, lineHeight = 20.sp)
-        Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (letter in listOf("A", "B")) {
-                val on = letter == now
-                FocusBox(
-                    { a.chooseLetter(letter); a.next() }, Modifier.size(124.dp, 112.dp).semantics { contentDescription = letter },
-                    RoundedCornerShape(18.dp), focusRequester = if (on) first else null,
-                ) {
-                    Box(Modifier.align(Alignment.Center).size(70.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else p.btn), contentAlignment = Alignment.Center) {
-                        T(letter, size = 32.sp, weight = FontWeight.Bold, color = if (on) p.onAccent else p.text)
+    Frame(
+        a, SetupStep.LETTER, "Which letter is on your confirm button?", "Ember then shows the right letters in the tour and in the hints.",
+        picture = { HandheldPicture(setOf(Part.FACE), it) },
+        content = {
+            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                for (letter in listOf("A", "B")) {
+                    val on = letter == now
+                    // choosing one answers the question and goes on, as before
+                    FocusBox(
+                        { a.chooseLetter(letter); a.next() }, Modifier.size(110.dp, 96.dp).semantics { contentDescription = letter },
+                        RoundedCornerShape(FireSpec.CARD_RADIUS), focusRequester = if (on) first else null, kind = FireFocusKind.Grow, radius = FireSpec.CARD_RADIUS,
+                    ) {
+                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            T(letter, size = 34.sp, weight = FontWeight.Bold)
+                            FireEmberDot(on, fp, size = 8.dp)
+                        }
                     }
                 }
             }
-        }
-        // the focus ring needs a little room
-        Spacer(Modifier.height(8.dp))
+        },
+    ) {
+        BackButton(a)
+        Pill("Next") { a.next() }
     }
 }
 
@@ -582,8 +532,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
 
 /** A field with Ember open and four small tasks. Nothing typed here is kept. */
 @Composable
-private fun TryIt(a: SettingsActivity, wide: Boolean, side: Dp) {
-    val p = LocalPal.current
+private fun TryIt(a: SettingsActivity, wide: Boolean) {
     val field = rememberFirst()
     var text by remember { mutableStateOf("") }
     var done by remember { mutableStateOf(emptySet<Int>()) }
@@ -599,19 +548,14 @@ private fun TryIt(a: SettingsActivity, wide: Boolean, side: Dp) {
         done = now
         text = new
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T("Try it yourself", size = 22.sp, weight = FontWeight.Bold)
-                T("Type anything. Nothing here is saved.", size = 13.sp, color = p.sub)
-            }
-            Spacer(Modifier.width(12.dp))
-            Pill(if (a.fromSettings) "Done" else "Finish", primary = true) { a.next() }
-        }
+    Frame(a, SetupStep.TRY, "Try it yourself", "Type anything. Nothing here is saved.", content = {
         TryField(text, change, field, l.letter(Pad.CONFIRM)) { a.next() }
         tasks.indices.chunked(if (wide) 4 else 2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { i -> Task(tasks[i].first, tasks[i].second, i in done, i == current) } }
         }
+    }) {
+        BackButton(a)
+        Pill(if (a.fromSettings) "Done" else "Next", primary = true) { a.next() }
     }
 }
 
@@ -620,10 +564,10 @@ private fun Task(key: String, label: String, done: Boolean, current: Boolean) {
     val p = LocalPal.current
     val shape = RoundedCornerShape(50)
     Row(
-        Modifier.height(34.dp).clip(shape).background(p.surface).then(if (current) Modifier.border(1.5.dp, p.accent, shape) else Modifier).padding(start = 8.dp, end = 12.dp),
+        Modifier.height(36.dp).fireGlass(LocalFire.current, shape).then(if (current) Modifier.border(1.5.dp, LocalFire.current.ring, shape) else Modifier).padding(start = 8.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (done) Box(Modifier.size(22.dp).clip(shape).background(p.accent), contentAlignment = Alignment.Center) { EIcon(Ic.Check, p.onAccent, 14.dp) } else Glyph(key)
+        if (done) FireEmberDot(true, LocalFire.current, Modifier.padding(horizontal = 7.dp), size = 8.dp, strong = true) else Glyph(key)
         T(label, size = 13.sp, weight = FontWeight.Medium, color = if (done) p.sub else p.text, maxLines = 1)
     }
 }
@@ -661,8 +605,8 @@ private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: F
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { inner ->
             Box(
-                Modifier.fillMaxWidth().height(48.dp).clip(shape).background(p.surface)
-                    .border(2.dp, if (focused) p.accent else p.line, shape).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().height(48.dp).fireFocus(focused, FireFocusKind.Dense, 12.dp, LocalFire.current, LocalAnim.current)
+                    .fireSolid(LocalFire.current, shape).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (text.isEmpty()) T("Press $confirm here, then type", size = 16.sp, color = p.sub)
@@ -674,20 +618,12 @@ private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: F
 
 @Composable
 private fun Ready(a: SettingsActivity) {
-    val p = LocalPal.current
     val first = rememberFirst()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Logo(84.dp)
-            T("Ember is ready", size = 28.sp, weight = FontWeight.Bold)
-            T(
-                "Open any text field and Ember appears. From now on, the Ember icon opens the settings. You can take the tour again there, under About.",
-                Modifier.widthIn(max = 470.dp), size = 15.sp, color = p.sub, lineHeight = 22.sp, align = TextAlign.Center,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Open settings") { a.openSettings() }
-                Pill("Done", primary = true, focusRequester = first) { a.finish() }
-            }
-        }
+    Frame(
+        a, SetupStep.READY, "Ember is ready",
+        "Open any text field and Ember appears. From now on, the Ember icon opens the settings. You can take the tour again there, under Try it.",
+    ) {
+        Pill("Open settings") { a.openSettings() }
+        Pill("Done", primary = true, focusRequester = first) { a.finish() }
     }
 }

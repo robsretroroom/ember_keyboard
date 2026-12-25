@@ -183,6 +183,13 @@ class SettingsActivity : ComponentActivity() {
         refresh()
     }
 
+    /** For the pictures of the setup (FirelightShotsTest): shows [to] as the setup would, with Welcome behind it. */
+    internal fun jumpTo(to: SetupStep) {
+        trail = listOf(SetupStep.WELCOME)
+        fromSettings = false
+        step = to
+    }
+
     fun openFromSettings(part: SetupStep) {
         trail = emptyList()
         tourPitch = null

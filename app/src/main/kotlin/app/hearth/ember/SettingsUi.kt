@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -161,9 +162,10 @@ fun FocusBox(
 
 /** A button: the kit's pill ([FireButton]); [primary] is the page's main action. Ember's FocusBox keeps its focus and click. */
 @Composable
-fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onClick: () -> Unit) {
+fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, canFocus: Boolean = true, onClick: () -> Unit) {
     FocusBox(
-        onClick, Modifier.alpha(if (enabled) 1f else 0.5f), RoundedCornerShape(50),
+        // a button for a finger alone (the setup's Back: B does it on the controller) never takes the controller's focus
+        onClick, Modifier.focusProperties { this.canFocus = canFocus }.alpha(if (enabled) 1f else 0.5f), RoundedCornerShape(50),
         enabled = enabled, focusRequester = focusRequester, reveal = false, onFocus = onFocus, plain = true,
     ) {
         FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
