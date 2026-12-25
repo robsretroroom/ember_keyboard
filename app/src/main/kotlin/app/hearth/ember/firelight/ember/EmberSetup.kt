@@ -131,12 +131,30 @@ private fun Buttons(buttons: @Composable RowScope.() -> Unit) {
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
 }
 
+/**
+ * The setup's panel as the kit's [app.hearth.ember.firelight.FireSetupFrame] draws it (236 wide, the logo 124 grown by
+ * [flame], the steps as embers), for Try it, whose field must keep its place (and so its focus) while the keyboard opens
+ * and the panel steps aside.
+ */
+@Composable
+fun EmberSetupPanel(pal: FirePal, steps: List<String>, step: Int, flame: Float, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(start = FireSpec.EDGE, top = FireSpec.EDGE, bottom = FireSpec.EDGE).width(FireSetupSpec.PANEL_WIDTH).fillMaxHeight()
+            .fireGlass(pal, RoundedCornerShape(24.dp)),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        FireMark(FireApp.Ember, pal, FireSetupSpec.LOGO, flame = flame)
+        StepList(steps, step, pal, 22.dp)
+    }
+}
+
 /** The steps as embers: done and current lit, the current one strong and bold; those to come are coals. */
 @Composable
-private fun StepList(steps: List<String>, step: Int, pal: FirePal) {
+private fun StepList(steps: List<String>, step: Int, pal: FirePal, rowHeight: Dp = 24.dp) {
     Column {
         steps.forEachIndexed { i, s ->
-            Row(Modifier.height(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(rowHeight), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) { FireEmberDot(i <= step, pal, size = if (i == step) 10.dp else 8.dp, strong = i == step) }
                 BasicText(
                     s,
