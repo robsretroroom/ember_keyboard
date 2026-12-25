@@ -66,7 +66,7 @@ fun FireCard(spec: FireCardSpec, pal: FirePal, focused: Boolean, modifier: Modif
 }
 
 /**
- * The first page of Settings: the app's logo, "Settings" and the app's name in the header, the app's own three cards on
+ * The first page of Settings: the back button and "Settings" in the header, as Hearth's (clock and battery through headerRight), the app's own three cards on
  * top, the shared three below, and the hint bar. [focusedCard] is 0 to 5 (top row first) or -1; [cardModifier] is where
  * the app puts its own focus handling for each card.
  */
@@ -84,9 +84,10 @@ fun FireSettingsHome(
     hints: List<FireHint> = listOf(FireHint("A", "Open"), FireHint("B", "Back"), FireHint("L1/R1", "Page")),
     cardModifier: (Int) -> Modifier = { Modifier },
     onCard: ((Int) -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader(right = { headerRight() }) { FireBrand(app, "Settings", pal, sub = appName) }
+        FireHeader(right = { headerRight() }) { FireScreenTitle("Settings", pal, onBack = onBack, animate = animate) }
         Column(Modifier.weight(1f).padding(horizontal = 28.dp).padding(top = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             listOf(topRow.take(3), FireSettingsBottomRow).forEachIndexed { r, row ->
                 Row(Modifier.fillMaxWidth().height(196.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {

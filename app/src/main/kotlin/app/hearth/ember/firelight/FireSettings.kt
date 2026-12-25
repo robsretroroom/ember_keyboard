@@ -38,17 +38,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Firelight kit, part 25 of 25: the pages behind the settings cards, and the licences. Same file in all four apps, see
-// FireSpec.kt. Header: the app's logo, "Settings", the app and the page; under it the pages as tabs with L1 and R1 (the
-// app's three, a line, then Look and sound, Controls, System). Left: the settings in a glass panel, grouped under small
+// FireSpec.kt. Header as Hearth's: a back button for a finger, the page's name in the serif and "Settings" beside it; the
+// clock and battery at the right when the app shows them (headerRight: FireStatus; Ember keeps Android's status bar and
+// shows none). Under it the pages as tabs with L1 and R1 (all of the app's own, a line, then Look and sound, Controls,
+// System). Left: the settings in a glass panel, grouped under small
 // capitals. Right: "About this setting", what the focused row does. A lit ember on a row is on or ready (update ready,
-// connected); a coal is off or missing (not allowed, no emulator). Bar: Search settings; A Change, B Back, L1/R1 Page.
+// connected); a coal is off or missing (not allowed, no emulator). Bar: Search settings; A Select, B Back, L1/R1 Page.
 
-/** The six pages as tabs: the app's own three, a line, then the shared three. */
+/** The pages as tabs: all of the app's own, a line, then the shared three. */
 fun fireSettingsTabs(own: List<FireCardSpec>): List<FireTab> =
-    own.take(3).map { FireTab(it.title) } + FireTab("", separator = true) + FireSettingsBottomRow.map { FireTab(it.title) }
+    own.map { FireTab(it.title) } + FireTab("", separator = true) + FireSettingsBottomRow.map { FireTab(it.title) }
 
-/** The index of a page in [fireSettingsTabs]: the line counts as an entry. */
-fun fireSettingsTabIndex(page: Int): Int = if (page < 3) page else page + 1
+/** The index of a page in [fireSettingsTabs]: the line counts as an entry. [own] is how many pages the app has itself. */
+fun fireSettingsTabIndex(page: Int, own: Int = 3): Int = if (page < own) page else page + 1
 
 @Composable
 fun FireSettingsPage(
@@ -63,14 +65,16 @@ fun FireSettingsPage(
     animate: Boolean = true,
     headerRight: @Composable () -> Unit = {},
     barLeft: @Composable RowScope.() -> Unit = {},
-    hints: List<FireHint> = listOf(FireHint("A", "Change"), FireHint("B", "Back"), FireHint("L1/R1", "Page")),
+    hints: List<FireHint> = listOf(FireHint("A", "Select"), FireHint("B", "Back"), FireHint("L1/R1", "Page")),
     tabModifier: (Int) -> Modifier = { Modifier },
+    /** The back button at the left of the header, for a finger. */
+    onBack: (() -> Unit)? = null,
     /** The panel at the right, usually a FireAboutPanel; null on narrow screens. */
     about: (@Composable () -> Unit)?,
     rows: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader(side = side, right = { headerRight() }) { FireBrand(app, "Settings", pal, sub = "$appName \u00B7 $pageName") }
+        FireHeader(side = side, right = { headerRight() }) { FireScreenTitle(pageName, pal, sub = "Settings", onBack = onBack, animate = animate) }
         FireTabs(tabs, activeTab, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, animate = animate, tabModifier = tabModifier)
         Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             Column(

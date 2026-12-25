@@ -81,6 +81,26 @@ fun FireBrand(app: FireApp, title: String, pal: FirePal, modifier: Modifier = Mo
 }
 
 /**
+ * A screen's title as Hearth draws it on its own screens (Settings and its pages): a round back button (44), the title
+ * in the serif, and [sub] beside it, quieter and on its baseline ("Settings" beside a page's name). Without [onBack] no
+ * button. As in Hearth the button is a focus stop like the header's other buttons: the app puts its focus handling in
+ * [backModifier] and passes [backFocused]; B goes back too.
+ */
+@Composable
+fun FireScreenTitle(title: String, pal: FirePal, modifier: Modifier = Modifier, sub: String? = null, onBack: (() -> Unit)? = null, backFocused: Boolean = false, backModifier: Modifier = Modifier, animate: Boolean = true) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            FireIconButton(FireIcons.back, "Back", pal, focused = backFocused, backModifier, animate = animate, onTap = onBack)
+            Spacer(Modifier.width(12.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
+            BasicText(title, style = fireTitle(FireType.SCREEN_TITLE, pal.text), maxLines = 1)
+            if (sub != null) BasicText(sub, Modifier.padding(bottom = 5.dp), style = fireText(FireType.BODY, pal.sub), maxLines = 1)
+        }
+    }
+}
+
+/**
  * The clock and the battery at the right of the header. [time] is already formatted the phone's way (12 or 24 hours:
  * android.text.format.DateFormat.getTimeFormat); [battery] in percent, or null on a device without one.
  */

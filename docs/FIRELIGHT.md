@@ -354,7 +354,10 @@ settings.
   shows six as a start: what the app does (Hearth: Library, Artwork, Emulators; Cauldron: Library, Playing, Hearth;
   Ember: Typing, Try it, Hearth; Wildfire: Search and privacy, Sites, Hearth), then the same three in every app: Look
   and sound, Controls, System. Every app gets one card per page (Paul's decision); which pages, and so which cards, ask him before settling them. A card opens
-  its page; L1 and R1 switch pages; B goes from a page back to the cards. Where the "About this setting" panel is
+  its page; L1 and R1 switch pages; B goes from a page back to the cards. The header is Hearth's: a round back button
+  (a focus stop, as Hearth's header buttons), "Settings" on the cards and the page's name with "Settings" beside it on a page (`FireScreenTitle`), and
+  the clock and battery at the right, except in Ember, which keeps Android's status bar. The hints say A Select. The
+  tabs are all of the app's own pages, a line, then the shared three (`fireSettingsTabs`). Where the "About this setting" panel is
   shown, a row's second text is one line, and values stay short ("A confirms"), so rows aren't squeezed. Sounds,
   vibration and animations are always under Look and sound.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, whose flame grows with each step, and
