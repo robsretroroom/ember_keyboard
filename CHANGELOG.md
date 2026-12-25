@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0-rc1
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 and keeps your settings.
+
+- Ember's settings, setup and tour in Firelight's look: warm colours, a cream glow on what is focused, lit embers for what is on, and titles in Fraunces.
+- The settings start with six cards: Typing, Try it, Hearth, Look and sound, Controls and System. A opens a card, B goes back to the cards, and L1 and R1 switch pages. On a wide screen a panel beside the settings says what the focused one does.
+- Match Hearth and "Use Hearth's button layout" are on the Hearth card; vibration and the key click are under Look and sound; Try it opens the field to try Ember and the tour.
+- When Ember is off or another keyboard is chosen, the settings first say so, with the button that fixes it and "Show the settings".
+- The setup shows its five steps as embers and has Next on every step. It now asks which letters you type with.
+- The tour lights up the handheld or the keyboard it explains and dims the rest.
+- The licences open in a wider dialog, and list the Fraunces font.
+- Letters: QWERTZ (German, with ü, ö and ä on their own keys) and AZERTY (French) besides QWERTY, chosen in the setup or under Typing. Holding a letter still gives its accents.
+- Emoji: the ☺ key on the symbols opens them. The D-pad moves through them, L2 and R2 switch groups, and the ones you used last come first. Ember shows only the emoji your device can draw; nothing is downloaded.
+- Clipboard history, off at first (Typing): the last three things you copy stand beside the edit tools. They stay in memory on this device for an hour and never come from password fields. A pastes one, X removes it, B goes back to the tools.
+- The button hints at the bottom of the settings and the setup can still be tapped, but the controller no longer stops on them.
+
 ## 0.2.2
 
 Kindling: Hearth, Cauldron and Ember now share one look.

@@ -2,7 +2,8 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    # main, and a test version's own branch (release-0.3.0): that one makes only its numbered pre-release
+    branches: [main, "release-*"]
   pull_request:
   workflow_dispatch:
 
@@ -80,7 +81,7 @@ jobs:
 
       # A permanent release for every version number. An existing one is never touched, so older versions stay available.
       - name: Create the release for this version
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref_name != 'firelight-kit'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -109,8 +110,9 @@ jobs:
           gh release create "v$VERSION" "rel/Ember-$VERSION.apk" "rel/Ember-$VERSION.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "$TITLE" --notes-file notes.md
 
       # A normal download link for the newest commit, so the APK does not have to be fetched from the Actions page.
+      # Only from main: a test version (0.3.0-rc1) comes from a branch of its own and leaves this one alone.
       - name: Put the newest build on a release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

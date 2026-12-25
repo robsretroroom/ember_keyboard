@@ -5,7 +5,7 @@ plugins {
 }
 
 // The name of this update, shared with Hearth and Cauldron. The settings show it, and the build puts it in the release title.
-val updateName = "Kindling"
+val updateName = "Firelight"
 
 // The Firelight alpha: built with -Pfirelight=true (the workflow does that on the firelight-kit branch only). It is its own
 // app, "Ember Firelight alpha" 0.2.9.9 with the package app.hearth.ember.firelight, so it installs beside the normal one, talks to the
@@ -21,8 +21,8 @@ android {
         // a keyboard is useful on older handhelds too, so Ember goes further back than Hearth
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "8").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.2.2"
+        versionCode = (System.getenv("VERSION_CODE") ?: "9").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc1"
         if (firelight) {
             applicationIdSuffix = ".firelight"
             versionName = "0.2.9.9"
