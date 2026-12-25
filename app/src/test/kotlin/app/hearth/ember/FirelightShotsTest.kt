@@ -179,7 +179,12 @@ class FirelightShotsTest {
         val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         looper.idleFor(java.time.Duration.ofSeconds(1))
         then(a)
-        looper.idleFor(java.time.Duration.ofSeconds(6))
+        // the changes are made outside a composition: hand them to Compose, then let it draw a few frames
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        repeat(6) {
+            looper.idleFor(java.time.Duration.ofSeconds(1))
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        }
         a.window.decorView.captureRoboImage("build/screens/$name.png")
     }
 
