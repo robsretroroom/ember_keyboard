@@ -46,10 +46,35 @@ fun Pal.fire(): FirePal = firePal(
 /** The Firelight palette of the screen being drawn. */
 val LocalFire = staticCompositionLocalOf { firePal(FireMode.Dark) }
 
-/** Gives [content] the Firelight palette of [pal] and Firelight's type (Fraunces for titles). */
+/** Whether things may move: off when Android's "Remove animations" is on (Ember has no setting of its own). */
+val LocalAnim = staticCompositionLocalOf { true }
+
+/** Whether the item around this content has the controller focus (set by Ember's FocusBox), so kit parts inside can turn dark on the cream. */
+val LocalItemFocused = staticCompositionLocalOf { false }
+
+/**
+ * Ember's own palette with Firelight's colours, so every part that still reads [LocalPal] (texts, the handheld drawing,
+ * the keyboard preview) draws in Firelight's colours too. Nothing is written by hand: each colour comes from [fp].
+ */
+fun Pal.firelit(fp: FirePal): Pal = copy(
+    bg = fp.bg, surface = fp.solid, surface2 = fp.glass, text = fp.text, sub = fp.sub,
+    accent = fp.accent, onAccent = fp.onAccent, btn = fp.text.copy(alpha = 0.10f), line = fp.line,
+)
+
+/** The palette for text on the cream of focus: [share] is how far the focus has come (fireFocusShare), so the text fades with the fill. */
+fun Pal.onFocus(fp: FirePal, share: Float): Pal =
+    if (share <= 0f) this else copy(text = app.hearth.ember.firelight.fireMix(text, fp.onFocus, share), sub = app.hearth.ember.firelight.fireMix(sub, fp.onFocusSub, share))
+
+/** True unless Android's "Remove animations" is on. */
+fun emberAnimate(context: android.content.Context): Boolean =
+    android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+
+/** Gives [content] the Firelight palette of [pal], Ember's palette in Firelight's colours, and Firelight's type (Fraunces for titles). */
 @Composable
 fun ProvideFire(pal: Pal = LocalPal.current, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalFire provides pal.fire()) { EmberFireType(content) }
+    val fp = pal.fire()
+    val animate = emberAnimate(androidx.compose.ui.platform.LocalContext.current)
+    CompositionLocalProvider(LocalFire provides fp, LocalPal provides pal.firelit(fp), LocalAnim provides animate) { EmberFireType(content) }
 }
 
 /** What an item sits on when it is not focused. */

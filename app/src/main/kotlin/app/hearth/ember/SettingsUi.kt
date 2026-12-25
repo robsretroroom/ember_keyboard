@@ -73,16 +73,23 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.RowScope
+import app.hearth.ember.firelight.*
+import app.hearth.ember.firelight.ember.*
 
 @Composable
 fun EmberApp(a: SettingsActivity) {
     val look = a.look
     SideEffect { a.colorBars(look.pal) }
-    CompositionLocalProvider(LocalPal provides look.pal) {
-        Box(Modifier.fillMaxSize().background(look.pal.bg).safeDrawingPadding()) {
-            val step = a.step
-            if (step != null) key(step) { SetupScreen(a, step) } else SettingsScreen(a)
-            if (a.licences) LicencesPopup(a)
+    // Firelight: the palette, the type and the warm room behind every screen (Ember has no artwork, and never uses glass's blur)
+    ProvideFire(look.pal) {
+        FireBackdrop(LocalFire.current) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                val step = a.step
+                if (step != null) key(step) { SetupScreen(a, step) } else SettingsScreen(a)
+                if (a.licences) LicencesPopup(a)
+            }
         }
     }
 }
@@ -114,7 +121,11 @@ fun rememberToTop(scroll: ScrollState): () -> Unit {
     return remember(scroll) { { scope.launch { delay(32); scroll.animateScrollTo(0) } } }
 }
 
-/** A focusable surface: the accent ring shows the controller focus, as in Hearth. */
+/**
+ * A focusable surface. Focus, clicks and scrolling into view are Ember's own and stay as they were; what it draws is
+ * Firelight's ([fireItem]): Dense focus for rows, keys and buttons, Grow for cards. With [plain] it draws nothing and the
+ * kit part inside draws itself, reading [LocalItemFocused]. On the cream of focus the content reads a dark palette.
+ */
 @Composable
 fun FocusBox(
     onClick: () -> Unit,
@@ -126,44 +137,36 @@ fun FocusBox(
     focusRequester: FocusRequester? = null,
     reveal: Boolean = true,
     onFocus: () -> Unit = {},
+    plain: Boolean = false,
+    kind: FireFocusKind = FireFocusKind.Dense,
+    radius: Dp = 12.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val p = LocalPal.current
+    val fp = LocalFire.current
+    val animate = LocalAnim.current
+    val share = fireFocusShare(focused && !plain, animate)
     Box(
         modifier
             .then(if (reveal) Modifier.reveal(onFocus) else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
-            // a shadow under a see-through surface shows through it as a grey frame, so only solid surfaces get one
-            .then(if ((elevated || focused) && bg.alpha == 1f) Modifier.shadow(if (focused) 6.dp else 1.5.dp, shape) else Modifier)
-            .clip(shape).background(bg)
-            .then(if (focused) Modifier.border(if (bg == p.accent) 3.dp else 2.dp, if (bg == p.accent) p.text else p.accent, shape) else Modifier)
+            .then(if (plain) Modifier else Modifier.fireItem(focused, kind, radius, if (bg == Color.Transparent) FireSurface.None else FireSurface.Solid, animate))
             .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-        content = content,
-    )
-}
-
-@Composable
-fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onClick: () -> Unit) {
-    val p = LocalPal.current
-    FocusBox(
-        onClick, Modifier.height(40.dp).alpha(if (enabled) 1f else 0.5f), RoundedCornerShape(50),
-        bg = if (primary) p.accent else p.btn, enabled = enabled, focusRequester = focusRequester, reveal = false, onFocus = onFocus,
     ) {
-        T(label, Modifier.align(Alignment.Center).padding(horizontal = 18.dp), size = 14.sp, weight = FontWeight.SemiBold,
-            color = if (primary) p.onAccent else p.text, maxLines = 1)
+        CompositionLocalProvider(LocalItemFocused provides focused, LocalPal provides p.onFocus(fp, share)) { content() }
     }
 }
 
+/** A button: the kit's pill ([FireButton]); [primary] is the page's main action. Ember's FocusBox keeps its focus and click. */
 @Composable
-private fun Toggle(on: Boolean) {
-    val p = LocalPal.current
-    Box(Modifier.size(46.dp, 26.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else p.btn)) {
-        Box(
-            Modifier.padding(3.dp).size(20.dp).align(if (on) Alignment.CenterEnd else Alignment.CenterStart)
-                .clip(RoundedCornerShape(50)).background(if (on) p.onAccent else p.sub),
-        )
+fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onClick: () -> Unit) {
+    FocusBox(
+        onClick, Modifier.alpha(if (enabled) 1f else 0.5f), RoundedCornerShape(50),
+        enabled = enabled, focusRequester = focusRequester, reveal = false, onFocus = onFocus, plain = true,
+    ) {
+        FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
     }
 }
 
@@ -176,53 +179,68 @@ fun RowText(title: String, desc: String?, modifier: Modifier = Modifier) {
     }
 }
 
+/** Where a settings page shows what the focused row does ("About this setting"); null where there is no room for it. */
+val LocalAbout = androidx.compose.runtime.staticCompositionLocalOf<((String, String?) -> Unit)?> { null }
+
+/** One setting as the kit draws it ([FireSettingRow]), in Ember's FocusBox. */
 @Composable
-fun ToggleRow(title: String, desc: String?, on: Boolean, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onChange: (Boolean) -> Unit) {
-    FocusBox({ onChange(!on) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), focusRequester = focusRequester, onFocus = onFocus) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            RowText(title, desc, Modifier.weight(1f))
-            Spacer(Modifier.width(16.dp))
-            Toggle(on)
-        }
+private fun SettingRow(
+    title: String, desc: String?, onClick: () -> Unit, focusRequester: FocusRequester?, onFocus: () -> Unit, enabled: Boolean = true,
+    right: @Composable RowScope.(Boolean) -> Unit,
+) {
+    val about = LocalAbout.current
+    FocusBox(
+        onClick, Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.6f), enabled = enabled, focusRequester = focusRequester,
+        onFocus = { about?.invoke(title, desc); onFocus() }, plain = true,
+    ) {
+        val focused = LocalItemFocused.current
+        FireSettingRow(title, LocalFire.current, focused, sub = desc?.takeIf { it.isNotEmpty() }, animate = LocalAnim.current) { right(focused) }
     }
 }
 
 @Composable
-fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, enabled: Boolean = true, onClick: () -> Unit) {
-    val p = LocalPal.current
-    FocusBox(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled, focusRequester = focusRequester, onFocus = onFocus) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).alpha(if (enabled) 1f else 0.6f), verticalAlignment = Alignment.CenterVertically) {
-            RowText(title, desc, Modifier.weight(1f))
-            EIcon(Ic.Right, p.sub, 18.dp)
-        }
-    }
+fun ToggleRow(title: String, desc: String?, on: Boolean, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onChange: (Boolean) -> Unit) {
+    SettingRow(title, desc, { onChange(!on) }, focusRequester, onFocus) { focused -> FireSwitch(on, LocalFire.current, onFocusFill = focused) }
+}
+
+@Composable
+fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, enabled: Boolean = true, value: String = "", onClick: () -> Unit) {
+    SettingRow(title, desc, onClick, focusRequester, onFocus, enabled) { focused -> FireSettingValue(value, LocalFire.current, focused, animate = LocalAnim.current) }
 }
 
 /** A row of plain information. It can still be focused, so the controller reaches every part of a list. */
 @Composable
 fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}) {
-    FocusBox({}, Modifier.fillMaxWidth().heightIn(min = 52.dp), focusRequester = focusRequester, onFocus = onFocus) {
-        RowText(title, desc, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-    }
+    SettingRow(title, desc, {}, focusRequester, onFocus) { }
 }
 
-/** A row with a choice of a few options; each option is its own focus stop. */
+/** A row with a choice of a few options; each option is its own focus stop, as before. The chosen one is lit; focus is Dense. */
 @Composable
 fun SegRow(title: String, desc: String?, options: List<String>, selected: Int, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onSelect: (Int) -> Unit) {
-    val p = LocalPal.current
-    Box(Modifier.reveal(onFocus).fillMaxWidth().heightIn(min = 52.dp).shadow(1.5.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(p.surface)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).alpha(if (enabled) 1f else 0.6f), verticalAlignment = Alignment.CenterVertically) {
-            RowText(title, desc, Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
-            Row(Modifier.clip(RoundedCornerShape(50)).background(p.btn).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val fp = LocalFire.current
+    val about = LocalAbout.current
+    Box(Modifier.reveal { about?.invoke(title, desc); onFocus() }.fillMaxWidth().alpha(if (enabled) 1f else 0.6f)) {
+        FireSettingRow(title, fp, false, sub = desc, animate = LocalAnim.current) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 options.forEachIndexed { i, o ->
                     val on = i == selected
                     FocusBox(
-                        { onSelect(i) }, Modifier.height(30.dp), RoundedCornerShape(50), bg = if (on) p.accent else Color.Transparent,
-                        elevated = false, enabled = enabled, focusRequester = if (i == 0) focusRequester else null, reveal = false,
+                        { onSelect(i) }, Modifier.height(34.dp), RoundedCornerShape(50), bg = Color.Transparent,
+                        enabled = enabled, focusRequester = if (i == 0) focusRequester else null, reveal = false, radius = 17.dp, plain = true,
                     ) {
-                        T(o, Modifier.align(Alignment.Center).padding(horizontal = 12.dp), size = 13.sp, weight = FontWeight.SemiBold,
-                            color = if (on) p.onAccent else p.sub, maxLines = 1)
+                        val focused = LocalItemFocused.current
+                        val shape = RoundedCornerShape(50)
+                        Box(
+                            Modifier.height(34.dp).fireFocus(focused, FireFocusKind.Dense, 17.dp, fp, LocalAnim.current).clip(shape)
+                                .fireFocusFill(focused, fp, shape, LocalAnim.current, if (on) Modifier.background(fp.text.copy(alpha = 0.14f), shape) else Modifier)
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                if (on) FireEmberDot(true, fp, size = 6.dp)
+                                T(o, size = 13.sp, weight = FontWeight.SemiBold, color = fireInk(focused, fp.onFocus, if (on) fp.text else fp.sub, LocalAnim.current), maxLines = 1)
+                            }
+                        }
                     }
                 }
             }
@@ -232,21 +250,16 @@ fun SegRow(title: String, desc: String?, options: List<String>, selected: Int, e
 
 fun hint(key: String, label: String, action: (() -> Unit)? = null): Triple<String, String, (() -> Unit)?> = Triple(key, label, action)
 
-/** The bottom bar. A hint with an action is a controller stop too, with the same focus ring as every other control. */
+/** The bottom bar: the kit's ([FireBottomBar]). Every hint can be tapped; the controller never stops on one. */
 @Composable
-fun HintBar(hints: List<Triple<String, String, (() -> Unit)?>>) {
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        hints.forEach { (k, l, action) ->
-            if (action != null) {
-                FocusBox(action, shape = RoundedCornerShape(50), bg = Color.Transparent, elevated = false, reveal = false) {
-                    Box(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) { Hint(k, l) }
-                }
-            } else {
-                Box(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) { Hint(k, l) }
-            }
-            Spacer(Modifier.width(8.dp))
-        }
-    }
+fun HintBar(hints: List<Triple<String, String, (() -> Unit)?>>, side: Dp = 28.dp) {
+    // on a narrow bar hints give way by their role, not by the printed letter (which may be swapped): the first (confirm)
+    // and Start stay, the page keys go first
+    FireBottomBar(
+        LocalFire.current,
+        hints.mapIndexed { i, (k, l, action) -> FireHint(k, l, if (i == 0 || k == "Start") 0 else if (k.startsWith("L1")) 4 else 3, action) },
+        side = side,
+    )
 }
 
 // ---------------------------------------------------------------- settings
@@ -400,18 +413,11 @@ private const val SET_BY_HEARTH = "Set by Hearth"
 
 @Composable
 private fun AccentRow(selected: Int, desc: String, enabled: Boolean, onSelect: (Int) -> Unit) {
-    val p = LocalPal.current
-    Column(
-        Modifier.reveal().fillMaxWidth().shadow(1.5.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(p.surface)
-            .padding(horizontal = 12.dp, vertical = 10.dp).alpha(if (enabled) 1f else 0.6f),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("Accent", size = 15.sp, weight = FontWeight.SemiBold)
-            Spacer(Modifier.width(10.dp))
-            T(desc, size = 13.sp, color = p.sub)
-        }
-        BoxWithConstraints {
+    val fp = LocalFire.current
+    val about = LocalAbout.current
+    Column(Modifier.reveal { about?.invoke("Accent", "The colour of the glow, the embers and the main buttons. $desc") }.fillMaxWidth().alpha(if (enabled) 1f else 0.6f)) {
+        FireSettingRow("Accent", fp, false, sub = desc, animate = LocalAnim.current)
+        BoxWithConstraints(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
             // eleven colours in one row, or in two where the screen is too narrow
             val perRow = if (maxWidth >= 404.dp) accentColors.size else 6
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -425,27 +431,17 @@ private fun AccentRow(selected: Int, desc: String, enabled: Boolean, onSelect: (
     }
 }
 
-/** One accent colour. The chosen one is bigger, outlined and ticked; the focus ring sits around it with a gap. */
+/** One accent colour, as the kit's swatches: round, the chosen one ringed and lit. Each is its own focus stop, with Dense focus. */
 @Composable
 private fun Swatch(c: Color, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val p = LocalPal.current
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(9.dp)
-    Box(
-        Modifier.size(34.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .then(if (focused) Modifier.border(2.dp, p.accent, RoundedCornerShape(12.dp)) else Modifier)
-            .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(if (selected) 28.dp else 20.dp)
-                .then(if (selected) Modifier.shadow(3.dp, shape) else Modifier)
-                .clip(shape).background(c)
-                .then(if (selected) Modifier.border(2.dp, p.text, shape) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) EIcon(Ic.Check, Color(0xFF1B1409), 16.dp)
+    val fp = LocalFire.current
+    FocusBox({ onClick() }, Modifier.size(34.dp), RoundedCornerShape(50), bg = Color.Transparent, enabled = enabled, reveal = false, radius = 17.dp, plain = true) {
+        val focused = LocalItemFocused.current
+        Box(Modifier.fillMaxSize().fireFocus(focused, FireFocusKind.Dense, 17.dp, fp, LocalAnim.current), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(if (selected) 26.dp else 22.dp).clip(RoundedCornerShape(50)).background(c)
+                    .then(if (selected) Modifier.border(2.dp, fp.text, RoundedCornerShape(50)) else Modifier),
+            )
         }
     }
 }
