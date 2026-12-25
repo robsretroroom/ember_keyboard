@@ -43,7 +43,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireSetup.kt` | `FireSetupFrame`, `FireOptionCard`, `fireSetupFlame`. |
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
-| `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background), `LocalFireBand`, `fireBarFade`, `fireSideFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
+| `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background; `item` draws each hint the app's own way, for example with its tour target and a tappable word, while the bar still places and drops them), `LocalFireBand`, `fireBarFade`, `fireSideFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
 | `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `fireCameraSides`, `Modifier.fireClearOfCamera` and `FIRE_CAMERA_GAP` (sideways), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`, `FireScrollTabs` and `FireScrollTabLabel` (the scrolling tab row of Hearth and Cauldron). |
 | `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireIconTile` (an icon or picture over a bar with the name) with `fireLightOutline`, `FirePictureTile` (a picture to choose, with the check mark), `FireCover`, `FireMissingCover`. |
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. A card about another app ("Hearth") shows that app's own logo: `FireCardSpec(mark = FireApp.Hearth)`, never a line icon made to look like it. |
@@ -207,8 +207,8 @@ Hearth moved first. What it found that holds for every app:
   dialog has to let go of the focus before it is given back (Hearth: `dialogLetsGo`). The same goes for a screen that
   opens from a button and returns to it. Wildfire's dialogs are built like Hearth's were; Cauldron's do not give the
   focus back.
-- **Every row of a list is a focus stop,** also one that can't be changed (greyed, "Set in Hearth"; A does nothing:
-  `FireSettingRow(locked = true)`). The first stop scrolls the list to its very top, the last one to its very bottom,
+- **Every row of a list is a focus stop,** also one that can't be changed (greyed, "Set in Hearth"; A does nothing,
+  and "A Select" leaves the hint bar: `FireSettingRow(locked = true)`). The first stop scrolls the list to its very top, the last one to its very bottom,
   so a heading, preview or note beyond them is seen too (`FireScrollEnds`).
 - **Swapping a page** (Settings with L1/R1, a card that opens a page): when the row with the focus goes away with its page,
   Android puts the focus on the first thing of the screen, the back arrow, until the new page asks for it. Before the
@@ -238,6 +238,9 @@ Every screen, in every app:
 3. **Hint bar**, 56 high: touch buttons on the left (Apps, view, Search settings), the controller hints on the right
    in a `FireHintRow`. Every hint is also a touch target, the key and the word beside it, but **the controller never
    stops on a hint**: it has the button itself. The same goes for the L1/R1 keys beside tabs.
+   **A hint is only there while its button does something.** While a button is greyed or a row is locked, its hint leaves
+   the bar: no "A Select" on a locked row, no "Undo" while there is nothing to undo. It is back as soon as the button
+   works again.
    Hint keys are 40 (`FireSpec.HINT_KEY`, letter 14), a comfortable finger target; 28 (`HINT_KEY_COMPACT`, letter 12)
    only inside Ember's keyboard and for the L1/R1 keys beside tabs.
    **With or without the band.** Hearth's bar has no band, line or glow on any screen, and neither has Cauldron's in
@@ -355,22 +358,23 @@ settings.
   Ember: Typing, Try it, Hearth; Wildfire: Search and privacy, Sites, Hearth), then the same three in every app: Look
   and sound, Controls, System. Every app gets one card per page (Paul's decision); which pages, and so which cards, ask him before settling them. A card opens
   its page; L1 and R1 switch pages; B goes from a page back to the cards. The header is Hearth's: a round back button
-  (a focus stop, as Hearth's header buttons), "Settings" on the cards and the page's name with "Settings" beside it on a page (`FireScreenTitle`), and
+  (a focus stop, as Hearth's header buttons: the app makes it one through `backModifier`), "Settings" on the cards and the page's name with "Settings" beside it on a page (`FireScreenTitle`), and
   the clock and battery at the right, except in Ember, which keeps Android's status bar. A page's hints say A Select; the cards say A Open. The
   tabs are all of the app's own pages, a line, then the shared three (`fireSettingsTabs`). The cards stand in Hearth's
   grid that scrolls, every card in it, the app's own first: three in a row from 800 wide, else two, each 138 high
   (`FireSettingsHome`). The shared three keep their titles everywhere; an app whose pages hold other things gives them
   its own lines (`FireSettingsHome(shared = …)`, the same list to `fireSettingsTabs`). The licences page has the same
-  header as the settings pages (`FireLicences`). The app keeps its own focus and scrolling in the kit's settings parts: the back button's
+  header as the settings pages (`FireLicences`, with the same `backFocused` and `backModifier`). A card's line
+  should fit on one line held sideways; the shared three have short ones that fit every app. The app keeps its own focus and scrolling in the kit's settings parts: the back button's
   focus (`backFocused`, `backModifier`), the list's scroll position (`listState`, for `FireScrollEnds`), taps on the L1
   and R1 badges (`onL1`, `onR1`); a list in a panel fades at an end where more of it lies (`fireListFade`). Tabs that don't
   fit scroll, keep the shown one in view and fade at an end where more lie, as Hearth's platform tabs (`FireTabs(scrolls = true)`,
-  which `FireSettingsPage` does itself).
-- **An app the kit doesn't know yet** (Skewer, until its logo is merged into the kit) passes its own logo where the kit
-  would draw one: `FireStarting(mark)`, `FireSetupFrame(mark)`, which gets the flame size of the step, and
-  `FireCardSpec(logo)`. Where the "About this setting" panel is
+  which `FireSettingsPage` does itself). Where the "About this setting" panel is
   shown, a row's second text is one line, and values stay short ("A confirms"), so rows aren't squeezed. Sounds,
   vibration and animations are always under Look and sound.
+- **An app the kit doesn't know yet** (Skewer, until its logo is merged into the kit) passes its own logo where the kit
+  would draw one: `FireStarting(mark)`, `FireSetupFrame(mark)`, which gets the flame size of the step, and
+  `FireCardSpec(logo)`.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, which grows with each step (Hearth's,
   Cauldron's and Wildfire's flame; Ember's two sparks fly off one after the other), and
   the steps as embers, at Hearth's sizes (panel 236, logo 124, title 28, text 16, the words in the middle); on the right
@@ -381,6 +385,11 @@ settings.
   that can be skipped says "Skip" until all its tasks are done, then "Next" (`fireSetupNext`).
 - **Tasks inside a setup step** (keys, firmware, a folder: `FireOptionCard` with `task`) are coals until they are done,
   then lit embers. The next one to do has brighter text than the others, never a ring: only the focus has a ring.
+  An alternative beside the tasks ("Use root instead") is as dim, with no ember (`FireOptionCard(quiet = true)`). The
+  hints are Hearth's: A Select, and B Back from the second step on. Only Ember's first step differs: it asks which button
+  confirms, unless Hearth's button layout already says so. Its hint is "A/B Press the one you use to confirm", the press
+  goes on to the next step, and Next is there for a finger only. A step whose content may not fit scrolls that
+  content, not the words above it, as in Hearth (a `Column(Modifier.weight(1f, fill = false).verticalScroll(…))` in it).
 - **What the setup does with a choice** (every app that has the step):
   - *A question that is answered shows its answer.* After choosing between two Hearth folders the card says "Hearth folder
     chosen", "On internal storage. Press to change", and the focus goes on to Next. After "Not now" it keeps asking. The
@@ -399,7 +408,9 @@ settings.
   does (`FireTourVeil`; several items at once with its list form). The hole always takes the **whole** element the step names (the outermost focusable item, with its
   grow): never a part inside it, such as one key of the edit tools or the left half of the Continue card. With a strip of
   buttons it goes around the buttons, not the empty strip, with the same air on every side and clear of the screen edge. The matching button in the hint bar glows too. Start skips the tour at any time, and every card
-  shows "Skip tour" in the hints.
+  shows "Skip tour" in the hints. The card is 400 wide. A tour page that explains with a large picture instead of a
+  hole (Ember's handheld) has, on a short screen like the G2's, a card in one row across the top instead: the title,
+  Skip tour and Next, so the picture and its labels keep their full size.
 - **Splash:** the same frame in Hearth, Cauldron and Wildfire: 5.2 seconds, the theme's background with the warm light,
   the logo 210 wide, the name 32 in the serif, "by Rob's Retro Room" 12 under it, the same fade in and out. Each app
   keeps its own logo animation inside that frame. A tap skips it; without animations it is not shown.
@@ -572,7 +583,8 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Licences:** two forms. An app with only its own licences shows them as Hearth does: one dialog 640 wide with the
   whole text (NOTICE.md, then LICENSE) and Close; the D-pad scrolls it. An app with many licences (Cauldron and its
   cores) uses the kit's `FireLicences`, a page under System with one row per licence and its text beside it. L1 and R1 scroll the text (the app moves `textScroll`), `sub` is the line beside the title, and
-  `onBack` adds a back button for a finger that never takes the controller's focus. Each licence is listed with its real
+  `onBack` adds the back button: for a finger only, unless the app makes it a focus stop as on its settings pages
+  (`backModifier`, `backFocused`). Each licence is listed with its real
   name and text; nothing is guessed. An app that downloads cores lists each core with its own licence.
 - **Crash:** the error layout with Restart and Copy details. Nothing is sent anywhere.
 
@@ -639,9 +651,12 @@ mute them; the app's own sounds setting does.
 - **Sound volume.** Every app that plays sounds has a "Sound volume" slider under its sounds setting, from 0 to 100 %,
   60 % at first (`FireSounds.DEFAULT_VOLUME`), set with `FireSounds.volume`. The volume keys set how loud everything is;
   the slider sets how loud the menu sounds are next to the games and videos, as on a console. At 0 % no sound plays.
-  Cauldron, Wildfire and Ember follow Hearth's value while Hearth is installed, as they follow its look. Ember has no
-  slider of its own: "Key click sound" turns its key sounds on or off, they play on the media volume like the others, as
-  loud as Hearth's Sound volume, or `FireSounds.DEFAULT_VOLUME` without Hearth.
+  Cauldron and Wildfire follow Hearth's value while Hearth is installed, as they follow its look.
+  Ember (being tried since 0.3.0-rc4; Paul decides after testing it): every Ember sound, its key sounds and the menu
+  sounds of its settings, setup and tour (Move, Edge, Tab, Select, Back), plays at Android's media volume, without
+  `FireSounds.DEFAULT_VOLUME`. While Hearth is installed, Ember shows "Follow Hearth's Sound volume" (off at first); on,
+  its sounds are as loud as Hearth's `soundVolume`. "Key click sound" (off at first) and "Menu sounds" (on at first) turn
+  them on and off. Ember has no slider of its own.
   - *Handed over:* Hearth's theme provider (`content://<Hearth package>.theme/current`) has the column `soundVolume`, a
     whole number from 0 to 100, 60 at first. `FireSounds.volume = soundVolume / 100f`. `format` stays 1. Without the
     column (an older Hearth), use `FireSounds.DEFAULT_VOLUME`. Changes are announced like the look.

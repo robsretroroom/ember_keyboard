@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.sp
 // (often FireOptionCards, two per row), then Back and Next under it. Every step's button says "Next"; a step that can
 // be skipped says "Skip" until all its tasks are done (fireSetupNext); only the last one has its own words. Tasks inside
 // a step (FireOptionCard with task) are coals until done, then lit embers; the next one has brighter text, never a ring. B goes back; focus starts on the first option, or on Next. The frame only draws: the steps,
-// what they do and their focus stay each app's own. Hints: A Select, B Back, Start Next.
+// what they do and their focus stay each app's own. Hints as Hearth's: A Select, and B Back from the second step on.
 
 object FireSetupSpec {
     // Hearth's own setup: a 236 wide panel, a 124 logo, the title 28 and the text 16, the words in the middle
@@ -62,7 +62,8 @@ fun FireSetupFrame(
     compact: Boolean = false,
     /** The flame size; the app may animate it between steps (with animations on). */
     flame: Float = fireSetupFlame(step, steps.size),
-    hints: List<FireHint> = listOf(FireHint("A", "Select"), FireHint("B", "Back"), FireHint("Start", "Next")),
+    /** As Hearth's own setup: A Select, and B Back from the second step on. */
+    hints: List<FireHint> = if (step > 0) listOf(FireHint("A", "Select"), FireHint("B", "Back")) else listOf(FireHint("A", "Select")),
     /** The logo of an app the kit doesn't know (Skewer's own), grown by the flame size it is given. It fills the box it
      *  is drawn in: [FireSetupSpec.LOGO] in the panel, [FireSetupSpec.LOGO_COMPACT] on a narrow screen. Null draws
      *  [app]'s from the kit. */
@@ -128,11 +129,13 @@ data class FireSetupTask(val done: Boolean, val next: Boolean = false)
 /**
  * A choice of a setup step: a title and a line under it. Grow focus. Two per row, FireSpec.GAP apart.
  * With [task] it is a task of the step: a coal before the title until it is done, then a lit ember. The next task has
- * brighter text than the others, never a ring: only the focus has a ring.
+ * brighter text than the others, never a ring: only the focus has a ring. [quiet] draws an alternative beside the tasks
+ * ("Use root instead") as dim as a task that isn't next, without an ember.
  */
 @Composable
-fun FireOptionCard(title: String, sub: String, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, task: FireSetupTask? = null, onTap: (() -> Unit)? = null) {
-    val dim = task != null && !task.next
+fun FireOptionCard(title: String, sub: String, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, task: FireSetupTask? = null, quiet: Boolean = false, onTap: (() -> Unit)? = null) {
+    // quiet: an alternative beside the tasks ("Use root instead"), no ember, as dim as a task that isn't next
+    val dim = quiet || (task != null && !task.next)
     val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
     Column(
         modifier

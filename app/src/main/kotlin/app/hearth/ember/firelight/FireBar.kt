@@ -166,7 +166,7 @@ fun Modifier.fireSideFade(start: () -> Float, end: () -> Float, reach: Dp = 34.d
 
 /**
  * The bar at the bottom of every screen, FireSpec.BAR high: [left] for touch buttons (Apps, the view button, Search
- * settings), then the hints on the right. With [band] it sits on a warm band with a thin warm line and a soft glow
+ * settings), then the hints on the right (each drawn by [item]). With [band] it sits on a warm band with a thin warm line and a soft glow
  * above it; without, straight on the background (see [LocalFireBand] and [fireBarFade]).
  */
 @Composable
@@ -177,6 +177,11 @@ fun FireBottomBar(
     /** 28 from the sides; 16 on compact screens. */
     side: androidx.compose.ui.unit.Dp = 28.dp,
     band: Boolean = LocalFireBand.current,
+    /**
+     * How one hint is drawn: [FireHintItem] unless the app draws its own, the way Hearth does with [FireHintRow], for
+     * example to give each hint its tour target or make its word tappable. The bar still places and drops the hints.
+     */
+    item: @Composable (FireHint) -> Unit = { FireHintItem(it, pal) },
     left: @Composable RowScope.() -> Unit = {},
 ) {
     val fill = pal.tint(when (pal.mode) {
@@ -212,6 +217,6 @@ fun FireBottomBar(
     ) {
         left()
         Spacer(Modifier.weight(1f).width(20.dp))
-        FireHints(hints, pal)
+        FireHintRow(hints, spacing = 20.dp, item = item)
     }
 }

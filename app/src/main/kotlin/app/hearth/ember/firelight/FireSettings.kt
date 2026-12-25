@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Firelight kit, part 25 of 25: the pages behind the settings cards, and the licences. Same file in all four apps, see
-// FireSpec.kt. Header as Hearth's: a back button for a finger, the page's name in the serif and "Settings" beside it; the
+// FireSpec.kt. Header as Hearth's: a back button (a focus stop through the app's backModifier), the page's name in the serif and "Settings" beside it; the
 // clock and battery at the right when the app shows them (headerRight: FireStatus; Ember keeps Android's status bar and
 // shows none). Under it the pages as tabs with L1 and R1 (all of the app's own, a line, then Look and sound, Controls,
 // System). Left: the settings in a glass panel, grouped under small
@@ -262,11 +262,14 @@ fun FireLicences(
     sub: String = "Settings",
     textScroll: ScrollState = rememberScrollState(),
     onBack: (() -> Unit)? = null,
+    /** The back button for a finger only unless the app makes it a focus stop, as on its settings pages: then pass its
+     *  focus handling here and [backFocused]. */
+    backFocused: Boolean = false,
+    backModifier: Modifier = Modifier.focusProperties { canFocus = false },
 ) {
     Column(modifier.fillMaxSize()) {
         FireHeader(side = side, right = { headerRight() }) {
-            // the same header as the settings pages; the back button here stays for a finger only, as before
-            FireScreenTitle("Licences", pal, sub = sub, onBack = onBack, backModifier = Modifier.focusProperties { canFocus = false }, animate = animate)
+            FireScreenTitle("Licences", pal, sub = sub, onBack = onBack, backFocused = backFocused, backModifier = backModifier, animate = animate)
         }
         Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             Column(

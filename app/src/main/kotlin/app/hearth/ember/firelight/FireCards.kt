@@ -35,11 +35,12 @@ import androidx.compose.ui.unit.dp
  */
 data class FireCardSpec(val icon: List<String>, val title: String, val sub: String, val badge: String? = null, val mark: FireApp? = null, val logo: (@Composable (FirePal) -> Unit)? = null)
 
-/** The bottom row, the same in all four apps. */
+/** The shared three, the same in every app. Their lines fit on one line of a card held sideways; an app whose pages
+ *  hold other things passes its own (FireSettingsHome's shared). */
 val FireSettingsBottomRow = listOf(
-    FireCardSpec(FireIcons.theme, "Look and sound", "Theme, accent, Match Hearth, sounds, animations"),
-    FireCardSpec(FireIcons.pad, "Controls", "Button layout, confirm button, controllers, vibration"),
-    FireCardSpec(FireIcons.system, "System", "Backup and import, updates, licences, about"),
+    FireCardSpec(FireIcons.theme, "Look and sound", "Theme, accent, sounds"),
+    FireCardSpec(FireIcons.pad, "Controls", "Buttons, controllers"),
+    FireCardSpec(FireIcons.system, "System", "Updates, licences, about"),
 )
 
 @Composable

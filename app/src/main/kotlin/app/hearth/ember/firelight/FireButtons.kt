@@ -98,7 +98,8 @@ fun FireButton(
             .then(fill)
             .fireTap(label, onTap)
             .padding(horizontal = 22.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // stretched wide (Play on an upright page) the icon and label stay in the middle, as Hearth's buttons
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) FireIcon(icon, fg, size = 18.dp)
