@@ -18,6 +18,9 @@ jobs:
 
       # The Firelight kit is shared by Hearth, Cauldron, Ember and Wildfire: this app's copy must match Hearth's.
       - name: Check the Firelight kit
+        # a test version's branch (release-0.3.0) carries the kit of firelight-kit, so it is compared with Hearth's firelight-kit
+        env:
+          FIRELIGHT_HEARTH_REF: ${{ startsWith(github.ref_name, 'release-') && 'firelight-kit' || '' }}
         run: bash tools/check-firelight.sh app/src/main/kotlin/app/hearth/ember/firelight
 
       - uses: actions/setup-java@v5
