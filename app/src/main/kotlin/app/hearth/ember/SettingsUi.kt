@@ -546,7 +546,7 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
     Group("Layout")
     val layout = LetterLayout.of(pr.layout)
     SegRow("Letters", layout.sub, LetterLayout.entries.map { it.title }, layout.ordinal) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
-    InfoRow("Keys", "Symbols with R1, edit tools with Select. Number fields get a number pad.")
+    InfoRow("Keys", "Symbols with R1, emoji with \u263A on the symbols, edit tools with Select. Number fields get a number pad.")
     InfoRow("Accents", "Hold ${a.look.letter(Pad.CONFIRM)} on a letter, or touch and hold it, for ä, ö, ü, ß, é and more.")
 }
 

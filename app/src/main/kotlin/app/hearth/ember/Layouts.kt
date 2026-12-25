@@ -30,6 +30,7 @@ sealed interface Act {
     data object Undo : Act
     data object Redo : Act
     data object LineEnds : Act
+    data object Emoji : Act
     data object FieldBack : Act
     data object FieldNext : Act
     data object Settings : Act
@@ -49,7 +50,7 @@ data class K(
     val description: String = label,
 )
 
-enum class Layer { LETTERS, SYMBOLS, EDIT, NUMBERS }
+enum class Layer { LETTERS, SYMBOLS, EDIT, NUMBERS, EMOJI }
 enum class ShiftState { OFF, AUTO, ONCE, LOCK }
 
 /** The Enter key for the field being typed into: its label, icon and editor action (null types a new line). */
@@ -70,6 +71,10 @@ fun accentsOf(label: String): List<String>? {
     // ß has no one-letter capital in most fonts' everyday use, so a capital S offers ẞ
     return list.map { v -> if (c.isUpperCase()) (if (v == 'ß') "ẞ" else v.uppercase()) else v.toString() }
 }
+/** The emoji panel: ten to a row, three rows in view. */
+const val EMOJI_COLUMNS = 10
+const val EMOJI_VISIBLE = 3
+
 private fun chars(s: String) = s.map { K(it.toString(), Act.Text(it.toString())) }
 
 /** The letter layouts: English QWERTY, German QWERTZ (ü, ö and ä on keys of their own) and French AZERTY. */
@@ -108,6 +113,39 @@ class Kb {
     /** Up from the top row goes to the bottom one, and the other way round. */
     var wrapRows by mutableStateOf(true)
 
+    /** The emoji panel's groups (Recent first, when there are any), each with the emoji this device can draw; the open group; the first row in view. */
+    var emojiGroups by mutableStateOf<List<Pair<String, List<String>>>>(emptyList())
+    var emojiGroup by mutableIntStateOf(0)
+    var emojiTop by mutableIntStateOf(0)
+
+    /** Opens another group (L2/R2, or a tap on its tab), at its top. */
+    fun emojiTab(to: Int) {
+        if (emojiGroups.isEmpty()) return
+        emojiGroup = (to + emojiGroups.size) % emojiGroups.size
+        emojiTop = 0
+        row = 0
+        col = 0
+    }
+
+    /** Scrolls the emoji by a finger, by [d] rows. */
+    fun emojiScroll(d: Int) {
+        emojiTop = (emojiTop + d).coerceIn(0, maxOf(0, emojiRows() - EMOJI_VISIBLE))
+    }
+
+    private fun emojiRows(): Int = ((emojiGroups.getOrNull(emojiGroup)?.second?.size ?: 0) + EMOJI_COLUMNS - 1) / EMOJI_COLUMNS
+
+    /** The emoji of the open group in rows, then ABC, space, delete and Enter. A row ends in gaps where the group runs out. */
+    private fun emoji(): List<List<K>> {
+        val list = emojiGroups.getOrNull(emojiGroup)?.second.orEmpty()
+        val grid = list.chunked(EMOJI_COLUMNS).map { r -> r.map { K(it, Act.Text(it), 1f, null, KStyle.Normal, it) } + List(EMOJI_COLUMNS - r.size) { gap(1f) } }
+        return grid + listOf(listOf(
+            K("ABC", Act.Letters, 1.5f, null, KStyle.On),
+            K("", Act.Space, 5f, null, KStyle.Normal, "Space"),
+            K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
+            enterKey(),
+        ))
+    }
+
     /** The accents of the held letter, shown in place of the number row, and the chosen one. */
     var accents by mutableStateOf<List<String>?>(null)
     var accentIndex by mutableIntStateOf(0)
@@ -122,6 +160,7 @@ class Kb {
         Layer.SYMBOLS -> symbols()
         Layer.EDIT -> edit()
         Layer.NUMBERS -> numbers()
+        Layer.EMOJI -> emoji()
     }
 
     /** A big pad for numbers and PINs. ?123 leads to the symbols, and from there ABC to the letters. */
@@ -176,8 +215,9 @@ class Kb {
         listOf(
             K("ABC", Act.Letters, 1.5f, null, KStyle.On),
             editKey(),
+            K("\u263A", Act.Emoji, 1f, null, KStyle.Mod, "Emoji"),
             K(",", Act.Text(",")),
-            K("", Act.Space, 4f, null, KStyle.Normal, "Space"),
+            K("", Act.Space, 3f, null, KStyle.Normal, "Space"),
             if (webField) K(".com", Act.Text(".com"), 1.4f) else K(".", Act.Text(".")),
         ) + arrows() + enterKey(),
     )
@@ -218,6 +258,11 @@ class Kb {
             val x = center(rs[row], col.coerceIn(0, rs[row].size - 1))
             col = nearest(rs[target], x)
             row = target
+            // the emoji scroll with the focus: three rows are in view, the bottom row always
+            if (layer == Layer.EMOJI && row < rs.size - 1) {
+                if (row < emojiTop) emojiTop = row
+                if (row >= emojiTop + EMOJI_VISIBLE) emojiTop = row - EMOJI_VISIBLE + 1
+            }
             return true
         }
         val r = rs[row]

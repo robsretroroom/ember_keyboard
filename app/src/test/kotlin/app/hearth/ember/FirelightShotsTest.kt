@@ -122,6 +122,23 @@ class FirelightShotsTest {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
     }
 
+    // the emoji: Recent first, then the groups; L2 and R2 at the ends of the tabs
+    @Test fun realEmoji() = board("ember_real_emoji") { _ ->
+        val kb = app.hearth.ember.Kb().apply {
+            layer = app.hearth.ember.Layer.EMOJI
+            emojiGroups = listOf("Recent" to "😀 😂 👍 🔥 🎮 🕹️ 👾 🏆 ❤️ ✨ 🎉 💯".split(' ')) + app.hearth.ember.EMOJI_GROUPS.map { (n, l) -> n to l.split(' ') }
+            emojiGroup = 1
+            row = 1; col = 2
+            enter = app.hearth.ember.EnterInfo("Send", app.hearth.ember.Ic.Next, null)
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    @Test fun realSymbols() = board("ember_real_symbols") { _ ->
+        val kb = app.hearth.ember.Kb().apply { layer = app.hearth.ember.Layer.SYMBOLS; row = 4; col = 2 }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
     @Test fun realEditTools() = board("ember_real_edit") { _ ->
         val kb = app.hearth.ember.Kb().apply { layer = app.hearth.ember.Layer.EDIT; row = 1; col = 1 }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }

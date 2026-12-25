@@ -42,6 +42,8 @@ class Prefs(ctx: Context) {
     var keySize by int("keySize", 1)
     /** The letter layout: QWERTY, QWERTZ or AZERTY (LetterLayout). */
     var layout by str("layout", "QWERTY")
+    /** The emoji typed last, newest first, separated by spaces: only emoji, never text. */
+    var recentEmoji by str("recentEmoji", "")
     var showHints by bool("showHints", true)
 
     // Typing

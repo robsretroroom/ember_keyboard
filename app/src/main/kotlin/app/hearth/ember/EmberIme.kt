@@ -60,6 +60,36 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = Prefs(this)
         HearthTheme.addListener(hearthChanged)
+        // which emoji this device can draw: asked once, away from the screen's thread (an older Android draws fewer)
+        Thread {
+            val paint = android.graphics.Paint()
+            val groups = EMOJI_GROUPS.map { (name, list) -> name to list.split(' ').filter { it.isNotEmpty() && paint.hasGlyph(it) } }.filter { it.second.isNotEmpty() }
+            handler.post { drawable = groups; refreshEmoji() }
+        }.start()
+    }
+
+    /** The emoji groups with what this device can draw; Recent is put before them each time the panel opens. */
+    private var drawable: List<Pair<String, List<String>>> = emptyList()
+
+    private fun refreshEmoji() {
+        val recent = prefs.recentEmoji.split(' ').filter { it.isNotEmpty() }
+        val before = kb.emojiGroups.getOrNull(kb.emojiGroup)?.first
+        kb.emojiGroups = (if (recent.isEmpty()) emptyList() else listOf("Recent" to recent)) + drawable
+        kb.emojiGroup = kb.emojiGroups.indexOfFirst { it.first == before }.coerceAtLeast(0)
+    }
+
+    /** Opens the emoji, on Recent when there are any, at the top. */
+    private fun openEmoji() {
+        refreshEmoji()
+        kb.layer = Layer.EMOJI
+        kb.accents = null
+        kb.emojiTab(0)
+    }
+
+    /** Keeps the last emoji typed, newest first, on this device only: no text, only the emoji. */
+    private fun rememberEmoji(e: String) {
+        val list = listOf(e) + prefs.recentEmoji.split(' ').filter { it.isNotEmpty() && it != e }
+        prefs.recentEmoji = list.take(RECENT_EMOJI).joinToString(" ")
     }
 
     private val hearthChanged: () -> Unit = { kb.look = resolveLook(prefs) }
@@ -298,6 +328,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             return
         }
         val edit = kb.layer == Layer.EDIT
+        val emoji = kb.layer == Layer.EMOJI
         when (p) {
             Pad.UP -> kb.move(0, -1)
             Pad.DOWN -> kb.move(0, 1)
@@ -307,10 +338,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.X -> perform(Act.Delete)
             Pad.Y -> perform(if (edit) Act.SelectToggle else Act.Space)
             Pad.BACK -> if (edit) perform(Act.Letters) else requestHideSelf(0)
-            Pad.L1 -> if (!edit) perform(Act.Shift)
-            Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS) Act.Letters else Act.Symbols)
-            Pad.L2 -> if (prefs.triggersCursor) perform(Act.CursorLeft)
-            Pad.R2 -> if (prefs.triggersCursor) perform(Act.CursorRight)
+            Pad.L1 -> if (!edit && !emoji) perform(Act.Shift)
+            Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS || emoji) Act.Letters else Act.Symbols)
+            // in the emoji L2 and R2 switch groups
+            Pad.L2 -> if (emoji) kb.emojiTab(kb.emojiGroup - 1) else if (prefs.triggersCursor) perform(Act.CursorLeft)
+            Pad.R2 -> if (emoji) kb.emojiTab(kb.emojiGroup + 1) else if (prefs.triggersCursor) perform(Act.CursorRight)
             Pad.L3 -> perform(Act.FieldBack)
             Pad.R3 -> perform(Act.FieldNext)
             Pad.SELECT -> perform(Act.EditTools)
@@ -441,6 +473,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         when (a) {
             is Act.Text -> {
                 ic.commitText(a.s, 1)
+                if (kb.layer == Layer.EMOJI) rememberEmoji(a.s)
                 if (kb.shift == ShiftState.ONCE || kb.shift == ShiftState.AUTO) kb.shift = ShiftState.OFF
                 updateAutoCaps()
             }
@@ -477,6 +510,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 lastShiftAt = now
             }
             Act.Symbols -> { kb.layer = Layer.SYMBOLS; kb.accents = null; kb.clampFocus() }
+            Act.Emoji -> openEmoji()
             Act.Letters -> { kb.layer = Layer.LETTERS; kb.selecting = false; kb.clampFocus() }
             Act.EditTools -> {
                 kb.layer = if (kb.layer == Layer.EDIT) Layer.LETTERS else Layer.EDIT
@@ -565,3 +599,6 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         kb.shift = if (ic.getCursorCapsMode(info.inputType) != 0) ShiftState.AUTO else ShiftState.OFF
     }
 }
+
+/** How many emoji Recent keeps. */
+private const val RECENT_EMOJI = 30

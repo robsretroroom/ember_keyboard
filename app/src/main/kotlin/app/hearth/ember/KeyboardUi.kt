@@ -21,6 +21,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.hearth.ember.firelight.FireTab
+import app.hearth.ember.firelight.FireTabs
+import app.hearth.ember.firelight.FireSpec
+import app.hearth.ember.firelight.FireHintKey
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -79,7 +89,13 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                 val editH = (h * 4) / 3
                 val pad = kb.layer == Layer.NUMBERS
                 val accents = kb.accents
+                val emoji = kb.layer == Layer.EMOJI
+                if (emoji) EmojiTabs(kb)
                 rows.forEachIndexed { r, keys ->
+                    // the emoji show three rows of the group and the bottom row; the rest scroll with the focus
+                    val shown = !emoji || r == rows.lastIndex || r in kb.emojiTop until kb.emojiTop + EMOJI_VISIBLE
+                    // a group shorter than three rows keeps the keyboard's height
+                    if (emoji && r == rows.lastIndex) repeat(maxOf(0, kb.emojiTop + EMOJI_VISIBLE - (rows.size - 1))) { Spacer(Modifier.height(h)) }
                     val rowH = when {
                         kb.layer == Layer.EDIT && r < 3 -> editH
                         pad -> (h * 5) / 4
@@ -93,9 +109,13 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                                 FireKeyCap(K(v, Act.Text(v), 1f, null, KStyle.Normal), i == kb.accentIndex, rowH, Modifier.widthIn(min = 44.dp, max = 64.dp).weight(1f, fill = false)) { onAccent(i) }
                             }
                         }
-                    } else key(r) {
+                    } else if (shown) key(r) {
                     // a number pad as wide as the letters would have keys far too wide to read at a glance
-                    Row((if (pad) Modifier.widthIn(max = 560.dp) else Modifier).fillMaxWidth().align(Alignment.CenterHorizontally)) {
+                    Row(
+                        (if (pad) Modifier.widthIn(max = 560.dp) else Modifier).fillMaxWidth().align(Alignment.CenterHorizontally)
+                            // a finger scrolls the emoji up and down
+                            .then(if (emoji && r < rows.lastIndex) Modifier.emojiDrag(kb, h) else Modifier),
+                    ) {
                         keys.forEachIndexed { c, k ->
                             if (k.act == null) Spacer(Modifier.weight(k.w))
                             else FireKeyCap(
@@ -134,6 +154,7 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
     val shoulders = when {
         edit -> emptyList()
         kb.layer == Layer.NUMBERS -> listOf(h(Pad.R1, "?123"))
+        kb.layer == Layer.EMOJI -> listOf(h(Pad.R1, "ABC"))
         else -> listOf(h(Pad.L1, "Shift"), h(Pad.R1, if (kb.layer == Layer.SYMBOLS) "ABC" else "?123"))
     }
     val start = h(Pad.START, kb.enter.label)
@@ -165,6 +186,7 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
             val chip = when {
                 kb.password -> "PASSWORD"
                 kb.layer == Layer.SYMBOLS -> "SYMBOLS"
+                kb.layer == Layer.EMOJI -> "EMOJI"
                 edit -> if (kb.selecting) "EDIT TOOLS · SELECTING" else "EDIT TOOLS"
                 else -> "LETTERS"
             }
@@ -213,4 +235,34 @@ fun FireKeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier
         height = height - 6.dp,
         icon = k.icon?.let { ic -> { c -> EIcon(ic, c, 18.dp) } },
     )
+}
+
+/** The emoji groups as tabs: L2 and R2 at the ends (they can be tapped), each tab tapped to open it. Never a controller stop. */
+@Composable
+private fun EmojiTabs(kb: Kb) {
+    val fp = LocalFire.current
+    val scroll = rememberScrollState()
+    LaunchedEffect(kb.emojiGroup, scroll.maxValue) {
+        if (scroll.maxValue in 1 until Int.MAX_VALUE && kb.emojiGroups.size > 1) scroll.animateScrollTo(scroll.maxValue * kb.emojiGroup / (kb.emojiGroups.size - 1))
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FireHintKey("L2", fp, dim = true, onTap = { kb.emojiTab(kb.emojiGroup - 1) }, size = FireSpec.HINT_KEY_COMPACT)
+        Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
+            FireTabs(kb.emojiGroups.map { FireTab(it.first) }, kb.emojiGroup, fp, focused = false, keys = false, tabModifier = { i ->
+                Modifier.pointerInput(i) { detectTapGestures { kb.emojiTab(i) } }
+            })
+        }
+        FireHintKey("R2", fp, dim = true, onTap = { kb.emojiTab(kb.emojiGroup + 1) }, size = FireSpec.HINT_KEY_COMPACT)
+    }
+}
+
+/** A drag up or down over the emoji scrolls them a row for each key's height. */
+private fun Modifier.emojiDrag(kb: Kb, row: Dp): Modifier = pointerInput(kb) {
+    var moved = 0f
+    detectVerticalDragGestures(onDragStart = { moved = 0f }) { _, dy ->
+        moved += dy
+        val step = row.toPx()
+        while (moved <= -step) { kb.emojiScroll(1); moved += step }
+        while (moved >= step) { kb.emojiScroll(-1); moved -= step }
+    }
 }
