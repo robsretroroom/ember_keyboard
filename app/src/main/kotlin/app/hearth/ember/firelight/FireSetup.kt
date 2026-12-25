@@ -101,7 +101,7 @@ fun FireSetupFrame(
             ) {
                 BasicText("STEP ${step + 1} OF ${steps.size}", style = fireCaps(pal.accent))
                 BasicText(title, style = fireTitle(28.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (text != null) BasicText(text, Modifier.padding(vertical = 2.dp), style = fireText(16.sp, pal.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
+                if (text != null) BasicText(text, Modifier.padding(top = 2.dp, bottom = 10.dp), style = fireText(16.sp, pal.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
                 content()
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
             }

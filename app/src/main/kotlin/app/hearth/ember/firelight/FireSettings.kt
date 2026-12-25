@@ -83,7 +83,7 @@ fun FireSettingsPage(
 ) {
     Column(modifier.fillMaxSize()) {
         FireHeader(side = side, right = { headerRight() }) { FireScreenTitle(pageName, pal, sub = "Settings", onBack = onBack, backFocused = backFocused, backModifier = backModifier, animate = animate) }
-        FireTabs(tabs, activeTab, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, animate = animate, tabModifier = tabModifier, onL1 = onL1, onR1 = onR1)
+        FireTabs(tabs, activeTab, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, animate = animate, tabModifier = tabModifier, onL1 = onL1, onR1 = onR1, scrolls = true)
         Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             Column(
                 Modifier.weight(1f).fillMaxHeight().fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(8.dp)
@@ -102,8 +102,8 @@ fun FireSettingsPage(
  * [reach] instead of being cut hard. At the very top or bottom nothing fades.
  */
 fun Modifier.fireListFade(state: ScrollState, reach: Dp = 24.dp): Modifier = this.fireEdgeFade(
-    top = { (state.value / reach.value).coerceIn(0f, 1f) },
-    bottom = { ((state.maxValue - state.value) / reach.value).coerceIn(0f, 1f) },
+    above = { state.value },
+    below = { state.maxValue - state.value },
     reach = reach,
 )
 

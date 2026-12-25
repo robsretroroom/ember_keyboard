@@ -356,14 +356,16 @@ settings.
   and sound, Controls, System. Every app gets one card per page (Paul's decision); which pages, and so which cards, ask him before settling them. A card opens
   its page; L1 and R1 switch pages; B goes from a page back to the cards. The header is Hearth's: a round back button
   (a focus stop, as Hearth's header buttons), "Settings" on the cards and the page's name with "Settings" beside it on a page (`FireScreenTitle`), and
-  the clock and battery at the right, except in Ember, which keeps Android's status bar. The hints say A Select. The
+  the clock and battery at the right, except in Ember, which keeps Android's status bar. A page's hints say A Select; the cards say A Open. The
   tabs are all of the app's own pages, a line, then the shared three (`fireSettingsTabs`). The cards stand in Hearth's
   grid that scrolls, every card in it, the app's own first: three in a row from 800 wide, else two, each 138 high
   (`FireSettingsHome`). The shared three keep their titles everywhere; an app whose pages hold other things gives them
   its own lines (`FireSettingsHome(shared = …)`, the same list to `fireSettingsTabs`). The licences page has the same
   header as the settings pages (`FireLicences`). The app keeps its own focus and scrolling in the kit's settings parts: the back button's
   focus (`backFocused`, `backModifier`), the list's scroll position (`listState`, for `FireScrollEnds`), taps on the L1
-  and R1 badges (`onL1`, `onR1`); a list in a panel fades at an end where more of it lies (`fireListFade`).
+  and R1 badges (`onL1`, `onR1`); a list in a panel fades at an end where more of it lies (`fireListFade`). Tabs that don't
+  fit scroll, keep the shown one in view and fade at an end where more lie, as Hearth's platform tabs (`FireTabs(scrolls = true)`,
+  which `FireSettingsPage` does itself).
 - **An app the kit doesn't know yet** (Skewer, until its logo is merged into the kit) passes its own logo where the kit
   would draw one: `FireStarting(mark)`, `FireSetupFrame(mark)`, which gets the flame size of the step, and
   `FireCardSpec(logo)`. Where the "About this setting" panel is

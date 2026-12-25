@@ -116,12 +116,16 @@ fun Modifier.fireBarFade(): Modifier = this.drawWithContent {
     canvas.restore()
 }
 
-/** For a list that scrolls up and down inside a panel: [fireSideFade] turned on its side. [top] and [bottom] run from 0 to 1. */
-fun Modifier.fireEdgeFade(top: () -> Float, bottom: () -> Float, reach: Dp = 24.dp): Modifier = this.drawWithContent {
-    val a = top()
-    val b = bottom()
-    if (a <= 0f && b <= 0f) { drawContent(); return@drawWithContent }
+/**
+ * For a list that scrolls up and down inside a panel: [fireSideFade] turned on its side. [above] and [below] say how many
+ * pixels of the list lie beyond the top and the bottom edge; an edge fades out over [reach] as soon as there is more
+ * there, fully once there is at least [reach] more.
+ */
+fun Modifier.fireEdgeFade(above: () -> Int, below: () -> Int, reach: Dp = 24.dp): Modifier = this.drawWithContent {
     val h = reach.toPx()
+    val a = (above() / h).coerceIn(0f, 1f)
+    val b = (below() / h).coerceIn(0f, 1f)
+    if (a <= 0f && b <= 0f) { drawContent(); return@drawWithContent }
     val canvas = drawContext.canvas
     canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
     drawContent()
