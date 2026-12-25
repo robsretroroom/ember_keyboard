@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.sp
 // connected); a coal is off or missing (not allowed, no emulator). Bar: Search settings; A Select, B Back, L1/R1 Page.
 
 /** The pages as tabs: all of the app's own, a line, then the shared three. */
-fun fireSettingsTabs(own: List<FireCardSpec>): List<FireTab> =
-    own.map { FireTab(it.title) } + FireTab("", separator = true) + FireSettingsBottomRow.map { FireTab(it.title) }
+fun fireSettingsTabs(own: List<FireCardSpec>, shared: List<FireCardSpec> = FireSettingsBottomRow): List<FireTab> =
+    own.map { FireTab(it.title) } + FireTab("", separator = true) + shared.map { FireTab(it.title) }
 
 /** The index of a page in [fireSettingsTabs]: the line counts as an entry. [own] is how many pages the app has itself. */
 fun fireSettingsTabIndex(page: Int, own: Int = 3): Int = if (page < own) page else page + 1
@@ -240,14 +240,14 @@ fun FireLicences(
     headerRight: @Composable () -> Unit = {},
     rowModifier: (Int) -> Modifier = { Modifier },
     hints: List<FireHint> = listOf(FireHint("A", "Open"), FireHint("L1/R1", "Scroll"), FireHint("B", "Back")),
-    sub: String = "Settings \u00B7 System",
+    sub: String = "Settings",
     textScroll: ScrollState = rememberScrollState(),
     onBack: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize()) {
         FireHeader(side = side, right = { headerRight() }) {
-            if (onBack != null) FireIconButton(FireIcons.back, "Back", pal, focused = false, Modifier.focusProperties { canFocus = false }, animate = animate, onTap = onBack)
-            FireBrand(app, "Licences", pal, sub = sub)
+            // the same header as the settings pages; the back button here stays for a finger only, as before
+            FireScreenTitle("Licences", pal, sub = sub, onBack = onBack, backModifier = Modifier.focusProperties { canFocus = false }, animate = animate)
         }
         Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             Column(

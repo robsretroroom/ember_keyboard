@@ -359,7 +359,12 @@ settings.
   the clock and battery at the right, except in Ember, which keeps Android's status bar. The hints say A Select. The
   tabs are all of the app's own pages, a line, then the shared three (`fireSettingsTabs`). The cards stand in Hearth's
   grid that scrolls, every card in it, the app's own first: three in a row from 800 wide, else two, each 138 high
-  (`FireSettingsHome`). Where the "About this setting" panel is
+  (`FireSettingsHome`). The shared three keep their titles everywhere; an app whose pages hold other things gives them
+  its own lines (`FireSettingsHome(shared = …)`, the same list to `fireSettingsTabs`). The licences page has the same
+  header as the settings pages (`FireLicences`).
+- **An app the kit doesn't know yet** (Skewer, until its logo is merged into the kit) passes its own logo where the kit
+  would draw one: `FireStarting(mark)`, `FireSetupFrame(mark)`, which gets the flame size of the step, and
+  `FireCardSpec(logo)`. Where the "About this setting" panel is
   shown, a row's second text is one line, and values stay short ("A confirms"), so rows aren't squeezed. Sounds,
   vibration and animations are always under Look and sound.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, which grows with each step (Hearth's,

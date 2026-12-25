@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +57,9 @@ fun FireSetupFrame(
     /** The flame size; the app may animate it between steps (with animations on). */
     flame: Float = fireSetupFlame(step, steps.size),
     hints: List<FireHint> = listOf(FireHint("A", "Select"), FireHint("B", "Back"), FireHint("Start", "Next")),
+    /** The logo of an app the kit doesn't know (Skewer's own), drawn [FireSetupSpec.LOGO] big and grown by the flame
+     *  size it is given; null draws [app]'s from the kit. */
+    mark: (@Composable (flame: Float) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
     buttons: @Composable RowScope.() -> Unit,
 ) {
@@ -70,7 +74,8 @@ fun FireSetupFrame(
                 verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FireMark(app, pal, FireSetupSpec.LOGO, flame = flame)
+                if (mark != null) Box(Modifier.size(FireSetupSpec.LOGO), contentAlignment = Alignment.Center) { mark(flame) }
+                else FireMark(app, pal, FireSetupSpec.LOGO, flame = flame)
                 Column {
                     steps.forEachIndexed { i, s ->
                         Row(Modifier.height(22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
