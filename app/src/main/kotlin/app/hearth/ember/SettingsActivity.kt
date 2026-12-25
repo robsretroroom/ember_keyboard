@@ -29,6 +29,8 @@ class SettingsActivity : ComponentActivity() {
     /** The settings page last opened (0 to 5, as the cards), and whether it is open or the cards are shown. */
     var tab by mutableIntStateOf(0)
     var detail by mutableStateOf(false)
+    /** "Show the settings" was chosen on "Ember is not your keyboard": the cards are shown for the rest of this visit. */
+    var settingsAnyway by mutableStateOf(false)
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), false, false))
 
     /** The page of the setup, or null for the settings. */

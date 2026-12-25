@@ -145,7 +145,9 @@ class FirelightShotsTest {
     }
 
     // the settings: the cards, and each page behind them
-    @Test fun realSettingsHome() = realEmber("real_settings_home")
+    @Test fun realSettingsHome() = realEmber("real_settings_home") { it.settingsAnyway = true }
+    // in the test Ember is neither on nor chosen, so the settings first show "Ember is turned off"
+    @Test fun realNotYourKeyboard() = realEmber("real_not_your_keyboard")
     @Test fun realSetTyping() = realEmber("real_set_typing") { it.tab = 0; it.detail = true }
     @Test fun realSetTry() = realEmber("real_set_try") { it.tab = 1; it.detail = true }
     @Test fun realSetHearth() = realEmber("real_set_hearth") { it.tab = 2; it.detail = true }
@@ -155,7 +157,7 @@ class FirelightShotsTest {
 
     // the same on a handheld's own screen (Retroid Pocket G2, about 830 by 467), where Ember is really used
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realSettingsHomeHandheld() = realEmber("real_settings_home_handheld")
+    @Test fun realSettingsHomeHandheld() = realEmber("real_settings_home_handheld") { it.settingsAnyway = true }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetLookHandheld() = realEmber("real_set_look_handheld") { it.tab = 3; it.detail = true }
 }

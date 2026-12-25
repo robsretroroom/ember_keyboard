@@ -282,7 +282,12 @@ private fun SettingsScreen(a: SettingsActivity) {
                 Pill("Done", primary = true) { a.finish() }
             }) { FireBrand(FireApp.Ember, "Settings", fp, sub = if (a.detail) "Ember \u00B7 ${settingsCards[page].title}" else "Ember") }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (a.detail) key(page) { SettingsPage(a, page, side, wide) } else SettingsHome(a, page, side, maxWidth)
+                val ours = remember(a.tick) { a.enabled() && a.selected() }
+                when {
+                    a.detail -> key(page) { SettingsPage(a, page, side, wide) }
+                    !ours && !a.settingsAnyway -> NotYourKeyboard(a)
+                    else -> SettingsHome(a, page, side, maxWidth)
+                }
             }
             val l = a.look
             val pages = { a.tab = (page + 1) % settingsCards.size; a.detail = true }
@@ -310,7 +315,6 @@ private fun SettingsHome(a: SettingsActivity, page: Int, side: Dp, width: Dp) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = FireSpec.EDGE),
         verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
     ) {
-        NotYourKeyboard(a)
         settingsCards.indices.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                 row.forEach { i ->
@@ -376,23 +380,26 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
     }
 }
 
-/** Shown while another keyboard is chosen: the settings stay open, and this leads back to Ember. */
+/**
+ * Shown in place of the cards while another keyboard is chosen or Ember is off: the kit's empty screen, with the button
+ * that fixes it (focused) and one that shows the settings anyway. The settings are kept either way.
+ */
 @Composable
 private fun NotYourKeyboard(a: SettingsActivity) {
-    val p = LocalPal.current
+    val fp = LocalFire.current
     val on = remember(a.tick) { a.enabled() }
-    if (on && remember(a.tick) { a.selected() }) return
-    Row(
-        Modifier.reveal().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.surface2).border(1.dp, p.line, RoundedCornerShape(14.dp))
-            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val fix = remember { FocusRequester() }
+    LaunchedEffect(on) { runCatching { fix.requestFocus() } }
+    FireStateScreen(
+        if (on) "Ember is not your keyboard right now" else "Ember is turned off",
+        if (on) "Another keyboard is chosen. Choose Ember again to type with it; your settings are kept."
+        else "Turn it on in Android’s keyboard list. Your settings are kept.",
+        fp,
+        mark = { FireDimMark(FireApp.Ember, fp) },
     ) {
-        RowText(
-            if (on) "Ember is not your keyboard right now" else "Ember is turned off",
-            if (on) "Another keyboard is chosen. Your settings are kept." else "Turn it on in Android’s keyboard list. Your settings are kept.", Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(12.dp))
-        if (on) Pill("Choose keyboard", primary = true) { a.showPicker() } else Pill("Open settings", primary = true) { a.openKeyboardSettings() }
+        if (on) Pill("Choose keyboard", primary = true, focusRequester = fix) { a.showPicker() }
+        else Pill("Open keyboard list", primary = true, focusRequester = fix) { a.openKeyboardSettings() }
+        Pill("Show the settings") { a.settingsAnyway = true }
     }
 }
 
