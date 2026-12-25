@@ -72,6 +72,17 @@ fun accentsOf(label: String): List<String>? {
 }
 private fun chars(s: String) = s.map { K(it.toString(), Act.Text(it.toString())) }
 
+/** The letter layouts: English QWERTY, German QWERTZ (ü, ö and ä on keys of their own) and French AZERTY. */
+enum class LetterLayout(val title: String, val sub: String, val rows: List<String>, val half: Boolean) {
+    QWERTY("QWERTY", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), true),
+    QWERTZ("QWERTZ", "German, with ü, ö and ä on their own keys", listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnm"), false),
+    AZERTY("AZERTY", "French", listOf("azertyuiop", "qsdfghjklm", "wxcvbn'"), false);
+
+    companion object {
+        fun of(name: String): LetterLayout = entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: QWERTY
+    }
+}
+
 /**
  * Everything the keyboard shows and where the controller focus is.
  * The keys are rows of weighted keys; up and down go to the key whose centre is closest.
@@ -91,6 +102,7 @@ class Kb {
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = false))
     var keySize by mutableIntStateOf(1)
     var showHints by mutableStateOf(true)
+    var layout by mutableStateOf(LetterLayout.QWERTY)
     /** A phone number field: the number pad offers + and * instead of , and . */
     var phone by mutableStateOf(false)
     /** Up from the top row goes to the bottom one, and the other way round. */
@@ -139,11 +151,13 @@ class Kb {
             ShiftState.LOCK -> K("", Act.Shift, 1.5f, Ic.CapsLock, KStyle.On, "Caps lock")
             else -> K("", Act.Shift, 1.5f, Ic.ShiftOn, KStyle.On, "Shift")
         }
+        val l = layout
         return listOf(
             chars("1234567890"),
-            ls("qwertyuiop"),
-            listOf(gap(0.5f)) + ls("asdfghjkl") + gap(0.5f),
-            listOf(shiftKey) + ls("zxcvbnm") + K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
+            ls(l.rows[0]),
+            // QWERTY's middle row is one key short, so it sits half a key in on each side
+            if (l.half) listOf(gap(0.5f)) + ls(l.rows[1]) + gap(0.5f) else ls(l.rows[1]),
+            listOf(shiftKey) + ls(l.rows[2]) + K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
             listOf(
                 K("?123", Act.Symbols, 1.5f, null, KStyle.Mod),
                 editKey(),

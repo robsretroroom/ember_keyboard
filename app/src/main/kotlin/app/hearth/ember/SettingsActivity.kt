@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 
 /** The pages of the setup, in order. HEARTH only comes when Hearth answers. */
-enum class SetupStep { WELCOME, TURN_ON, HEARTH, CONFIRM, LETTER, TOUR_TYPE, TOUR_SHORTCUTS, TOUR_EDIT, TRY, READY }
+enum class SetupStep { WELCOME, TURN_ON, LAYOUT, HEARTH, CONFIRM, LETTER, TOUR_TYPE, TOUR_SHORTCUTS, TOUR_EDIT, TRY, READY }
 
 /** Ember's own screen: the setup on the first start, the settings from then on. Works with a controller like Hearth does. */
 class SettingsActivity : ComponentActivity() {
@@ -146,6 +146,7 @@ class SettingsActivity : ComponentActivity() {
         when (step) {
             SetupStep.WELCOME -> if (ready()) afterTurnOn() else go(SetupStep.TURN_ON)
             SetupStep.TURN_ON -> afterTurnOn()
+            SetupStep.LAYOUT -> go(if (HearthTheme.status == HearthTheme.Status.FOUND) SetupStep.HEARTH else SetupStep.CONFIRM)
             // with Hearth's button layout there is no need to ask which button confirms, only what is printed on it
             SetupStep.HEARTH -> go(if (prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty()) SetupStep.LETTER else SetupStep.CONFIRM)
             SetupStep.CONFIRM -> go(SetupStep.LETTER)
@@ -159,7 +160,13 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private fun afterTurnOn() = go(if (HearthTheme.status == HearthTheme.Status.FOUND) SetupStep.HEARTH else SetupStep.CONFIRM)
+    private fun afterTurnOn() = go(SetupStep.LAYOUT)
+
+    fun chooseLayout(l: LetterLayout) {
+        prefs.layout = l.name
+        refresh()
+        next()
+    }
 
     val canGoBack: Boolean get() = step != null && (trail.isNotEmpty() || fromSettings)
 
@@ -258,7 +265,7 @@ class SettingsActivity : ComponentActivity() {
             return true
         }
         // before Ember knows which button confirms, both do
-        val both = now == SetupStep.WELCOME || now == SetupStep.TURN_ON || now == SetupStep.HEARTH
+        val both = now == SetupStep.WELCOME || now == SetupStep.TURN_ON || now == SetupStep.LAYOUT || now == SetupStep.HEARTH
         // the confirm button acts like the centre of the D-pad, which every focused control understands
         if (code == confirm || (both && aOrB)) return super.dispatchKeyEvent(
             KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source),

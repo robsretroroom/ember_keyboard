@@ -40,6 +40,8 @@ class Prefs(ctx: Context) {
     var accent by int("accent", 0)
     /** 0 small, 1 medium, 2 large */
     var keySize by int("keySize", 1)
+    /** The letter layout: QWERTY, QWERTZ or AZERTY (LetterLayout). */
+    var layout by str("layout", "QWERTY")
     var showHints by bool("showHints", true)
 
     // Typing

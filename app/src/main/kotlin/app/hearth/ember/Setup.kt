@@ -85,7 +85,7 @@ private val SETUP_STEPS = listOf("Welcome", "Turn on", "Your buttons", "Tour, tr
 private fun setupIndex(step: SetupStep): Int = when (step) {
     SetupStep.WELCOME -> 0
     SetupStep.TURN_ON -> 1
-    SetupStep.HEARTH, SetupStep.CONFIRM, SetupStep.LETTER -> 2
+    SetupStep.LAYOUT, SetupStep.HEARTH, SetupStep.CONFIRM, SetupStep.LETTER -> 2
     SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT, SetupStep.TRY -> 3
     SetupStep.READY -> 4
 }
@@ -102,6 +102,7 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
                 when (step) {
                     SetupStep.WELCOME -> Welcome(a)
                     SetupStep.TURN_ON -> TurnOn(a)
+                    SetupStep.LAYOUT -> ChooseLayout(a)
                     SetupStep.HEARTH -> FollowHearth(a)
                     SetupStep.CONFIRM -> ConfirmButton(a)
                     SetupStep.LETTER -> ButtonLetter(a)
@@ -149,7 +150,7 @@ private fun SetupHints(a: SettingsActivity, step: SetupStep) {
     val back = hint(a.look.letter(Pad.BACK), "Back") { a.onBackPressedDispatcher.onBackPressed() }
     HintBar(
         when (step) {
-            SetupStep.WELCOME, SetupStep.TURN_ON, SetupStep.HEARTH -> listOf(hint("A/B", "Choose"), hint("D-pad", "Move"))
+            SetupStep.WELCOME, SetupStep.TURN_ON, SetupStep.LAYOUT, SetupStep.HEARTH -> listOf(hint("A/B", "Choose"), hint("D-pad", "Move"))
             SetupStep.CONFIRM -> listOf(hint("A/B", "Press the one you use"))
             SetupStep.LETTER -> listOf(hint("Your button", "Choose"), hint("D-pad", "Move"))
             SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> listOf(hint(ok, "Next"), back, hint("Start", "Skip tour") { a.skipTour() })
@@ -225,6 +226,32 @@ private fun Step(title: String, desc: String, done: Boolean, current: Boolean, c
         FocusBox({}, Modifier.fillMaxWidth().then(fade), shape, onFocus = cardFocus, radius = FireSpec.ROW_RADIUS) { inner() }
     } else {
         Box(Modifier.reveal().fillMaxWidth().fireGlass(fp, shape).then(fade)) { inner() }
+    }
+}
+
+/** The letter layout, as option cards two to a row. Choosing one answers the question and goes on; Next keeps the one in use. */
+@Composable
+private fun ChooseLayout(a: SettingsActivity) {
+    val fp = LocalFire.current
+    val now = remember(a.tick) { LetterLayout.of(a.prefs.layout) }
+    val first = rememberFirst()
+    Frame(a, SetupStep.LAYOUT, "Which letters do you type with?", "Holding a letter still gives its accents, on every layout. You can change this later in the settings.", content = {
+        LetterLayout.entries.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                row.forEach { l ->
+                    FocusBox(
+                        { a.chooseLayout(l) }, Modifier.weight(1f), RoundedCornerShape(FireSpec.CARD_RADIUS),
+                        focusRequester = if (l == now) first else null, plain = true,
+                    ) {
+                        FireOptionCard(l.title, if (l == now) "In use \u00B7 ${l.sub}" else l.sub, fp, LocalItemFocused.current, Modifier.fillMaxWidth(), LocalAnim.current)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }) {
+        BackButton(a)
+        Pill("Next", primary = true) { a.next() }
     }
 }
 

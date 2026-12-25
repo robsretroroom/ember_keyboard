@@ -111,6 +111,17 @@ class FirelightShotsTest {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
     }
 
+    // the other letter layouts: German QWERTZ and French AZERTY
+    @Test fun realQwertz() = board("ember_real_qwertz") { _ ->
+        val kb = app.hearth.ember.Kb().apply { row = 1; col = 3; layout = app.hearth.ember.LetterLayout.QWERTZ; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    @Test fun realAzerty() = board("ember_real_azerty") { _ ->
+        val kb = app.hearth.ember.Kb().apply { row = 1; col = 3; layout = app.hearth.ember.LetterLayout.AZERTY; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
     @Test fun realEditTools() = board("ember_real_edit") { _ ->
         val kb = app.hearth.ember.Kb().apply { layer = app.hearth.ember.Layer.EDIT; row = 1; col = 1 }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
@@ -163,6 +174,7 @@ class FirelightShotsTest {
         realEmber(name, prefs = { it.setupDone = false }) { if (step != app.hearth.ember.SetupStep.WELCOME) it.jumpTo(step) }
     @Test fun realSetupWelcome() = realSetup("real_setup_welcome", app.hearth.ember.SetupStep.WELCOME)
     @Test fun realSetupTurnOn() = realSetup("real_setup_turn_on", app.hearth.ember.SetupStep.TURN_ON)
+    @Test fun realSetupLayout() = realSetup("real_setup_layout", app.hearth.ember.SetupStep.LAYOUT)
     @Test fun realSetupHearth() = realSetup("real_setup_hearth", app.hearth.ember.SetupStep.HEARTH)
     @Test fun realSetupConfirm() = realSetup("real_setup_confirm", app.hearth.ember.SetupStep.CONFIRM)
     @Test fun realSetupLetter() = realSetup("real_setup_letter", app.hearth.ember.SetupStep.LETTER)

@@ -543,7 +543,10 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
     Group("Typing")
     ToggleRow("Capital letter at the start of a sentence", "Shift turns on by itself where a sentence begins", pr.autoCaps, first, top) { pr.autoCaps = it; a.refresh() }
     ToggleRow("Double space types a period", "Space twice after a word adds “. ”", pr.doubleSpace) { pr.doubleSpace = it; a.refresh() }
-    InfoRow("Layout", "English, QWERTY. Symbols with R1, edit tools with Select. Number fields get a number pad.")
+    Group("Layout")
+    val layout = LetterLayout.of(pr.layout)
+    SegRow("Letters", layout.sub, LetterLayout.entries.map { it.title }, layout.ordinal) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
+    InfoRow("Keys", "Symbols with R1, edit tools with Select. Number fields get a number pad.")
     InfoRow("Accents", "Hold ${a.look.letter(Pad.CONFIRM)} on a letter, or touch and hold it, for ä, ö, ü, ß, é and more.")
 }
 

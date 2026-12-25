@@ -108,6 +108,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         if (prefs.matchHearth || prefs.hearthLayout) HearthTheme.show(this, this, prefs)
         kb.triggersCursor = prefs.triggersCursor
         kb.keySize = prefs.keySize
+        kb.layout = LetterLayout.of(prefs.layout)
         kb.showHints = prefs.showHints
         kb.wrapRows = prefs.wrapRows
         kb.accents = null
