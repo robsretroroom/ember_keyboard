@@ -357,7 +357,9 @@ settings.
   its page; L1 and R1 switch pages; B goes from a page back to the cards. The header is Hearth's: a round back button
   (a focus stop, as Hearth's header buttons), "Settings" on the cards and the page's name with "Settings" beside it on a page (`FireScreenTitle`), and
   the clock and battery at the right, except in Ember, which keeps Android's status bar. The hints say A Select. The
-  tabs are all of the app's own pages, a line, then the shared three (`fireSettingsTabs`). Where the "About this setting" panel is
+  tabs are all of the app's own pages, a line, then the shared three (`fireSettingsTabs`). The cards stand in Hearth's
+  grid that scrolls, every card in it, the app's own first: three in a row from 800 wide, else two, each 138 high
+  (`FireSettingsHome`). Where the "About this setting" panel is
   shown, a row's second text is one line, and values stay short ("A confirms"), so rows aren't squeezed. Sounds,
   vibration and animations are always under Look and sound.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, which grows with each step (Hearth's,

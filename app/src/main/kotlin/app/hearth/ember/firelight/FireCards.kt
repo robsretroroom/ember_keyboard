@@ -2,6 +2,10 @@ package app.hearth.ember.firelight
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 // Firelight kit, part 20 of 25: settings as cards, the first page of Settings in all four apps. Same file in all four
-// apps, see FireSpec.kt. Top row: what the app does (its own three cards). Bottom row: the same three in every app.
+// apps, see FireSpec.kt. First what the app does (its own cards, as many as it has), then the same three in every app.
 // A card opens its pages; L1 and R1 switch between them. Sounds, vibration and animations are under Look and sound.
 
 /** One settings card: [icon] from FireIcons, a serif title, what is inside, and an optional [badge] with a lit ember ("Update"). */
@@ -65,10 +69,19 @@ fun FireCard(spec: FireCardSpec, pal: FirePal, focused: Boolean, modifier: Modif
     }
 }
 
+/** Sizes of the first page of Settings, as Hearth's. */
+object FireSettingsHomeSpec {
+    /** From this width the cards stand three in a row, else two. */
+    val WIDE = 800.dp
+    val CARD_HEIGHT = 138.dp
+}
+
 /**
- * The first page of Settings: the back button and "Settings" in the header, as Hearth's (clock and battery through headerRight), the app's own three cards on
- * top, the shared three below, and the hint bar. [focusedCard] is 0 to 5 (top row first) or -1; [cardModifier] is where
- * the app puts its own focus handling for each card.
+ * The first page of Settings, as Hearth's: the back button and "Settings" in the header (clock and battery through
+ * headerRight), then every card in a grid that scrolls: the app's own pages ([topRow], as many as it has) first, then
+ * the shared three (Look and sound, Controls, System). Three columns from 800 wide, else two; each card
+ * [FireSettingsHomeSpec.CARD_HEIGHT] high. [focusedCard] counts the cards in that order (-1: none); [cardModifier] is
+ * where the app puts its own focus handling for each card.
  */
 @Composable
 fun FireSettingsHome(
@@ -86,14 +99,22 @@ fun FireSettingsHome(
     onCard: ((Int) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
+    val cards = topRow + FireSettingsBottomRow
     Column(modifier.fillMaxSize()) {
         FireHeader(right = { headerRight() }) { FireScreenTitle("Settings", pal, onBack = onBack, animate = animate) }
-        Column(Modifier.weight(1f).padding(horizontal = 28.dp).padding(top = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-            listOf(topRow.take(3), FireSettingsBottomRow).forEachIndexed { r, row ->
-                Row(Modifier.fillMaxWidth().height(196.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-                    row.forEachIndexed { c, spec ->
-                        val i = r * 3 + c
-                        FireCard(spec, pal, focusedCard == i, cardModifier(i).weight(1f).fillMaxSize(), animate, onCard?.let { { it(i) } })
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val columns = if (maxWidth >= FireSettingsHomeSpec.WIDE) 3 else 2
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp).padding(top = FireSpec.EDGE, bottom = FireSpec.EDGE),
+                verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
+            ) {
+                cards.chunked(columns).forEachIndexed { r, row ->
+                    Row(Modifier.fillMaxWidth().height(FireSettingsHomeSpec.CARD_HEIGHT), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                        row.forEachIndexed { c, spec ->
+                            val i = r * columns + c
+                            FireCard(spec, pal, focusedCard == i, cardModifier(i).weight(1f).fillMaxSize(), animate, onCard?.let { { it(i) } })
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
