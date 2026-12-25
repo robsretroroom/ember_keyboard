@@ -543,6 +543,12 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
     Group("Typing")
     ToggleRow("Capital letter at the start of a sentence", "Shift turns on by itself where a sentence begins", pr.autoCaps, first, top) { pr.autoCaps = it; a.refresh() }
     ToggleRow("Double space types a period", "Space twice after a word adds “. ”", pr.doubleSpace) { pr.doubleSpace = it; a.refresh() }
+    Group("Clipboard")
+    ToggleRow(
+        "Clipboard history",
+        "The last three things you copy, beside the edit tools. Kept in memory on this device for an hour, never from password fields",
+        pr.clipHistory,
+    ) { pr.clipHistory = it; a.refresh() }
     Group("Layout")
     val layout = LetterLayout.of(pr.layout)
     SegRow("Letters", layout.sub, LetterLayout.entries.map { it.title }, layout.ordinal) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
@@ -594,7 +600,7 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit
     }
     InfoRow(
         "Private by design",
-        "Ember has no internet access. What you type stays on your device, and nothing is learned or saved from password fields.",
+        "Ember has no internet access and keeps nothing you type. Clipboard history, if you turn it on, stays in memory for an hour. Recent emoji are kept on this device, never text.",
     )
     Group("Android")
     ActionRow("Android keyboard list", "Turn keyboards on or off") { a.openKeyboardSettings() }

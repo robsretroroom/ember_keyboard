@@ -44,6 +44,8 @@ class Prefs(ctx: Context) {
     var layout by str("layout", "QWERTY")
     /** The emoji typed last, newest first, separated by spaces: only emoji, never text. */
     var recentEmoji by str("recentEmoji", "")
+    /** Clipboard history beside the edit tools: off at first. What is copied stays in memory only, for an hour. */
+    var clipHistory by bool("clipHistory", false)
     var showHints by bool("showHints", true)
 
     // Typing

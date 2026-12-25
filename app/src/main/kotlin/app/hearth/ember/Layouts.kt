@@ -31,6 +31,8 @@ sealed interface Act {
     data object Redo : Act
     data object LineEnds : Act
     data object Emoji : Act
+    /** One entry of the clipboard history, by its place in the list. */
+    data class Clip(val index: Int) : Act
     data object FieldBack : Act
     data object FieldNext : Act
     data object Settings : Act
@@ -112,6 +114,12 @@ class Kb {
     var phone by mutableStateOf(false)
     /** Up from the top row goes to the bottom one, and the other way round. */
     var wrapRows by mutableStateOf(true)
+
+    /**
+     * The clipboard history beside the edit tools, newest first, as words for the keys ("text · 2 min"); null when the
+     * history is off. Only in memory, see EmberIme.
+     */
+    var clips by mutableStateOf<List<String>?>(null)
 
     /** The emoji panel's groups (Recent first, when there are any), each with the emoji this device can draw; the open group; the first row in view. */
     var emojiGroups by mutableStateOf<List<Pair<String, List<String>>>>(emptyList())
@@ -224,15 +232,22 @@ class Kb {
 
     private fun edit(): List<List<K>> {
         val t = 2.2f
+        // with the history on, its entries stand at the right of the first three rows: right from the tools goes into them
+        val c = clips
+        fun clip(i: Int): List<K> = when {
+            c == null -> emptyList()
+            i < c.size -> listOf(gap(0.3f), K(c[i], Act.Clip(i), 3.4f, null, KStyle.Normal, "Paste: ${c[i]}"))
+            else -> listOf(gap(0.3f), gap(3.4f))
+        }
         return listOf(
             listOf(gap(1f), K("", Act.CursorUp, 1f, Ic.Up, KStyle.Mod, "Cursor up"), gap(1f), gap(0.3f),
-                K("Copy", Act.Copy, t, Ic.Copy), K("Cut", Act.Cut, t, Ic.Cut), K("Paste", Act.Paste, t, Ic.Paste)),
+                K("Copy", Act.Copy, t, Ic.Copy), K("Cut", Act.Cut, t, Ic.Cut), K("Paste", Act.Paste, t, Ic.Paste)) + clip(0),
             listOf(K("", Act.CursorLeft, 1f, Ic.Left, KStyle.Mod, "Cursor left"),
                 K("Select", Act.SelectToggle, 1f, null, if (selecting) KStyle.On else KStyle.Mod),
                 K("", Act.CursorRight, 1f, Ic.Right, KStyle.Mod, "Cursor right"), gap(0.3f),
-                K("Select all", Act.SelectAll, t), K("Word ‹", Act.WordLeft, t), K("Word ›", Act.WordRight, t)),
+                K("Select all", Act.SelectAll, t), K("Word ‹", Act.WordLeft, t), K("Word ›", Act.WordRight, t)) + clip(1),
             listOf(gap(1f), K("", Act.CursorDown, 1f, Ic.Down, KStyle.Mod, "Cursor down"), gap(1f), gap(0.3f),
-                K("Undo", Act.Undo, t, Ic.Undo), K("Redo", Act.Redo, t, Ic.Redo), K("Line start / end", Act.LineEnds, t)),
+                K("Undo", Act.Undo, t, Ic.Undo), K("Redo", Act.Redo, t, Ic.Redo), K("Line start / end", Act.LineEnds, t)) + clip(2),
             listOf(K("ABC", Act.Letters, 1.5f, null, KStyle.Mod), K("Settings", Act.Settings, 1.8f, Ic.Settings, KStyle.Mod),
                 // in a form these reach the other fields; the space bar stays on the letters
                 K("‹ Field", Act.FieldBack, 1.6f, null, KStyle.Mod), K("Field ›", Act.FieldNext, 1.6f, null, KStyle.Mod),

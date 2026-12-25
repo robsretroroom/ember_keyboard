@@ -149,7 +149,9 @@ private fun HintBar(kb: Kb, narrow: Boolean, onHint: (Pad) -> Unit) {
         }
         return
     }
-    val face = if (edit) listOf(h(Pad.CONFIRM, "Press"), h(Pad.X, "Delete"), h(Pad.Y, "Select"), h(Pad.BACK, "Letters"))
+    val onClip = edit && kb.focused()?.act is Act.Clip
+    val face = if (onClip) listOf(h(Pad.CONFIRM, "Paste"), h(Pad.X, "Remove"), h(Pad.BACK, "Back"))
+    else if (edit) listOf(h(Pad.CONFIRM, "Press"), h(Pad.X, "Delete"), h(Pad.Y, "Select"), h(Pad.BACK, "Letters"))
     else listOf(h(Pad.CONFIRM, "Type"), h(Pad.X, "Delete"), h(Pad.Y, "Space"), h(Pad.BACK, "Close"))
     val shoulders = when {
         edit -> emptyList()

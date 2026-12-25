@@ -60,12 +60,52 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = Prefs(this)
         HearthTheme.addListener(hearthChanged)
+        (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).addPrimaryClipChangedListener(clipListener)
         // which emoji this device can draw: asked once, away from the screen's thread (an older Android draws fewer)
         Thread {
             val paint = android.graphics.Paint()
             val groups = EMOJI_GROUPS.map { (name, list) -> name to list.split(' ').filter { it.isNotEmpty() && paint.hasGlyph(it) } }.filter { it.second.isNotEmpty() }
             handler.post { drawable = groups; refreshEmoji() }
         }.start()
+    }
+
+    // ---------------------------------------------------------------- clipboard history
+
+    /**
+     * What was copied lately, newest first, with when: only in this process's memory, never written anywhere, gone
+     * when the keyboard restarts, and each entry for an hour at most. Only while the switch is on, never while Ember is
+     * in a password field, and never what an app marks as sensitive (a copied password, from Android 13 on).
+     */
+    private val copied = mutableListOf<Pair<String, Long>>()
+
+    private val clipListener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
+        if (!prefs.clipHistory || kb.password) return@OnPrimaryClipChangedListener
+        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val clip = try { cm.primaryClip } catch (_: Exception) { null } ?: return@OnPrimaryClipChangedListener
+        if (clip.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return@OnPrimaryClipChangedListener
+        val text = clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.takeIf { it.isNotBlank() } ?: return@OnPrimaryClipChangedListener
+        copied.removeAll { it.first == text }
+        copied.add(0, text to SystemClock.elapsedRealtime())
+        while (copied.size > CLIPS) copied.removeAt(copied.lastIndex)
+        updateClips()
+    }
+
+    /** Drops what is older than an hour (or all of it, with the switch off) and shows the rest beside the edit tools. */
+    private fun updateClips() {
+        val now = SystemClock.elapsedRealtime()
+        if (!prefs.clipHistory) copied.clear()
+        copied.removeAll { now - it.second > CLIP_KEPT_MS }
+        kb.clips = if (!prefs.clipHistory) null else copied.map { (text, at) ->
+            val min = ((now - at) / 60_000).toInt()
+            text.replace('\n', ' ').trim().take(40) + "  \u00B7  " + if (min < 1) "now" else "$min min"
+        }
+        kb.clampFocus()
+    }
+
+    private fun pasteClip(i: Int) {
+        val text = copied.getOrNull(i)?.first ?: return
+        currentInputConnection?.commitText(text, 1)
+        updateAutoCaps()
     }
 
     /** The emoji groups with what this device can draw; Recent is put before them each time the panel opens. */
@@ -143,6 +183,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         kb.wrapRows = prefs.wrapRows
         kb.accents = null
         readField(info)
+        updateClips()
         if (!restarting) {
             kb.selecting = false
             val cls = info.inputType and InputType.TYPE_MASK_CLASS
@@ -171,6 +212,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener)
+        copied.clear()
         HearthTheme.removeListener(hearthChanged)
         HearthTheme.hide(this, this)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -329,6 +372,13 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         }
         val edit = kb.layer == Layer.EDIT
         val emoji = kb.layer == Layer.EMOJI
+        val clip = kb.focused()?.act as? Act.Clip
+        if (clip != null && (p == Pad.X || p == Pad.BACK)) {
+            if (p == Pad.X) { copied.removeAt(clip.index.coerceIn(0, copied.lastIndex)); updateClips() }
+            // back to the tools, on the last one of the row
+            else kb.col = kb.rows()[kb.row].indexOfLast { it.act != null && it.act !is Act.Clip }.coerceAtLeast(0)
+            return
+        }
         when (p) {
             Pad.UP -> kb.move(0, -1)
             Pad.DOWN -> kb.move(0, 1)
@@ -511,8 +561,10 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             }
             Act.Symbols -> { kb.layer = Layer.SYMBOLS; kb.accents = null; kb.clampFocus() }
             Act.Emoji -> openEmoji()
+            is Act.Clip -> pasteClip(a.index)
             Act.Letters -> { kb.layer = Layer.LETTERS; kb.selecting = false; kb.clampFocus() }
             Act.EditTools -> {
+                updateClips()
                 kb.layer = if (kb.layer == Layer.EDIT) Layer.LETTERS else Layer.EDIT
                 if (kb.layer == Layer.EDIT) { kb.row = 1; kb.col = 2 } else kb.selecting = false
                 kb.clampFocus()
@@ -602,3 +654,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
 /** How many emoji Recent keeps. */
 private const val RECENT_EMOJI = 30
+
+/** The clipboard history keeps the last three copied, each for an hour. */
+private const val CLIPS = 3
+private const val CLIP_KEPT_MS = 60 * 60 * 1000L

@@ -134,6 +134,16 @@ class FirelightShotsTest {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
     }
 
+    // the clipboard history beside the edit tools, the second entry focused
+    @Test fun realClipboard() = board("ember_real_clipboard") { _ ->
+        val kb = app.hearth.ember.Kb().apply {
+            layer = app.hearth.ember.Layer.EDIT
+            clips = listOf("alex@example.com  ·  2 min", "https://retroachievements.org/game/1234  ·  12 min", "7E09C2:63  ·  58 min")
+            row = 1; col = 8
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
     @Test fun realSymbols() = board("ember_real_symbols") { _ ->
         val kb = app.hearth.ember.Kb().apply { layer = app.hearth.ember.Layer.SYMBOLS; row = 4; col = 2 }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
