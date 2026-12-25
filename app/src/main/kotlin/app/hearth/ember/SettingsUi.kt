@@ -396,11 +396,15 @@ private fun NotYourKeyboard(a: SettingsActivity) {
     }
 }
 
+/** A group's name above its rows, in small capitals. */
+@Composable
+private fun Group(label: String) = FireSettingGroup(label, LocalFire.current)
+
 /** A row of keys at the chosen size and in the colours of the theme. */
 @Composable
 private fun Preview(keySize: Int) {
     val p = LocalPal.current
-    Row(Modifier.fillMaxWidth().shadow(1.5.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(p.surface).padding(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
         val keys = listOf(K("", Act.Shift, 1.4f, Ic.Shift, KStyle.Mod)) + "asdfghjk".map { K(it.toString(), Act.Space) } + K("Go", Act.Enter, 2f, null, KStyle.Accent)
         keys.forEachIndexed { i, k -> FireKeyCap(k, i == 5, keyHeight(keySize), Modifier.weight(k.w)) {} }
     }
@@ -420,6 +424,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit)
     // while Hearth sets the colours, show its choice, greyed out
     val locked = match && !missing
     val hearth = remember(a.tick) { HearthLook.load(pr.hearthLook) }
+    Group("Look")
     Preview(pr.keySize)
     val theme = if (!locked || hearth == null) pr.themeIndex else when (hearth.mode) {
         "light" -> 0
@@ -440,6 +445,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit)
     }
     SegRow("Key size", null, listOf("Small", "Medium", "Large"), pr.keySize) { pr.keySize = it; a.refresh() }
     ToggleRow("Show button hints", "The bar under the keys", pr.showHints) { pr.showHints = it; a.refresh() }
+    Group("Sound and feel")
     ToggleRow("Vibrate on each key", null, pr.haptics) { pr.haptics = it; a.refresh() }
     ToggleRow("Key click sound", "Uses Android’s keyboard sounds", pr.clickSound) { pr.clickSound = it; a.refresh() }
 }
@@ -458,6 +464,7 @@ private fun HearthTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
         missing -> noHearth("a theme or accent")
         else -> "Ember follows Hearth’s theme and accent"
     }
+    Group("Hearth")
     ToggleRow("Match Hearth", desc, match, first, top) { pr.matchHearth = it; a.refresh() }
     val follow = pr.hearthLayout
     // an answer without a confirm button leaves Ember's own choice in charge
@@ -474,6 +481,7 @@ private fun HearthTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
 /** The field to try Ember, and the tour. */
 @Composable
 private fun TryTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+    Group("Try it")
     ActionRow("Try Ember", "A field to type in. Nothing typed there is kept", first, top) { a.openFromSettings(SetupStep.TRY) }
     ActionRow("Take the tour", "The buttons and the edit tools, with a field to try them") { a.openFromSettings(SetupStep.TOUR_TYPE) }
 }
@@ -520,6 +528,7 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
+    Group("Typing")
     ToggleRow("Capital letter at the start of a sentence", "Shift turns on by itself where a sentence begins", pr.autoCaps, first, top) { pr.autoCaps = it; a.refresh() }
     ToggleRow("Double space types a period", "Space twice after a word adds “. ”", pr.doubleSpace) { pr.doubleSpace = it; a.refresh() }
     InfoRow("Layout", "English, QWERTY. Symbols with R1, edit tools with Select. Number fields get a number pad.")
@@ -538,9 +547,11 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () ->
     // an answer without a confirm button leaves Ember's own choice in charge
     val silent = status == HearthTheme.Status.FOUND && pr.hearthConfirm.isEmpty()
     val locked = follow && !missing && !silent
+    Group("Buttons")
     ActionRow("Confirm button", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", first, top, enabled = !locked) { a.openFromSettings(SetupStep.CONFIRM) }
     SegRow("Letter on your confirm button", "For the hints and the tour", listOf("A", "B"), if (l.letter(Pad.CONFIRM) == "A") 0 else 1) { a.chooseLetter(if (it == 0) "A" else "B") }
     ToggleRow("Hold ${l.letter(Pad.X)} to keep deleting", null, pr.holdXRepeat) { pr.holdXRepeat = it; a.refresh() }
+    Group("Moving")
     ToggleRow("Left stick moves between keys", "Like the D-pad", pr.stickMoves) { pr.stickMoves = it; a.refresh() }
     ToggleRow("L2 and R2 move the cursor", "One letter at a time", pr.triggersCursor) { pr.triggersCursor = it; a.refresh() }
     ToggleRow("Speed up while holding", "Holding the D-pad or the stick moves faster and faster. Off: always the same speed", pr.speedUp) { pr.speedUp = it; a.refresh() }
@@ -556,6 +567,7 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () ->
 private fun AboutTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
+    Group("About")
     InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", first, top)
     val licences = remember { FocusRequester() }
     ActionRow("Licences", "The full licence text and notices", licences) { a.licences = true }
@@ -569,5 +581,6 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit
         "Private by design",
         "Ember has no internet access. What you type stays on your device, and nothing is learned or saved from password fields.",
     )
+    Group("Android")
     ActionRow("Android keyboard list", "Turn keyboards on or off") { a.openKeyboardSettings() }
 }
