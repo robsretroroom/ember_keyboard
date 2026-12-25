@@ -31,6 +31,24 @@ class SettingsActivity : ComponentActivity() {
     var detail by mutableStateOf(false)
     /** "Show the settings" was chosen on "Ember is not your keyboard": the cards are shown for the rest of this visit. */
     var settingsAnyway by mutableStateOf(false)
+
+    /**
+     * An unseen place for the focus while a settings page is swapped for another (L1/R1, a tab, a card), and the header
+     * kept shut meanwhile: else Android puts the focus on Done until the new page asks for it (Hearth: parkFocus).
+     */
+    val focusPark = androidx.compose.ui.focus.FocusRequester()
+    var parking by mutableStateOf(false)
+        private set
+
+    /** Whether all four tasks of Try it are done: its button and the Start hint then say "Next" instead of "Skip". */
+    var tryDone by mutableStateOf(false)
+
+    fun parkFocus() {
+        parking = true
+        // by touch nothing has the focus and there is nothing to park
+        window.decorView.post { runCatching { focusPark.requestFocus() } }
+        window.decorView.postDelayed({ parking = false }, 300)
+    }
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), false, false))
 
     /** The page of the setup, or null for the settings. */
@@ -287,6 +305,7 @@ class SettingsActivity : ComponentActivity() {
                 if (now == null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     // on a page they switch pages; on the cards they open the page that was open last
                     val d = if (code == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1
+                    parkFocus()
                     if (detail) tab = (tab + d + PAGES) % PAGES
                     detail = true
                 }

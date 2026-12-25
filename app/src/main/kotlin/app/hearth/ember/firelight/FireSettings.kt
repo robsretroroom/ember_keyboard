@@ -22,6 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +94,7 @@ fun FireSettingGroup(label: String, pal: FirePal) {
  * One setting: its name, a line under it, and at the right [right] (FireSettingValue, FireSwitch, FireSwatches,
  * FireSettingBar). [ember]: a lit ember (on, ready, connected), a coal (off, not allowed, missing), or none. Dense focus.
  * The right part reads [focused] to turn dark on the cream.
+ * [locked]: a row that can't be changed here ("Set in Hearth"): greyed, still a focus stop, and A does nothing.
  */
 @Composable
 fun FireSettingRow(
@@ -99,10 +105,12 @@ fun FireSettingRow(
     sub: String? = null,
     ember: Boolean? = null,
     animate: Boolean = true,
+    locked: Boolean = false,
     onTap: (() -> Unit)? = null,
     right: @Composable RowScope.() -> Unit = {},
 ) {
     val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
+    val grey = if (locked) Modifier.alpha(FireSpec.LOCKED_ALPHA) else Modifier
     Row(
         modifier
             .fillMaxWidth()
@@ -110,17 +118,45 @@ fun FireSettingRow(
             .fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, pal, animate)
             .clip(shape)
             .fireFocusFill(focused, pal, shape, animate)
-            .fireTap(title, onTap)
+            .fireTap(title, if (locked) ({}) else onTap)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (ember != null) FireEmberDot(ember, pal)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (ember != null) FireEmberDot(ember, pal, grey)
+        Column(Modifier.weight(1f).then(grey), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             BasicText(title, style = fireText(FireType.ROW, fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = right)
+        Row(grey, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = right)
+    }
+}
+
+/**
+ * The ends of a list: when the first focus stop of a list gets the focus, the list scrolls to its very top, and the last
+ * one to its very bottom, so a heading, preview or note beyond them is seen too. Call it inside each row with that row's
+ * [focused]; [first] and [last] say whether it is the list's first or last focus stop. Without animations it jumps.
+ */
+@Composable
+fun FireScrollEnds(focused: Boolean, first: Boolean, last: Boolean, state: ScrollState, animate: Boolean = true) {
+    LaunchedEffect(focused, first, last) {
+        if (!focused) return@LaunchedEffect
+        if (first) { if (animate) state.animateScrollTo(0) else state.scrollTo(0) }
+        else if (last) { if (animate) state.animateScrollTo(state.maxValue) else state.scrollTo(state.maxValue) }
+    }
+}
+
+/** [FireScrollEnds] for a lazy list. */
+@Composable
+fun FireScrollEnds(focused: Boolean, first: Boolean, last: Boolean, state: LazyListState, animate: Boolean = true) {
+    LaunchedEffect(focused, first, last) {
+        if (!focused) return@LaunchedEffect
+        if (first) { if (animate) state.animateScrollToItem(0) else state.scrollToItem(0) }
+        else if (last) {
+            val end = (state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+            if (animate) state.animateScrollToItem(end) else state.scrollToItem(end)
+            if (animate) state.animateScrollBy(100_000f) else state.scrollBy(100_000f)
+        }
     }
 }
 

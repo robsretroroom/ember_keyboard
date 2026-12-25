@@ -207,6 +207,9 @@ Hearth moved first. What it found that holds for every app:
   dialog has to let go of the focus before it is given back (Hearth: `dialogLetsGo`). The same goes for a screen that
   opens from a button and returns to it. Wildfire's dialogs are built like Hearth's were; Cauldron's do not give the
   focus back.
+- **Every row of a list is a focus stop,** also one that can't be changed (greyed, "Set in Hearth"; A does nothing:
+  `FireSettingRow(locked = true)`). The first stop scrolls the list to its very top, the last one to its very bottom,
+  so a heading, preview or note beyond them is seen too (`FireScrollEnds`).
 - **Swapping a page** (Settings with L1/R1, a card that opens a page): when the row with the focus goes away with its page,
   Android puts the focus on the first thing of the screen, the back arrow, until the new page asks for it. Before the
   swap, move the focus to an unseen place of its own, and for a moment let nothing in the header take it (Hearth:
@@ -355,7 +358,10 @@ settings.
   vibration and animations are always under Look and sound.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, whose flame grows with each step, and
   the steps as embers; on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
-  row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words.
+  row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words. A step
+  that can be skipped says "Skip" until all its tasks are done, then "Next" (`fireSetupNext`).
+- **Tasks inside a setup step** (keys, firmware, a folder: `FireOptionCard` with `task`) are coals until they are done,
+  then lit embers. The next one to do has brighter text than the others, never a ring: only the focus has a ring.
 - **What the setup does with a choice** (every app that has the step):
   - *A question that is answered shows its answer.* After choosing between two Hearth folders the card says "Hearth folder
     chosen", "On internal storage. Press to change", and the focus goes on to Next. After "Not now" it keeps asking. The

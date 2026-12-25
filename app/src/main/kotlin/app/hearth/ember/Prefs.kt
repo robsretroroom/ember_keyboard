@@ -78,6 +78,8 @@ class Prefs(ctx: Context) {
     /** The last look Hearth sent (see HearthLook.save) and its confirm button: "bottom", "right" or "". */
     var hearthLook by str("hearthLook", "")
     var hearthConfirm by str("hearthConfirm", "")
+    /** Hearth's last "Sound volume" (0 to 100), or -1 when Hearth sent none. */
+    var hearthVolume by int("hearthVolume", -1)
 
     /** The backup folder of 0.1.0-beta5, until OldHearthFolder has given it back. */
     var oldHearthFolder by str("hearthFolder", "")

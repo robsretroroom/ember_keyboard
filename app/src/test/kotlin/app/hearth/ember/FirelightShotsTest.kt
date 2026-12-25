@@ -204,6 +204,12 @@ class FirelightShotsTest {
     @Test fun realSetControls() = realEmber("real_set_controls", state = page(4))
     @Test fun realSetSystem() = realEmber("real_set_system", state = page(5))
 
+    // Try it opened from the settings: the settings header, no setup panel
+    @Test fun realTryFromSettings() = realEmber("real_try_from_settings") {
+        putInt("step", app.hearth.ember.SetupStep.TRY.ordinal)
+        putBoolean("fromSettings", true)
+    }
+
     // the licences over the System page
     @Test fun realLicences() = realEmber("real_licences") { page(5)(this); putBoolean("licences", true) }
 

@@ -3,6 +3,8 @@ package app.hearth.ember
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
+import app.hearth.ember.firelight.FireSound
+import app.hearth.ember.firelight.FireSounds
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -59,6 +61,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         savedState.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = Prefs(this)
+        FireSounds.init(this, FireSound.Key)
         HearthTheme.addListener(hearthChanged)
         (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).addPrimaryClipChangedListener(clipListener)
         // which emoji this device can draw: asked once, away from the screen's thread (an older Android draws fewer)
@@ -374,7 +377,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val emoji = kb.layer == Layer.EMOJI
         val clip = kb.focused()?.act as? Act.Clip
         if (clip != null && (p == Pad.X || p == Pad.BACK)) {
-            if (p == Pad.X) { copied.removeAt(clip.index.coerceIn(0, copied.lastIndex)); updateClips() }
+            // an entry that has just run out of its hour is gone already: then there is nothing to remove
+            if (p == Pad.X) { if (clip.index in copied.indices) copied.removeAt(clip.index); updateClips() }
             // back to the tools, on the last one of the row
             else kb.col = kb.rows()[kb.row].indexOfLast { it.act != null && it.act !is Act.Clip }.coerceAtLeast(0)
             return
@@ -501,14 +505,18 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val v = view ?: return
         if (prefs.haptics) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (prefs.clickSound) {
-            val am = getSystemService(AUDIO_SERVICE) as AudioManager
-            val fx = when (a) {
-                Act.Delete -> AudioManager.FX_KEYPRESS_DELETE
-                Act.Space -> AudioManager.FX_KEYPRESS_SPACEBAR
-                Act.Enter -> AudioManager.FX_KEYPRESS_RETURN
-                else -> AudioManager.FX_KEYPRESS_STANDARD
-            }
-            am.playSoundEffect(fx, -1f)
+            // Firelight's key sounds, on the media volume (a handheld's volume keys often change only that one), as loud as
+            // Hearth's "Sound volume" while Hearth is there, else 60 %
+            val v = prefs.hearthVolume
+            FireSounds.volume = if (HearthTheme.installed && v >= 0) v / 100f else FireSounds.DEFAULT_VOLUME
+            FireSounds.play(
+                when (a) {
+                    Act.Delete -> FireSound.KeyDelete
+                    Act.Space -> FireSound.KeySpace
+                    Act.Enter -> FireSound.KeyEnter
+                    else -> FireSound.Key
+                },
+            )
         }
     }
 

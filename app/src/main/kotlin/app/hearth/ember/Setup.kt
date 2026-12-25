@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -97,6 +98,7 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val side = if (wide) 28.dp else 20.dp
+        val tall = maxHeight >= 330.dp
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (step) {
@@ -113,8 +115,8 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
                     SetupStep.READY -> Ready(a)
                 }
             }
-            // while the keyboard is open it shows its own hints, and the field needs the room
-            if (step != SetupStep.TRY || WindowInsets.ime.getBottom(LocalDensity.current) == 0) SetupHints(a, step)
+            // while the keyboard is open (the window then gets shorter: adjustResize) it shows its own hints, and Try it needs the room
+            if (step != SetupStep.TRY || tall) SetupHints(a, step)
         }
     }
 }
@@ -129,19 +131,34 @@ private fun Frame(
     title: String,
     text: String? = null,
     picture: (@Composable (Modifier) -> Unit)? = null,
+    buttonsBeside: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
     buttons: @Composable RowScope.() -> Unit = {},
 ) {
-    EmberSetupFrame(
-        LocalFire.current, if (a.fromSettings) emptyList() else SETUP_STEPS, setupIndex(step), title,
-        text = text, picture = picture, content = content, buttons = buttons,
+    val fp = LocalFire.current
+    // a part opened from the settings stays in the settings: their header, no setup panel (it would hold only the logo)
+    if (a.fromSettings) Column(Modifier.fillMaxSize()) {
+        FireHeader(side = 28.dp) { FireBrand(FireApp.Ember, "Settings", fp, sub = "Ember \u00B7 ${settingsPart(step)}") }
+        EmberSetupFrame(fp, emptyList(), 0, title, Modifier.weight(1f), text = text, picture = picture, panel = false, buttonsBeside = buttonsBeside, content = content, buttons = buttons)
+    } else EmberSetupFrame(
+        fp, SETUP_STEPS, setupIndex(step), title,
+        text = text, picture = picture, buttonsBeside = buttonsBeside, content = content, buttons = buttons,
     )
 }
 
-/** Back, for a finger: B does it on the controller, so it never takes the controller's focus. */
+/** Where a part opened from the settings belongs, for the header's line. */
+private fun settingsPart(step: SetupStep): String = when (step) {
+    SetupStep.CONFIRM, SetupStep.LETTER -> "Controls"
+    else -> "Try it"
+}
+
+/**
+ * Back, a button like Next (B does the same). On the confirm step A and B are both answers, so there Back is for a
+ * finger only and never takes the focus ([focusable] false).
+ */
 @Composable
-private fun BackButton(a: SettingsActivity) {
-    if (a.canGoBack) Pill("Back", canFocus = false) { a.onBackPressedDispatcher.onBackPressed() }
+private fun BackButton(a: SettingsActivity, focusable: Boolean = true) {
+    if (a.canGoBack) Pill("Back", canFocus = focusable) { a.onBackPressedDispatcher.onBackPressed() }
 }
 
 @Composable
@@ -154,7 +171,7 @@ private fun SetupHints(a: SettingsActivity, step: SetupStep) {
             SetupStep.CONFIRM -> listOf(hint("A/B", "Press the one you use"))
             SetupStep.LETTER -> listOf(hint("Your button", "Choose"), hint("D-pad", "Move"))
             SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> listOf(hint(ok, "Next"), back, hint("Start", "Skip tour") { a.skipTour() })
-            SetupStep.TRY -> listOf(hint(ok, "Choose"), back, hint("Start", "Done") { a.next() })
+            SetupStep.TRY -> listOf(hint(ok, "Choose"), back, hint("Start", tryLabel(a, a.tryDone)) { a.next() })
             SetupStep.READY -> listOf(hint(ok, "Choose"))
         },
     )
@@ -294,7 +311,7 @@ private fun FollowHearth(a: SettingsActivity) {
 private fun ConfirmButton(a: SettingsActivity) {
     // the buttons of this page all mean an answer, so it has no Next: pressing the button is the answer
     Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of these four.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
-        BackButton(a)
+        BackButton(a, focusable = false)
         // for touch alone
         Pill(if (a.fromSettings) "Cancel" else "I only use touch") { a.onlyTouch() }
     }
@@ -387,11 +404,18 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wid
     val from = a.tourPitch ?: page.pitch
     val pitch = remember { Animatable(from) }
     val show = remember { Animatable(if (from == page.pitch) 1f else 0f) }
+    val animate = LocalAnim.current
     LaunchedEffect(Unit) {
         a.tourPitch = page.pitch
         if (from != page.pitch) {
-            pitch.animateTo(page.pitch, tween(550, easing = FastOutSlowInEasing))
-            show.animateTo(1f, tween(200))
+            // without animations (Android's "Remove animations") the tour shows its end state at once
+            if (animate) {
+                pitch.animateTo(page.pitch, tween(550, easing = FastOutSlowInEasing))
+                show.animateTo(1f, tween(200))
+            } else {
+                pitch.snapTo(page.pitch)
+                show.snapTo(1f)
+            }
         }
     }
     val lit = remember { Lit() }
@@ -586,7 +610,11 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
 
 // ---------------------------------------------------------------- try it
 
-/** A field with Ember open and four small tasks. Nothing typed here is kept. */
+/** Try it's forward button: "Skip" until all four tasks are done (the kit's fireSetupNext), then "Next", or "Done" from the settings. */
+private fun tryLabel(a: SettingsActivity, allDone: Boolean): String =
+    if (a.fromSettings && allDone) "Done" else fireSetupNext(skippable = true, allDone = allDone)
+
+/** A field with Ember open and four small tasks. Nothing typed here is kept. The buttons stand beside the title, so all of it stays above the keyboard. */
 @Composable
 private fun TryIt(a: SettingsActivity, wide: Boolean) {
     val field = rememberFirst()
@@ -603,28 +631,40 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         if (new.count { it == ' ' } > text.count { it == ' ' }) now += 2
         done = now
         text = new
+        a.tryDone = now.size == tasks.size
     }
-    Frame(a, SetupStep.TRY, "Try it yourself", "Type anything. Nothing here is saved.", content = {
-        TryField(text, change, field, l.letter(Pad.CONFIRM)) { a.next() }
-        tasks.indices.chunked(if (wide) 4 else 2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { i -> Task(tasks[i].first, tasks[i].second, i in done, i == current) } }
+    LaunchedEffect(Unit) { a.tryDone = false }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // the window gets shorter while the keyboard is open (adjustResize): then the sentence gives its room to the tasks
+        val typing = maxHeight < 330.dp
+        Frame(a, SetupStep.TRY, "Try it yourself", if (typing) null else "Type anything. Nothing here is saved.", buttonsBeside = true, content = {
+            TryField(text, change, field, l.letter(Pad.CONFIRM)) { a.next() }
+            tasks.indices.chunked(if (wide) 4 else 2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { i -> Task(tasks[i].first, tasks[i].second, i in done, i == current) } }
+            }
+        }) {
+            BackButton(a)
+            Pill(tryLabel(a, done.size == tasks.size), primary = true) { a.next() }
         }
-    }) {
-        BackButton(a)
-        Pill(if (a.fromSettings) "Done" else "Next", primary = true) { a.next() }
     }
 }
 
+/**
+ * One task of Try it, as the kit's setup tasks: a coal until it is done, then a lit ember, then its button and its words.
+ * The next one to do has brighter text than the others, never a ring: only the focus has a ring.
+ */
 @Composable
-private fun Task(key: String, label: String, done: Boolean, current: Boolean) {
+private fun Task(key: String, label: String, done: Boolean, next: Boolean) {
     val p = LocalPal.current
+    val fp = LocalFire.current
     val shape = RoundedCornerShape(50)
     Row(
-        Modifier.height(36.dp).fireGlass(LocalFire.current, shape).then(if (current) Modifier.border(1.5.dp, LocalFire.current.ring, shape) else Modifier).padding(start = 8.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.height(36.dp).fireGlass(fp, shape).padding(start = 14.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        if (done) FireEmberDot(true, LocalFire.current, Modifier.padding(horizontal = 7.dp), size = 8.dp, strong = true) else Glyph(key)
-        T(label, size = 13.sp, weight = FontWeight.Medium, color = if (done) p.sub else p.text, maxLines = 1)
+        FireEmberDot(done, fp)
+        Glyph(key)
+        T(label, size = 13.sp, weight = if (next) FontWeight.SemiBold else FontWeight.Medium, color = if (next) p.text else p.sub, maxLines = 1)
     }
 }
 
