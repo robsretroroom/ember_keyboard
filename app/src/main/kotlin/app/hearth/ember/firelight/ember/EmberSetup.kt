@@ -35,6 +35,7 @@ import app.hearth.ember.firelight.FireSpec
 import app.hearth.ember.firelight.FireType
 import app.hearth.ember.firelight.fireCaps
 import app.hearth.ember.firelight.fireGlass
+import app.hearth.ember.firelight.fireSolid
 import app.hearth.ember.firelight.fireText
 import app.hearth.ember.firelight.fireTitle
 
@@ -131,3 +132,27 @@ private fun StepList(steps: List<String>, step: Int, pal: FirePal) {
         }
     }
 }
+
+/**
+ * The card of a tour step laid out in one row, for Ember's first two tour pages, where the handheld drawing needs the
+ * whole width below it: "1 OF 3" with the steps as embers and the serif title at the left, the buttons at the right.
+ * The same parts as [app.hearth.ember.firelight.FireTourCard] (solid, caps, embers, title), only in a row.
+ */
+@Composable
+fun EmberTourStrip(title: String, step: Int, count: Int, pal: FirePal, modifier: Modifier = Modifier, buttons: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.fillMaxWidth().fireSolidCard(pal).padding(horizontal = 22.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicText("${step + 1} OF $count", style = fireCaps(pal.accent))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(count) { i -> FireEmberDot(i <= step, pal, size = 6.dp) } }
+            }
+            BasicText(title, style = fireTitle(24.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+    }
+}
+
+private fun Modifier.fireSolidCard(pal: FirePal): Modifier = fireSolid(pal, RoundedCornerShape(FireSpec.TILE_RADIUS))

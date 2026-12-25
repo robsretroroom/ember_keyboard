@@ -22,7 +22,7 @@ draw it, in the order to move them. It belongs to Ember only; docs/FIRELIGHT.md 
    `FirePal`. If nothing fits, or it needs a new part, stop and ask first.
 8. One screen per commit, so a screen that looks wrong can be undone alone.
 
-## Step 0: the bridge (do this first)
+## Step 0: the bridge (done)
 
 `firelight/ember/EmberBridge.kt` turns Ember's palette into the Firelight palette and draws an item the Firelight way:
 
@@ -37,12 +37,12 @@ draw it, in the order to move them. It belongs to Ember only; docs/FIRELIGHT.md 
 | # | Screen | Code today | Board | Layout and parts |
 |---|---|---|---|---|
 | 1 | Keyboard | KeyboardUi.kt `KeyboardView`, `FireKeyCap`; Ui.kt `Hint` | Ember — Letters, Edit tools, ?123, =\<, accents | **Done**: `FireEmberKey`, sheet, chip and hints. The rows of Layouts.kt stay as they are. |
-| 2 | Settings home | SettingsUi.kt `SettingsScreen`, `SideTab`, `TopTab` | Settings — Ember | `FireSettingsHome` with `EmberSettingsCards` (Typing, Try it, Hearth; Look and sound, Controls, System). The tabs become the cards' pages. |
-| 3 | Settings pages | `LookTab`, `TypingTab`, `ControllerTab`, `FeelTab`, `AboutTab`, `AccentRow`, `Swatch`, `Preview` | Settings pages (Look and sound, Controls, System, Typing) | `FireSettingsPage` + `FireSettingGroup` + `FireSettingRow`; values `FireSettingValue`, `FireSwitch`, `FireSwatches`; `FireAboutPanel` at the right |
-| 4 | Not your keyboard | `NotYourKeyboard` | Empty and error screens | `FireStateScreen` with `FireDimMark` |
-| 5 | Licences | LicencesPopup.kt | Licences | `FireLicences` |
-| 6 | Setup | Setup.kt `SetupScreen`, `TopBar`, `Progress`, `Welcome`, `TurnOn`, `Step`, `FollowHearth`, `TryIt`, `Ready` | Setup — Ember, step 2 | `FireSetupFrame` with Ember's steps, `FireOptionCard`; `HandheldPicture` stays as the step's picture |
-| 7 | Tour | Setup.kt `Tour`, `EditTour`, `TypeCallouts`, `ShortcutCallouts`, `Callout` | Tour — Ember | `FireTourVeil` around the **whole** element the step names, `FireTourCard` |
+| 2 | Settings home | SettingsUi.kt `SettingsScreen`, `SettingsHome` | Settings — Ember | **Done**: `FireCard`s in Ember's own grid (three or two to a row, 138 high, as Hearth's), `FireHeader`, `FireBrand`, `FireBottomBar`. The cards: Typing, Try it, Hearth; Look and sound, Controls, System. |
+| 3 | Settings pages | `SettingsPage`, `TypingTab`, `TryTab`, `HearthTab`, `LookTab`, `ControllerTab`, `AboutTab`, `AccentRow`, `Swatch`, `Preview` | Settings pages (Look and sound, Controls, System, Typing) | **Done**: `FireTabs` (tapped, L1/R1), the rows in a glass panel, `FireSettingGroup`, `FireSettingRow`, `FireSwitch`, `FireSettingValue`, swatches as `FireSwatches` (each one a focus stop, as before), `FireAboutPanel` 244 wide at the right on wide screens. |
+| 4 | Not your keyboard | `NotYourKeyboard` | Empty and error screens | **Done**: `FireStateScreen` with `FireDimMark` in place of the cards, the fix focused, "Show the settings" beside it. |
+| 5 | Licences | LicencesPopup.kt | Licences | **Done**, as the guide's first form (Ember has only its own licences): `FireScrim` and `FireDialogCard` 640 wide (`FireDialogSpec.WIDE`) with NOTICE.md then LICENSE and Close; the D-pad scrolls it. Not `FireLicences`. |
+| 6 | Setup | Setup.kt `SetupScreen`, `Frame`, `Welcome`, `TurnOn`, `Step`, `FollowHearth`, `ConfirmButton`, `ButtonLetter`, `TryIt`, `Ready` | Setup — Ember, step 2 | **Done**: `EmberSetupFrame` (ember), the kit's setup frame from its parts, sized to a handheld; five steps as embers; Next on every step (Confirm is answered by pressing; Back is for a finger); `HandheldPicture` stays. |
+| 7 | Tour | Setup.kt `Tour`, `EditTour`, `TypeCallouts`, `ShortcutCallouts`, `Callout` | Tour — Ember | **Done**: `FireTourVeil` round the whole handheld drawing (pages 1 and 2) and the whole keyboard (page 3); `FireTourCard` on page 3, `EmberTourStrip` (its parts in a row) on pages 1 and 2. |
 
 ## Notes
 

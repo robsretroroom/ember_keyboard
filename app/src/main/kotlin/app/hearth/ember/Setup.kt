@@ -71,6 +71,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.RowScope
 import app.hearth.ember.firelight.*
 import app.hearth.ember.firelight.ember.*
@@ -313,22 +317,28 @@ private val shortcutTour = TourPage(
 ) { s, pitch, show -> ShortcutCallouts(s, pitch, show) }
 
 @Composable
-private fun TourTitle(n: Int, title: String) {
-    T("TOUR $n OF 3", size = 11.sp, weight = FontWeight.Bold, color = LocalPal.current.accent)
-    T(title, size = 23.sp, weight = FontWeight.Bold)
+private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester) {
+    Pill("Skip tour") { a.skipTour() }
+    Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
 }
 
-@Composable
-private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Pill("Skip tour") { a.skipTour() }
-        Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
-    }
+/**
+ * Where an element lies within the tour's own box, in pixels, for the veil's hole: measured on the outermost element the
+ * step names, never a part inside it.
+ */
+private class Lit {
+    var box by mutableStateOf(Offset.Zero)
+    var item by mutableStateOf<Rect?>(null)
+    val rect: Rect? get() = item?.translate(-box.x, -box.y)
 }
+
+private fun Modifier.litBox(l: Lit) = onGloballyPositioned { l.box = it.boundsInRoot().topLeft }
+private fun Modifier.litItem(l: Lit) = onGloballyPositioned { l.item = it.boundsInRoot() }
 
 @Composable
 private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wide: Boolean, side: Dp) {
     val first = rememberFirst()
+    val fp = LocalFire.current
     // between the first two pages the handheld tilts towards you, so the shoulder buttons come into view; the labels follow once it stands still
     val from = a.tourPitch ?: page.pitch
     val pitch = remember { Animatable(from) }
@@ -340,29 +350,32 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wid
             show.animateTo(1f, tween(200))
         }
     }
-    if (wide) Column(Modifier.fillMaxSize().padding(horizontal = side)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { TourTitle(n, title) }
-            TourButtons(a, "Next", first)
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val s = minOf(maxWidth / 780.dp, maxHeight / 296.dp, 1.15f)
-            // the labels around the handheld need this much room; on a smaller screen they become a list
-            if (s >= 0.92f) Box(Modifier.size(780.dp * s, 296.dp * s)) { page.callouts(this, s, pitch.value, show.value) }
-            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                HandheldPicture(page.lit, Modifier.weight(0.54f), pitch.value, page.caps)
-                Column(Modifier.weight(0.46f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { Items(page.items) }
+    val lit = remember { Lit() }
+    var cardH by remember { mutableStateOf(0) }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize().litBox(lit)) {
+        // what the page explains: the handheld with its labels, lit by the veil; the card stands above it
+        Column(Modifier.fillMaxSize().padding(start = side, end = side, top = with(density) { cardH.toDp() } + 12.dp + FireSpec.EDGE, bottom = FireSpec.EDGE)) {
+            if (wide) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val s = minOf(maxWidth / 780.dp, maxHeight / 296.dp, 1.15f)
+                // the labels around the handheld need this much room; on a smaller screen they become a list
+                if (s >= 0.92f) Box(Modifier.size(780.dp * s, 296.dp * s).litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
+                else Row(Modifier.litItem(lit), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    HandheldPicture(page.lit, Modifier.weight(0.54f), pitch.value, page.caps)
+                    Column(Modifier.weight(0.46f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { Items(page.items) }
+                }
+            } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.litItem(lit)) {
+                    HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
+                    Spacer(Modifier.height(16.dp))
+                    Items(page.items)
+                }
             }
         }
-    } else Column(Modifier.fillMaxSize().padding(horizontal = side)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
-            HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
-            Spacer(Modifier.height(16.dp))
-            TourTitle(n, title)
-            Spacer(Modifier.height(12.dp))
-            Items(page.items)
+        FireTourVeil(fp, lit.rect, 18.dp)
+        EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
+            TourButtons(a, "Next", first)
         }
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.CenterEnd) { TourButtons(a, "Next", first) }
     }
 }
 
@@ -480,10 +493,10 @@ private fun AccentGlyph(key: String) {
     }
 }
 
-/** The edit tools themselves, with the words they are working on. */
+/** The edit tools themselves, with the words they are working on: the whole keyboard is lit, the card stands above it. */
 @Composable
 private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
-    val p = LocalPal.current
+    val fp = LocalFire.current
     val first = rememberFirst()
     val kb = remember {
         Kb().apply {
@@ -495,36 +508,33 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
     }
     kb.look = a.look
     kb.keySize = a.prefs.keySize
-    val words: @Composable () -> Unit = {
-        Column {
-            TourTitle(3, "Fix text with Select")
-            Spacer(Modifier.height(6.dp))
-            T("Press Select to open the edit tools. Select, copy, cut, paste, undo, jump by word, or move to the next field of a form (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back.", size = 14.sp, color = p.sub, lineHeight = 20.sp)
-        }
-    }
-    val sample: @Composable () -> Unit = {
-        Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+    val sample: @Composable (Modifier) -> Unit = { m ->
+        Box(m.height(46.dp).fireSolid(fp, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
             Row {
                 T("Meet me ", size = 16.sp)
-                Box(Modifier.background(p.accent, RoundedCornerShape(3.dp))) { T("at eight", size = 16.sp, color = p.onAccent) }
+                Box(Modifier.background(fp.accent, RoundedCornerShape(3.dp))) { T("at eight", size = 16.sp, color = fp.onAccent) }
             }
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).padding(horizontal = side), contentAlignment = Alignment.Center) {
-            if (wide) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Box(Modifier.weight(0.58f).verticalScroll(rememberScrollState())) { words() }
-                Column(Modifier.weight(0.42f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    sample()
-                    TourButtons(a, "Try it", first)
-                }
-            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                words()
-                sample()
+    val lit = remember { Lit() }
+    val text = "Press Select to open the edit tools. Select, copy, cut, paste, undo, jump by word, or move to the next field of a form (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back."
+    Box(Modifier.fillMaxSize().litBox(lit)) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = FireSpec.EDGE)) {
+                if (wide) sample(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.4f))
+            }
+            Box(Modifier.litItem(lit)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+        }
+        FireTourVeil(fp, lit.rect, 26.dp)
+        Column(
+            Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FireTourCard("Fix text with Select", text, 2, 3, fp, Modifier.verticalScroll(rememberScrollState())) {
                 TourButtons(a, "Try it", first)
             }
+            if (!wide) sample(Modifier.fillMaxWidth())
         }
-        KeyboardView(kb, onKey = { _, _ -> }, onHint = {})
     }
 }
 
