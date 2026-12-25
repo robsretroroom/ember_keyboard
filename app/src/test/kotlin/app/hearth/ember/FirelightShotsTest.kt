@@ -155,6 +155,9 @@ class FirelightShotsTest {
     @Test fun realSetControls() = realEmber("real_set_controls") { it.tab = 4; it.detail = true }
     @Test fun realSetSystem() = realEmber("real_set_system") { it.tab = 5; it.detail = true }
 
+    // the licences over the System page
+    @Test fun realLicences() = realEmber("real_licences") { it.tab = 5; it.detail = true; it.licences = true }
+
     // the same on a handheld's own screen (Retroid Pocket G2, about 830 by 467), where Ember is really used
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSettingsHomeHandheld() = realEmber("real_settings_home_handheld") { it.settingsAnyway = true }
