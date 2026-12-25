@@ -373,9 +373,11 @@ settings.
   vibration and animations are always under Look and sound.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, which grows with each step (Hearth's,
   Cauldron's and Wildfire's flame; Ember's two sparks fly off one after the other), and
-  the steps as embers, at Hearth's sizes (panel 236, logo 124, title 28, text 16, the words in the middle; `compact`
-  on a narrow screen); on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
-  row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words. A step
+  the steps as embers, at Hearth's sizes (panel 236, logo 124, title 28, text 16, the words in the middle); on the right
+  "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
+  row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words. On a
+  narrow screen (a phone held upright, 4:3: `compact`) there is no panel, as in Hearth: the logo stands small (64) above
+  the title of the first step only. A step
   that can be skipped says "Skip" until all its tasks are done, then "Next" (`fireSetupNext`).
 - **Tasks inside a setup step** (keys, firmware, a folder: `FireOptionCard` with `task`) are coals until they are done,
   then lit embers. The next one to do has brighter text than the others, never a ring: only the focus has a ring.
