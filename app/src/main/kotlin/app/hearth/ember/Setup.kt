@@ -174,7 +174,12 @@ private fun rememberFirst(): FocusRequester {
  */
 private suspend fun FocusRequester.ask() {
     repeat(30) {
-        if (runCatching { requestFocus() }.isSuccess) return
+        if (runCatching { requestFocus() }.isSuccess) {
+            // once more a few frames later: when the window only now gets its focus, Android may first give it to the top item
+            repeat(3) { androidx.compose.runtime.withFrameNanos { } }
+            runCatching { requestFocus() }
+            return
+        }
         androidx.compose.runtime.withFrameNanos { }
     }
 }
