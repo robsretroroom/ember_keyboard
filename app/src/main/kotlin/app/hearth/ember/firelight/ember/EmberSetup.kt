@@ -61,13 +61,13 @@ fun EmberSetupFrame(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val roomy = maxHeight >= 600.dp
+        val panel: Dp = minOf(FireSetupSpec.PANEL_WIDTH, maxWidth * 0.3f)
         val words: @Composable ColumnScope.() -> Unit = {
             if (steps.isNotEmpty()) BasicText("STEP ${step + 1} OF ${steps.size}", style = fireCaps(pal.accent))
             BasicText(title, style = fireTitle(if (roomy) 34.sp else 28.sp, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (text != null) BasicText(text, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 22.sp))
         }
         if (wide) Row(Modifier.fillMaxSize()) {
-            val panel: Dp = minOf(FireSetupSpec.PANEL_WIDTH, maxWidth * 0.3f)
             Column(
                 Modifier.padding(start = FireSpec.EDGE, top = FireSpec.EDGE, bottom = FireSpec.EDGE).width(panel).fillMaxHeight()
                     .fireGlass(pal, RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),

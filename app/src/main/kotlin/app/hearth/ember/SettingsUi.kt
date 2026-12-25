@@ -16,6 +16,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -276,6 +278,7 @@ private fun SettingsScreen(a: SettingsActivity) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = if (maxWidth >= 600.dp) 28.dp else 16.dp
         val wide = maxWidth >= 800.dp
+        val width = maxWidth
         Column(Modifier.fillMaxSize()) {
             val fp = LocalFire.current
             val page = a.tab.coerceIn(0, settingsCards.lastIndex)
@@ -288,7 +291,7 @@ private fun SettingsScreen(a: SettingsActivity) {
                 when {
                     a.detail -> key(page) { SettingsPage(a, page, side, wide) }
                     !ours && !a.settingsAnyway -> NotYourKeyboard(a)
-                    else -> SettingsHome(a, page, side, maxWidth)
+                    else -> SettingsHome(a, page, side, width)
                 }
             }
             val l = a.look
@@ -350,7 +353,7 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
             Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(tabs)) {
                 FireTabs(fireSettingsTabs(EmberSettingsCards), fireSettingsTabIndex(page), fp, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { t ->
                     val target = if (t < 3) t else t - 1
-                    Modifier.tap { a.tab = target }
+                    Modifier.pointerInput(target) { detectTapGestures { a.tab = target } }
                 })
             }
             FireHintKey("R1", fp, dim = true, onTap = { go(1) }, size = FireSpec.HINT_KEY_COMPACT)
