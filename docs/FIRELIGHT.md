@@ -335,7 +335,8 @@ settings.
   without details. Below it the name (30, up to two lines), the line when it was last played, the facts two by two and up
   to three lines of the summary. All of it is one group in the middle between the header and the buttons. Covers carry
   their logo already, so the logo only appears when there is no cover, and without a logo the name. Only on a screen too
-  short for the cover and all of the text the cover gets smaller, for every game alike. Near the thumb Play as wide as it
+  short for the cover and all of the text the cover gets smaller, for every game alike. The cover's size follows its shape
+  (`FireGameUpright`'s `aspect`): a square or wide cover is as wide as a tall one, not narrower. Near the thumb Play as wide as it
   gets, the star and the menu, at the same height as in Showcase, so they stay in place when the page opens.
 - **Showcase held upright is the game's page too** (Hearth: `ShowcasePortrait`): below the covers stands all there is about
   the one in the middle (`FireGameWords`): the dots with its number, the name, the line when it was last played, release

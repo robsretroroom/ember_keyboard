@@ -358,7 +358,7 @@ fun FireGameUpright(
             val room = maxHeight
             val logoW = minOf(maxWidth * FireLogoSpec.UPRIGHT_SHARE, FireLogoSpec.UPRIGHT_W)
             // sized for 2:3 and for all the text there can be, so it is the same whatever a game has
-            val coverW = minOf(maxWidth * FireLogoSpec.UPRIGHT_COVER, (room - FireLogoSpec.UPRIGHT_TEXT).coerceAtLeast(120.dp) * (2f / 3f), 380.dp)
+            val coverW = minOf(maxWidth * FireLogoSpec.UPRIGHT_COVER, (room - FireLogoSpec.UPRIGHT_TEXT).coerceAtLeast(120.dp) * aspect, 380.dp)
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room).padding(horizontal = side),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
