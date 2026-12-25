@@ -232,17 +232,17 @@ private fun TurnOn(a: SettingsActivity) {
     val selected = remember(a.tick) { a.selected() }
     val first = remember { FocusRequester() }
     LaunchedEffect(enabled, selected) { first.ask() }
-    val text = if (!enabled) "Android asks once. It warns that a keyboard can see what you type: Ember has no internet access, so nothing leaves your device."
+    val text = if (!enabled) "Android asks once. Ember has no internet access, so nothing you type leaves your device."
     else "One more step. The next page opens by itself once Ember is your keyboard."
     // the two tasks as option cards with an ember each (a coal until done); root is another way, not a task, so it has no ember.
     // The step can't be skipped: it goes on by itself once both are done (Next shows then too).
     Frame(a, SetupStep.TURN_ON, "Turn the keyboard on", text, content = {
         Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-            OptionCard("Turn on Ember", if (enabled) "Done" else "Opens Android\u2019s list of keyboards", Modifier.weight(1f), FireSetupTask(enabled, !enabled), if (!enabled) first else null, canFocus = !enabled) { a.openKeyboardSettings() }
-            OptionCard("Make it your keyboard", if (selected) "Done" else "Pick Ember in the list Android shows", Modifier.weight(1f), FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
+            OptionCard("Turn on Ember", if (enabled) "Done" else "Android\u2019s keyboard list", Modifier.weight(1f), FireSetupTask(enabled, !enabled), if (!enabled) first else null, canFocus = !enabled) { a.openKeyboardSettings() }
+            OptionCard("Make it your keyboard", if (selected) "Done" else "Pick Ember in Android\u2019s list", Modifier.weight(1f), FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
         }
         if (!enabled) Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-            OptionCard("Use root instead", "Turns Ember on without Android\u2019s list", Modifier.weight(1f), dim = true) { a.useRoot() }
+            OptionCard("Use root instead", "Without Android\u2019s list", Modifier.weight(1f), dim = true) { a.useRoot() }
             Spacer(Modifier.weight(1f))
         }
     }) {
@@ -303,7 +303,7 @@ private fun FollowHearth(a: SettingsActivity) {
         // two option cards, two to a row as the guide's setup: a lit ember when on; A switches the card
         Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             OptionCard("Match Hearth", if (match) "On: Hearth\u2019s theme and accent" else "Off: Ember\u2019s own theme and accent", Modifier.weight(1f), FireSetupTask(match, next = true), first) { pr.matchHearth = !match; a.refresh() }
-            OptionCard("Use Hearth\u2019s button layout", if (layout) "On: the confirm button set in Hearth" else "Off: you choose the confirm button next", Modifier.weight(1f), FireSetupTask(layout, next = true)) { pr.hearthLayout = !layout; a.refresh() }
+            OptionCard("Hearth\u2019s buttons", if (layout) "On: the confirm button set in Hearth" else "Off: you choose the confirm button next", Modifier.weight(1f), FireSetupTask(layout, next = true)) { pr.hearthLayout = !layout; a.refresh() }
         }
     }) {
         BackButton(a)
