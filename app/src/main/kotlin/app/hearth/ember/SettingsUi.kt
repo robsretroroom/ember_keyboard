@@ -298,13 +298,13 @@ private fun SettingsScreen(a: SettingsActivity) {
         Column(Modifier.fillMaxSize()) {
             val fp = LocalFire.current
             val page = a.tab.coerceIn(0, settingsCards.lastIndex)
-            // the unseen place for the focus while a page is swapped (see SettingsActivity.parkFocus)
-            Box(Modifier.size(1.dp).focusProperties { canFocus = a.parking }.focusRequester(a.focusPark).focusable())
             FireHeader(side = side, right = {
                 // settings save as they change, so leaving is only "Done"; shut while a page is swapped
                 Pill("Done", primary = true, canFocus = !a.parking) { a.finish() }
             }) { FireBrand(FireApp.Ember, "Settings", fp, sub = if (a.detail) "Ember \u00B7 ${settingsCards[page].title}" else "Ember") }
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                // the unseen place for the focus while a page is swapped (see SettingsActivity.parkFocus); in this box it takes no room
+                Box(Modifier.size(1.dp).focusProperties { canFocus = a.parking }.focusRequester(a.focusPark).focusable())
                 val ours = remember(a.tick) { a.enabled() && a.selected() }
                 when {
                     a.detail -> key(page) { SettingsPage(a, page, side, wide) }

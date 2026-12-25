@@ -152,10 +152,13 @@ private fun settingsPart(step: SetupStep): String = when (step) {
     else -> "Try it"
 }
 
-/** Back, a button like Next (B does the same). */
+/**
+ * Back, a button like Next (B does the same). On the confirm step A and B are both answers, so there Back is for a
+ * finger only and never takes the focus ([focusable] false).
+ */
 @Composable
-private fun BackButton(a: SettingsActivity) {
-    if (a.canGoBack) Pill("Back") { a.onBackPressedDispatcher.onBackPressed() }
+private fun BackButton(a: SettingsActivity, focusable: Boolean = true) {
+    if (a.canGoBack) Pill("Back", canFocus = focusable) { a.onBackPressedDispatcher.onBackPressed() }
 }
 
 @Composable
@@ -308,7 +311,7 @@ private fun FollowHearth(a: SettingsActivity) {
 private fun ConfirmButton(a: SettingsActivity) {
     // the buttons of this page all mean an answer, so it has no Next: pressing the button is the answer
     Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of these four.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
-        BackButton(a)
+        BackButton(a, focusable = false)
         // for touch alone
         Pill(if (a.fromSettings) "Cancel" else "I only use touch") { a.onlyTouch() }
     }

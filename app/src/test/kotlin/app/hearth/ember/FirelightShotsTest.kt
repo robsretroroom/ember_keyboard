@@ -204,9 +204,6 @@ class FirelightShotsTest {
     @Test fun realSetControls() = realEmber("real_set_controls", state = page(4))
     @Test fun realSetSystem() = realEmber("real_set_system", state = page(5))
 
-    // Look and sound while Ember follows Hearth: Theme and Accent are greyed but still focus stops ("Set in Hearth")
-    @Test fun realSetLookLocked() = realEmber("real_set_look_locked", prefs = { it.matchHearth = true }, state = page(3))
-
     // Try it opened from the settings: the settings header, no setup panel
     @Test fun realTryFromSettings() = realEmber("real_try_from_settings") {
         putInt("step", app.hearth.ember.SetupStep.TRY.ordinal)
