@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 
 /** The measurements of the Firelight design, shared by all four apps. */
 object FireSpec {
-    const val VERSION = 19
+    const val VERSION = 20
 
     // Focus of growing items: tiles, cards, covers.
     /** How far a focused growing item grows past its edge, at most, on each side. One uniform scale: the longer side grows this much, the shorter side a little less, so text is never stretched. */
@@ -48,6 +48,8 @@ object FireSpec {
     val PILL_RADIUS = 999.dp
 
     /** How long focus takes to settle, with animations on. */
+    /** How strong a row that can't be changed here ("Set in Hearth") is drawn; it still takes the focus. */
+    const val LOCKED_ALPHA = 0.45f
     const val FOCUS_MS = 120
     /** How long the item that lost focus takes to fade back: its fill, its text and its outline together. */
     const val FOCUS_OUT_MS = 180

@@ -28,8 +28,9 @@ import androidx.compose.ui.unit.sp
 // Firelight kit, part 14 of 25: the frame of every setup. Same file in all four apps, see FireSpec.kt.
 // On the left a glass panel with the app's logo, whose flame grows with each step, and the steps as embers (done lit,
 // the current one lit strongly, the rest coals); on the right "STEP n OF m", the title, a sentence, the step itself
-// (often FireOptionCards, two per row), then Back and Next under it. Every step's button says "Next"; only the last
-// one has its own words. B goes back; focus starts on the first option, or on Next. The frame only draws: the steps,
+// (often FireOptionCards, two per row), then Back and Next under it. Every step's button says "Next"; a step that can
+// be skipped says "Skip" until all its tasks are done (fireSetupNext); only the last one has its own words. Tasks inside
+// a step (FireOptionCard with task) are coals until done, then lit embers; the next one has brighter text, never a ring. B goes back; focus starts on the first option, or on Next. The frame only draws: the steps,
 // what they do and their focus stay each app's own. Hints: A Select, B Back, Start Next.
 
 object FireSetupSpec {
@@ -98,9 +99,20 @@ fun FireSetupFrame(
     }
 }
 
-/** A choice of a setup step: a title and a line under it. Grow focus. Two per row, FireSpec.GAP apart. */
+/** The words of a step's forward button: "Skip" while a step that can be skipped still has tasks to do, else "Next". */
+fun fireSetupNext(skippable: Boolean, allDone: Boolean): String = if (skippable && !allDone) "Skip" else "Next"
+
+/** A task inside a setup step, for [FireOptionCard]'s task: done (a lit ember) or not (a coal); [next] is the one to do now. */
+data class FireSetupTask(val done: Boolean, val next: Boolean = false)
+
+/**
+ * A choice of a setup step: a title and a line under it. Grow focus. Two per row, FireSpec.GAP apart.
+ * With [task] it is a task of the step: a coal before the title until it is done, then a lit ember. The next task has
+ * brighter text than the others, never a ring: only the focus has a ring.
+ */
 @Composable
-fun FireOptionCard(title: String, sub: String, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, onTap: (() -> Unit)? = null) {
+fun FireOptionCard(title: String, sub: String, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, task: FireSetupTask? = null, onTap: (() -> Unit)? = null) {
+    val dim = task != null && !task.next
     val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
     Column(
         modifier
@@ -111,7 +123,10 @@ fun FireOptionCard(title: String, sub: String, pal: FirePal, focused: Boolean, m
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BasicText(title, style = fireText(17f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (task != null) FireEmberDot(task.done, pal)
+            BasicText(title, style = fireText(17f.spx(), fireInk(focused, pal.onFocus, if (dim) pal.sub else pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, if (dim) pal.sub.copy(alpha = 0.75f) else pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
