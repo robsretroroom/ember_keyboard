@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.hearth.ember.firelight.FireFocusKind
@@ -115,3 +116,29 @@ fun onItem(focused: Boolean): Color = LocalFire.current.let { if (focused) it.on
 /** The colour of a second line on an item drawn by [fireItem]. */
 @Composable
 fun onItemSub(focused: Boolean): Color = LocalFire.current.let { if (focused) it.onFocusSub else it.sub }
+
+/**
+ * A scrolling list's soft edges inside its panel ("Scrolling lists are clipped and faded"): where the list goes on above
+ * or below, its content fades out over [reach], in its own layer, so only the list fades and never the panel behind it.
+ * The vertical twin of the kit's fireSideFade.
+ */
+fun androidx.compose.ui.Modifier.emberEdgeFade(scroll: androidx.compose.foundation.ScrollState, reach: androidx.compose.ui.unit.Dp = 26.dp): androidx.compose.ui.Modifier =
+    this.drawWithContent {
+        val up = (scroll.value / reach.toPx()).coerceIn(0f, 1f)
+        val down = ((scroll.maxValue - scroll.value) / reach.toPx()).coerceIn(0f, 1f)
+        if (up <= 0f && down <= 0f) { drawContent(); return@drawWithContent }
+        val h = reach.toPx()
+        val canvas = drawContext.canvas
+        canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint())
+        drawContent()
+        if (up > 0f) drawRect(
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = 1f - up), 1f to Color.Black, startY = 0f, endY = h),
+            size = androidx.compose.ui.geometry.Size(size.width, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        if (down > 0f) drawRect(
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = 1f - down), startY = size.height - h, endY = size.height),
+            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+        canvas.restore()
+    }

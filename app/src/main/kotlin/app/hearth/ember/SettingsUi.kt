@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -116,13 +117,11 @@ fun Modifier.reveal(onFocus: () -> Unit = {}): Modifier = composed {
     }
 }
 
-/** Scroll a list to its very top, for its first element. */
-@Composable
-fun rememberToTop(scroll: ScrollState): () -> Unit {
-    val scope = rememberCoroutineScope()
-    // a frame later, so it takes over from the scroll that brings the focused row into view, instead of both stopping halfway
-    return remember(scroll) { { scope.launch { delay(32); scroll.animateScrollTo(0) } } }
-}
+/** Which end of a settings list a row is: its first focus stop scrolls the list to the very top, its last to the very bottom (FireScrollEnds). */
+enum class ListEnd { None, First, Last }
+
+/** The scroll of the settings page being shown, for [ListEnd]. */
+val LocalPageScroll = androidx.compose.runtime.staticCompositionLocalOf<ScrollState?> { null }
 
 /**
  * A focusable surface. Focus, clicks and scrolling into view are Ember's own and stay as they were; what it draws is
@@ -143,6 +142,7 @@ fun FocusBox(
     plain: Boolean = false,
     kind: FireFocusKind = FireFocusKind.Dense,
     radius: Dp = 12.dp,
+    end: ListEnd = ListEnd.None,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -150,9 +150,13 @@ fun FocusBox(
     val fp = LocalFire.current
     val animate = LocalAnim.current
     val share = fireFocusShare(focused && !plain, animate)
+    // the ends of a list scroll it all the way (the kit's FireScrollEnds), in place of only bringing the row into view
+    val scroll = LocalPageScroll.current
+    if (end != ListEnd.None && scroll != null) FireScrollEnds(focused, end == ListEnd.First, end == ListEnd.Last, scroll, animate)
+    val ends = end != ListEnd.None && scroll != null
     Box(
         modifier
-            .then(if (reveal) Modifier.reveal(onFocus) else Modifier)
+            .then(if (reveal && !ends) Modifier.reveal(onFocus) else if (ends) Modifier.onFocusChanged { if (it.hasFocus) onFocus() } else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .then(if (plain) Modifier else Modifier.fireItem(focused, kind, radius, if (bg == Color.Transparent) FireSurface.None else FireSurface.Solid, animate))
@@ -189,38 +193,46 @@ val LocalAbout = androidx.compose.runtime.staticCompositionLocalOf<((String, Str
 /** One setting as the kit draws it ([FireSettingRow]), in Ember's FocusBox. */
 @Composable
 private fun SettingRow(
-    title: String, desc: String?, onClick: () -> Unit, focusRequester: FocusRequester?, onFocus: () -> Unit, enabled: Boolean = true,
-    right: @Composable RowScope.(Boolean) -> Unit,
+    title: String, desc: String?, onClick: () -> Unit, focusRequester: FocusRequester?, onFocus: () -> Unit, locked: Boolean = false,
+    end: ListEnd = ListEnd.None, right: @Composable RowScope.(Boolean) -> Unit,
 ) {
     val about = LocalAbout.current
+    // a locked row ("Set in Hearth") stays a focus stop, greyed, and A does nothing there
     FocusBox(
-        onClick, Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.6f), enabled = enabled, focusRequester = focusRequester,
-        onFocus = { about?.invoke(title, desc); onFocus() }, plain = true,
+        { if (!locked) onClick() }, Modifier.fillMaxWidth(), focusRequester = focusRequester,
+        onFocus = { about?.invoke(title, desc); onFocus() }, plain = true, end = end,
     ) {
         val focused = LocalItemFocused.current
-        FireSettingRow(title, LocalFire.current, focused, sub = desc?.takeIf { it.isNotEmpty() }, animate = LocalAnim.current) { right(focused) }
+        FireSettingRow(title, LocalFire.current, focused, sub = desc?.takeIf { it.isNotEmpty() }, animate = LocalAnim.current, locked = locked) { right(focused) }
     }
 }
 
 @Composable
-fun ToggleRow(title: String, desc: String?, on: Boolean, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onChange: (Boolean) -> Unit) {
-    SettingRow(title, desc, { onChange(!on) }, focusRequester, onFocus) { focused -> FireSwitch(on, LocalFire.current, onFocusFill = focused) }
+fun ToggleRow(title: String, desc: String?, on: Boolean, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None, onChange: (Boolean) -> Unit) {
+    SettingRow(title, desc, { onChange(!on) }, focusRequester, onFocus, end = end) { focused -> FireSwitch(on, LocalFire.current, onFocusFill = focused) }
 }
 
 @Composable
-fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, enabled: Boolean = true, value: String = "", onClick: () -> Unit) {
-    SettingRow(title, desc, onClick, focusRequester, onFocus, enabled) { focused -> FireSettingValue(value, LocalFire.current, focused, animate = LocalAnim.current) }
+fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, locked: Boolean = false, value: String = "", end: ListEnd = ListEnd.None, onClick: () -> Unit) {
+    SettingRow(title, desc, onClick, focusRequester, onFocus, locked, end) { focused -> FireSettingValue(value, LocalFire.current, focused, animate = LocalAnim.current) }
 }
 
 /** A row of plain information. It can still be focused, so the controller reaches every part of a list. */
 @Composable
-fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}) {
-    SettingRow(title, desc, {}, focusRequester, onFocus) { }
+fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None) {
+    SettingRow(title, desc, {}, focusRequester, onFocus, end = end) { }
 }
 
 /** A row with a choice of a few options; each option is its own focus stop, as before. The chosen one is lit; focus is Dense. */
 @Composable
-fun SegRow(title: String, desc: String?, options: List<String>, selected: Int, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, onSelect: (Int) -> Unit) {
+fun SegRow(title: String, desc: String?, options: List<String>, selected: Int, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None, onSelect: (Int) -> Unit) {
+    if (!enabled) {
+        // set elsewhere (in Hearth): one greyed row with the value, still a focus stop
+        SettingRow(title, desc, {}, focusRequester, onFocus, locked = true, end = end) { focused ->
+            FireSettingValue(options.getOrElse(selected) { "" }, LocalFire.current, focused, animate = LocalAnim.current)
+        }
+        return
+    }
     val fp = LocalFire.current
     val about = LocalAbout.current
     Box(Modifier.reveal { about?.invoke(title, desc); onFocus() }.fillMaxWidth().alpha(if (enabled) 1f else 0.6f)) {
@@ -231,6 +243,7 @@ fun SegRow(title: String, desc: String?, options: List<String>, selected: Int, e
                     FocusBox(
                         { onSelect(i) }, Modifier.height(34.dp), RoundedCornerShape(50), bg = Color.Transparent,
                         enabled = enabled, focusRequester = if (i == 0) focusRequester else null, reveal = false, radius = 17.dp, plain = true,
+                        end = if (i == 0 && end == ListEnd.First) end else if (i == options.lastIndex && end == ListEnd.Last) end else ListEnd.None,
                     ) {
                         val focused = LocalItemFocused.current
                         val shape = RoundedCornerShape(50)
@@ -277,7 +290,7 @@ val settingsCards: List<FireCardSpec> = EmberSettingsCards + FireSettingsBottomR
 /** Ember's settings: the cards first; A opens one, B goes back to them, L1 and R1 switch pages. */
 @Composable
 private fun SettingsScreen(a: SettingsActivity) {
-    BackHandler(enabled = a.detail) { a.detail = false }
+    BackHandler(enabled = a.detail) { a.parkFocus(); a.detail = false }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = if (maxWidth >= 600.dp) 28.dp else 16.dp
         val wide = maxWidth >= 800.dp
@@ -285,9 +298,11 @@ private fun SettingsScreen(a: SettingsActivity) {
         Column(Modifier.fillMaxSize()) {
             val fp = LocalFire.current
             val page = a.tab.coerceIn(0, settingsCards.lastIndex)
+            // the unseen place for the focus while a page is swapped (see SettingsActivity.parkFocus)
+            Box(Modifier.size(1.dp).focusProperties { canFocus = a.parking }.focusRequester(a.focusPark).focusable())
             FireHeader(side = side, right = {
-                // settings save as they change, so leaving is only "Done"
-                Pill("Done", primary = true) { a.finish() }
+                // settings save as they change, so leaving is only "Done"; shut while a page is swapped
+                Pill("Done", primary = true, canFocus = !a.parking) { a.finish() }
             }) { FireBrand(FireApp.Ember, "Settings", fp, sub = if (a.detail) "Ember \u00B7 ${settingsCards[page].title}" else "Ember") }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val ours = remember(a.tick) { a.enabled() && a.selected() }
@@ -298,7 +313,7 @@ private fun SettingsScreen(a: SettingsActivity) {
                 }
             }
             val l = a.look
-            val pages = { a.tab = (page + 1) % settingsCards.size; a.detail = true }
+            val pages = { a.parkFocus(); a.tab = (page + 1) % settingsCards.size; a.detail = true }
             HintBar(
                 listOf(
                     hint(l.letter(Pad.CONFIRM), if (a.detail) "Choose" else "Open"),
@@ -327,7 +342,7 @@ private fun SettingsHome(a: SettingsActivity, page: Int, side: Dp, width: Dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                 row.forEach { i ->
                     FocusBox(
-                        { a.tab = i; a.detail = true }, Modifier.weight(1f).height(138.dp), RoundedCornerShape(FireSpec.TILE_RADIUS),
+                        { a.parkFocus(); a.tab = i; a.detail = true }, Modifier.weight(1f).height(138.dp), RoundedCornerShape(FireSpec.TILE_RADIUS),
                         focusRequester = if (i == page) first else null, plain = true,
                     ) {
                         FireCard(settingsCards[i], fp, LocalItemFocused.current, Modifier.fillMaxSize(), LocalAnim.current)
@@ -350,13 +365,13 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
     Column(Modifier.fillMaxSize()) {
         val tabs = rememberScrollState()
         LaunchedEffect(page, tabs.maxValue) { if (tabs.maxValue in 1 until Int.MAX_VALUE) tabs.animateScrollTo(tabs.maxValue * page / settingsCards.lastIndex) }
-        val go = { d: Int -> a.tab = (page + d + settingsCards.size) % settingsCards.size }
+        val go = { d: Int -> a.parkFocus(); a.tab = (page + d + settingsCards.size) % settingsCards.size }
         Row(Modifier.fillMaxWidth().padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FireHintKey("L1", fp, dim = true, onTap = { go(-1) }, size = FireSpec.HINT_KEY_COMPACT)
             Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(tabs)) {
                 FireTabs(fireSettingsTabs(EmberSettingsCards), fireSettingsTabIndex(page), fp, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { t ->
                     val target = if (t < 3) t else t - 1
-                    Modifier.pointerInput(target) { detectTapGestures { a.tab = target } }
+                    Modifier.pointerInput(target) { detectTapGestures { a.parkFocus(); a.tab = target } }
                 })
             }
             FireHintKey("R1", fp, dim = true, onTap = { go(1) }, size = FireSpec.HINT_KEY_COMPACT)
@@ -364,19 +379,19 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
         Row(Modifier.weight(1f).fillMaxWidth().padding(start = side, end = side, top = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
             val scroll = remember { ScrollState(0) }
-            val top = rememberToTop(scroll)
-            CompositionLocalProvider(LocalAbout provides if (wide) ({ t, d -> about = t to d }) else null) {
+            CompositionLocalProvider(LocalAbout provides if (wide) ({ t, d -> about = t to d }) else null, LocalPageScroll provides scroll) {
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().fireGlass(fp, shape).clip(shape).verticalScroll(scroll).padding(8.dp),
+                    Modifier.weight(1f).fillMaxHeight().fireGlass(fp, shape).clip(shape).emberEdgeFade(scroll).verticalScroll(scroll)
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     when (page) {
-                        0 -> TypingTab(a, first, top)
-                        1 -> TryTab(a, first, top)
-                        2 -> HearthTab(a, first, top)
-                        3 -> LookTab(a, first, top)
-                        4 -> ControllerTab(a, first, top)
-                        else -> AboutTab(a, first, top)
+                        0 -> TypingTab(a, first)
+                        1 -> TryTab(a, first)
+                        2 -> HearthTab(a, first)
+                        3 -> LookTab(a, first)
+                        4 -> ControllerTab(a, first)
+                        else -> AboutTab(a, first)
                     }
                 }
             }
@@ -430,7 +445,7 @@ private fun noHearth(what: String) =
     if (HearthTheme.installed) "Update Hearth to use this. It needs version 0.2.0 or newer." else "Hearth not found. Choosing $what below turns this off."
 
 @Composable
-private fun LookTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+private fun LookTab(a: SettingsActivity, first: FocusRequester) {
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
@@ -447,7 +462,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit)
         "amoled" -> 2
         else -> if (hearth.pal.dark) 1 else 0
     }
-    SegRow("Theme", if (locked) SET_BY_HEARTH else null, listOf("Light", "Dark", "AMOLED"), theme, enabled = !locked, focusRequester = first, onFocus = top) {
+    SegRow("Theme", if (locked) SET_BY_HEARTH else null, listOf("Light", "Dark", "AMOLED"), theme, enabled = !locked, focusRequester = first, end = ListEnd.First) {
         pr.themeIndex = it
         pr.matchHearth = false
         a.refresh()
@@ -462,12 +477,12 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit)
     ToggleRow("Show button hints", "The bar under the keys", pr.showHints) { pr.showHints = it; a.refresh() }
     Group("Sound and feel")
     ToggleRow("Vibrate on each key", null, pr.haptics) { pr.haptics = it; a.refresh() }
-    ToggleRow("Key click sound", "Uses Android’s keyboard sounds", pr.clickSound) { pr.clickSound = it; a.refresh() }
+    ToggleRow("Key click sound", "Firelight’s key sounds, as loud as Hearth’s Sound volume (60 % without Hearth)", pr.clickSound, end = ListEnd.Last) { pr.clickSound = it; a.refresh() }
 }
 
 /** Hearth's two switches: its colours, and its button layout. */
 @Composable
-private fun HearthTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+private fun HearthTab(a: SettingsActivity, first: FocusRequester) {
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
@@ -480,7 +495,7 @@ private fun HearthTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
         else -> "Ember follows Hearth’s theme and accent"
     }
     Group("Hearth")
-    ToggleRow("Match Hearth", desc, match, first, top) { pr.matchHearth = it; a.refresh() }
+    ToggleRow("Match Hearth", desc, match, first, end = ListEnd.First) { pr.matchHearth = it; a.refresh() }
     val follow = pr.hearthLayout
     // an answer without a confirm button leaves Ember's own choice in charge
     val silent = status == HearthTheme.Status.FOUND && pr.hearthConfirm.isEmpty()
@@ -490,21 +505,28 @@ private fun HearthTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
         silent -> "This Hearth does not send its button layout, so Ember uses its own"
         else -> "If you change it in Hearth, Ember follows"
     }
-    ToggleRow("Use Hearth’s button layout", layoutDesc, follow) { pr.hearthLayout = it; a.refresh() }
+    ToggleRow("Use Hearth’s button layout", layoutDesc, follow, end = ListEnd.Last) { pr.hearthLayout = it; a.refresh() }
 }
 
 /** The field to try Ember, and the tour. */
 @Composable
-private fun TryTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+private fun TryTab(a: SettingsActivity, first: FocusRequester) {
     Group("Try it")
-    ActionRow("Try Ember", "A field to type in. Nothing typed there is kept", first, top) { a.openFromSettings(SetupStep.TRY) }
-    ActionRow("Take the tour", "The buttons and the edit tools, with a field to try them") { a.openFromSettings(SetupStep.TOUR_TYPE) }
+    ActionRow("Try Ember", "A field to type in. Nothing typed there is kept", first, end = ListEnd.First) { a.openFromSettings(SetupStep.TRY) }
+    ActionRow("Take the tour", "The buttons and the edit tools, with a field to try them", end = ListEnd.Last) { a.openFromSettings(SetupStep.TOUR_TYPE) }
 }
 
-private const val SET_BY_HEARTH = "Set by Hearth"
+private const val SET_BY_HEARTH = "Set in Hearth"
 
 @Composable
 private fun AccentRow(selected: Int, desc: String, enabled: Boolean, onSelect: (Int) -> Unit) {
+    if (!enabled) {
+        // set in Hearth: one greyed row with the colour, still a focus stop
+        SettingRow("Accent", desc, {}, null, {}, locked = true) {
+            Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(accentColors.getOrElse(selected) { accentColors[0] }))
+        }
+        return
+    }
     val fp = LocalFire.current
     val about = LocalAbout.current
     Column(Modifier.reveal { about?.invoke("Accent", "The colour of the glow, the embers and the main buttons. $desc") }.fillMaxWidth().alpha(if (enabled) 1f else 0.6f)) {
@@ -539,13 +561,13 @@ private fun Swatch(c: Color, selected: Boolean, enabled: Boolean, onClick: () ->
 }
 
 @Composable
-private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+private fun TypingTab(a: SettingsActivity, first: FocusRequester) {
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
     Group("Layout")
     val layout = LetterLayout.of(pr.layout)
-    SegRow("Letters", layout.sub, LetterLayout.entries.map { it.title }, layout.ordinal, focusRequester = first, onFocus = top) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
+    SegRow("Letters", layout.sub, LetterLayout.entries.map { it.title }, layout.ordinal, focusRequester = first, end = ListEnd.First) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
     InfoRow("Keys", "Symbols with R1, emoji with \u263A on the symbols, edit tools with Select. Number fields get a number pad.")
     InfoRow("Accents", "Hold ${a.look.letter(Pad.CONFIRM)} on a letter, or touch and hold it, for ä, ö, ü, ß, é and more.")
     Group("Typing")
@@ -555,12 +577,12 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester, top: () -> Uni
     ToggleRow(
         "Clipboard history",
         "The last three things you copy, beside the edit tools. Kept in memory on this device for an hour, never from password fields",
-        pr.clipHistory,
+        pr.clipHistory, end = ListEnd.Last,
     ) { pr.clipHistory = it; a.refresh() }
 }
 
 @Composable
-private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+private fun ControllerTab(a: SettingsActivity, first: FocusRequester) {
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
@@ -572,7 +594,7 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () ->
     val silent = status == HearthTheme.Status.FOUND && pr.hearthConfirm.isEmpty()
     val locked = follow && !missing && !silent
     Group("Buttons")
-    ActionRow("Confirm button", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", first, top, enabled = !locked) { a.openFromSettings(SetupStep.CONFIRM) }
+    ActionRow("Confirm button", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", first, locked = locked, end = ListEnd.First) { a.openFromSettings(SetupStep.CONFIRM) }
     SegRow("Letter on your confirm button", "For the hints and the tour", listOf("A", "B"), if (l.letter(Pad.CONFIRM) == "A") 0 else 1) { a.chooseLetter(if (it == 0) "A" else "B") }
     ToggleRow("Hold ${l.letter(Pad.X)} to keep deleting", null, pr.holdXRepeat) { pr.holdXRepeat = it; a.refresh() }
     Group("Moving")
@@ -580,7 +602,7 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () ->
     ToggleRow("L2 and R2 move the cursor", "One letter at a time", pr.triggersCursor) { pr.triggersCursor = it; a.refresh() }
     ToggleRow("Speed up while holding", "Holding the D-pad or the stick moves faster and faster. Off: always the same speed", pr.speedUp) { pr.speedUp = it; a.refresh() }
     ToggleRow("Wrap round at the top and bottom", "Up from the top row goes to the bottom one", pr.wrapRows) { pr.wrapRows = it; a.refresh() }
-    ToggleRow("Start on the last key used", "Otherwise the focus starts on G", pr.startLastKey) {
+    ToggleRow("Start on the last key used", "Otherwise the focus starts on G", pr.startLastKey, end = ListEnd.Last) {
         pr.startLastKey = it
         if (!it) pr.lastKey = ""
         a.refresh()
@@ -588,11 +610,11 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester, top: () ->
 }
 
 @Composable
-private fun AboutTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit) {
+private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
     Group("About")
-    InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", first, top)
+    InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", first, end = ListEnd.First)
     val licences = remember { FocusRequester() }
     ActionRow("Licences", "The full licence text and notices", licences) { a.licences = true }
     // when the pop-up closes, the focus goes back to its row
@@ -606,5 +628,5 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester, top: () -> Unit
         "Ember has no internet access and keeps nothing you type. Clipboard history, if you turn it on, stays in memory for an hour. Recent emoji are kept on this device, never text.",
     )
     Group("Android")
-    ActionRow("Android keyboard list", "Turn keyboards on or off") { a.openKeyboardSettings() }
+    ActionRow("Android keyboard list", "Turn keyboards on or off", end = ListEnd.Last) { a.openKeyboardSettings() }
 }

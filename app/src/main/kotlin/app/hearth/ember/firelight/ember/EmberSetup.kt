@@ -56,31 +56,39 @@ fun EmberSetupFrame(
     text: String? = null,
     /** What stands beside the words on a wide screen (the handheld drawing), or above them on an upright one. */
     picture: (@Composable (Modifier) -> Unit)? = null,
+    /** False for a part opened from the settings: no panel at the left (it would hold nothing but the logo). */
+    panel: Boolean = true,
+    /** The buttons beside the title instead of under the step, so they stay in view while the keyboard is open (Try it). */
+    buttonsBeside: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
     buttons: @Composable RowScope.() -> Unit = {},
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val roomy = maxHeight >= 600.dp
-        val panel: Dp = minOf(FireSetupSpec.PANEL_WIDTH, maxWidth * 0.3f)
+        // Hearth's own size: 236 wide, the logo 124
+        val panelWidth: Dp = minOf(236.dp, maxWidth * 0.3f)
         val words: @Composable ColumnScope.() -> Unit = {
             if (steps.isNotEmpty()) BasicText("STEP ${step + 1} OF ${steps.size}", style = fireCaps(pal.accent))
-            BasicText(title, style = fireTitle(if (roomy) 34.sp else 28.sp, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (buttonsBeside) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicText(title, Modifier.weight(1f), style = fireTitle(28.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                buttons()
+            } else BasicText(title, style = fireTitle(if (roomy) 34.sp else 28.sp, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (text != null) BasicText(text, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 22.sp))
         }
         if (wide) Row(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.padding(start = FireSpec.EDGE, top = FireSpec.EDGE, bottom = FireSpec.EDGE).width(panel).fillMaxHeight()
+            if (panel) Column(
+                Modifier.padding(start = FireSpec.EDGE, top = FireSpec.EDGE, bottom = FireSpec.EDGE).width(panelWidth).fillMaxHeight()
                     .fireGlass(pal, RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FireMark(FireApp.Ember, pal, if (roomy) FireSetupSpec.LOGO else 84.dp)
+                FireMark(FireApp.Ember, pal, 124.dp)
                 if (steps.isNotEmpty()) StepList(steps, step, pal)
             }
             Column(
                 Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
-                    .padding(start = if (roomy) 56.dp else 32.dp, end = if (roomy) 56.dp else 28.dp, top = if (roomy) 56.dp else 22.dp, bottom = 16.dp),
+                    .padding(start = if (!panel) 28.dp else if (roomy) 56.dp else 32.dp, end = if (roomy) 56.dp else 28.dp, top = if (!panel) 12.dp else if (roomy) 56.dp else 22.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (picture != null) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -93,11 +101,11 @@ fun EmberSetupFrame(
                 } else {
                     words()
                     Column(Modifier.widthIn(max = 640.dp).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-                    Buttons(buttons)
+                    if (!buttonsBeside) Buttons(buttons)
                 }
             }
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (panel) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FireMark(FireApp.Ember, pal, 40.dp, label = null)
                 if (steps.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     steps.indices.forEach { i -> FireEmberDot(i <= step, pal, size = if (i == step) 10.dp else 8.dp, strong = i == step) }
@@ -106,7 +114,7 @@ fun EmberSetupFrame(
             picture?.invoke(Modifier.fillMaxWidth())
             words()
             content()
-            Buttons(buttons)
+            if (!buttonsBeside) Buttons(buttons)
         }
     }
 }
