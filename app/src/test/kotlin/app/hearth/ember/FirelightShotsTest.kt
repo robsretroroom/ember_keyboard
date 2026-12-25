@@ -177,6 +177,8 @@ class FirelightShotsTest {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
         val saved = android.os.Bundle().apply { putInt("step", -1); state() }
+        // drawn as with a controller (not in touch mode), so the focused item shows: Compose's clickables take focus only then
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java)
             .create(saved).start().postCreate(saved).resume().visible().get()
         // what is measured after the first frame (the tour's lit element) changes state: let Compose apply it and draw again
