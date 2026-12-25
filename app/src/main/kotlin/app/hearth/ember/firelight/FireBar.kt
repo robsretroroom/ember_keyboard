@@ -116,6 +116,26 @@ fun Modifier.fireBarFade(): Modifier = this.drawWithContent {
     canvas.restore()
 }
 
+/** For a list that scrolls up and down inside a panel: [fireSideFade] turned on its side. [top] and [bottom] run from 0 to 1. */
+fun Modifier.fireEdgeFade(top: () -> Float, bottom: () -> Float, reach: Dp = 24.dp): Modifier = this.drawWithContent {
+    val a = top()
+    val b = bottom()
+    if (a <= 0f && b <= 0f) { drawContent(); return@drawWithContent }
+    val h = reach.toPx()
+    val canvas = drawContext.canvas
+    canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
+    drawContent()
+    if (a > 0f) drawRect(
+        Brush.verticalGradient(0f to Color.Black.copy(alpha = 1f - a), 1f to Color.Black, startY = 0f, endY = h),
+        size = Size(size.width, h), blendMode = BlendMode.DstIn,
+    )
+    if (b > 0f) drawRect(
+        Brush.verticalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = 1f - b), startY = size.height - h, endY = size.height),
+        topLeft = Offset(0f, size.height - h), size = Size(size.width, h), blendMode = BlendMode.DstIn,
+    )
+    canvas.restore()
+}
+
 /**
  * For a row that scrolls sideways inside a fixed width, such as a tab bar: its content fades out over [reach] at each end
  * that continues. [start] and [end] run from 0 (nothing more there) to 1. Put it after the row's own background and

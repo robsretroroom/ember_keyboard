@@ -67,18 +67,27 @@ fun FireSettingsPage(
     barLeft: @Composable RowScope.() -> Unit = {},
     hints: List<FireHint> = listOf(FireHint("A", "Select"), FireHint("B", "Back"), FireHint("L1/R1", "Page")),
     tabModifier: (Int) -> Modifier = { Modifier },
-    /** The back button at the left of the header, for a finger. */
+    /** The back button at the left of the header: a focus stop as in Hearth; the app puts its focus handling in
+     *  [backModifier] and passes [backFocused]. */
     onBack: (() -> Unit)? = null,
+    backFocused: Boolean = false,
+    backModifier: Modifier = Modifier,
+    /** The list's scroll position, so the app can scroll it to its ends ([FireScrollEnds]). */
+    listState: ScrollState = rememberScrollState(),
+    /** Taps on the L1 and R1 badges beside the tabs. */
+    onL1: (() -> Unit)? = null,
+    onR1: (() -> Unit)? = null,
     /** The panel at the right, usually a FireAboutPanel; null on narrow screens. */
     about: (@Composable () -> Unit)?,
     rows: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader(side = side, right = { headerRight() }) { FireScreenTitle(pageName, pal, sub = "Settings", onBack = onBack, animate = animate) }
-        FireTabs(tabs, activeTab, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, animate = animate, tabModifier = tabModifier)
+        FireHeader(side = side, right = { headerRight() }) { FireScreenTitle(pageName, pal, sub = "Settings", onBack = onBack, backFocused = backFocused, backModifier = backModifier, animate = animate) }
+        FireTabs(tabs, activeTab, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, animate = animate, tabModifier = tabModifier, onL1 = onL1, onR1 = onR1)
         Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             Column(
-                Modifier.weight(1f).fillMaxHeight().fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(8.dp).verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxHeight().fireGlass(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(8.dp)
+                    .fireListFade(listState).verticalScroll(listState),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 content = rows,
             )
@@ -87,6 +96,16 @@ fun FireSettingsPage(
         FireBottomBar(pal, hints, side = side, left = barLeft)
     }
 }
+
+/**
+ * The soft ends of a list that scrolls inside a panel: where more of it lies above or below, its edge fades out over
+ * [reach] instead of being cut hard. At the very top or bottom nothing fades.
+ */
+fun Modifier.fireListFade(state: ScrollState, reach: Dp = 24.dp): Modifier = this.fireEdgeFade(
+    top = { (state.value / reach.value).coerceIn(0f, 1f) },
+    bottom = { ((state.maxValue - state.value) / reach.value).coerceIn(0f, 1f) },
+    reach = reach,
+)
 
 /** A group's name above its rows, in small capitals. */
 @Composable

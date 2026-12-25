@@ -100,16 +100,20 @@ fun FireSettingsHome(
     cardModifier: (Int) -> Modifier = { Modifier },
     onCard: ((Int) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
+    backFocused: Boolean = false,
+    backModifier: Modifier = Modifier,
+    /** The grid's scroll position, so the app can keep a focused card in view or scroll to the ends. */
+    gridState: androidx.compose.foundation.ScrollState? = null,
     /** The shared three, with the app's own lines under their titles where the kit's don't fit it. */
     shared: List<FireCardSpec> = FireSettingsBottomRow,
 ) {
     val cards = topRow + shared
     Column(modifier.fillMaxSize()) {
-        FireHeader(right = { headerRight() }) { FireScreenTitle("Settings", pal, onBack = onBack, animate = animate) }
+        FireHeader(right = { headerRight() }) { FireScreenTitle("Settings", pal, onBack = onBack, backFocused = backFocused, backModifier = backModifier, animate = animate) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val columns = if (maxWidth >= FireSettingsHomeSpec.WIDE) 3 else 2
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp).padding(top = FireSpec.EDGE, bottom = FireSpec.EDGE),
+                Modifier.fillMaxSize().verticalScroll(gridState ?: rememberScrollState()).padding(horizontal = 28.dp).padding(top = FireSpec.EDGE, bottom = FireSpec.EDGE),
                 verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
                 cards.chunked(columns).forEachIndexed { r, row ->

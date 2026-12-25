@@ -361,7 +361,9 @@ settings.
   grid that scrolls, every card in it, the app's own first: three in a row from 800 wide, else two, each 138 high
   (`FireSettingsHome`). The shared three keep their titles everywhere; an app whose pages hold other things gives them
   its own lines (`FireSettingsHome(shared = …)`, the same list to `fireSettingsTabs`). The licences page has the same
-  header as the settings pages (`FireLicences`).
+  header as the settings pages (`FireLicences`). The app keeps its own focus and scrolling in the kit's settings parts: the back button's
+  focus (`backFocused`, `backModifier`), the list's scroll position (`listState`, for `FireScrollEnds`), taps on the L1
+  and R1 badges (`onL1`, `onR1`); a list in a panel fades at an end where more of it lies (`fireListFade`).
 - **An app the kit doesn't know yet** (Skewer, until its logo is merged into the kit) passes its own logo where the kit
   would draw one: `FireStarting(mark)`, `FireSetupFrame(mark)`, which gets the flame size of the step, and
   `FireCardSpec(logo)`. Where the "About this setting" panel is
@@ -369,7 +371,8 @@ settings.
   vibration and animations are always under Look and sound.
 - **Setup:** one frame in every app: a glass panel on the left with the logo, which grows with each step (Hearth's,
   Cauldron's and Wildfire's flame; Ember's two sparks fly off one after the other), and
-  the steps as embers; on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
+  the steps as embers, at Hearth's sizes (panel 236, logo 124, title 28, text 16, the words in the middle; `compact`
+  on a narrow screen); on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
   row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words. A step
   that can be skipped says "Skip" until all its tasks are done, then "Next" (`fireSetupNext`).
 - **Tasks inside a setup step** (keys, firmware, a folder: `FireOptionCard` with `task`) are coals until they are done,

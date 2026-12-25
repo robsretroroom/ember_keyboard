@@ -130,9 +130,12 @@ fun FireTabs(
     keys: Boolean = true,
     animate: Boolean = true,
     tabModifier: (Int) -> Modifier = { Modifier },
+    /** What a tap on the L1 and R1 badges does (the same as the buttons); they never take the controller's focus. */
+    onL1: (() -> Unit)? = null,
+    onR1: (() -> Unit)? = null,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (keys) FireHintKey("L1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
+        if (keys) FireTabKey("L1", pal, onL1)
         Row(
             Modifier.height(46.dp).fireGlass(pal, RoundedCornerShape(50)).padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -162,7 +165,7 @@ fun FireTabs(
                 }
             }
         }
-        if (keys) FireHintKey("R1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
+        if (keys) FireTabKey("R1", pal, onR1)
     }
 }
 
