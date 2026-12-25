@@ -26,7 +26,9 @@ class SettingsActivity : ComponentActivity() {
 
     /** Goes up whenever something outside Compose may have changed (Android's keyboard list, Hearth's answer). */
     var tick by mutableIntStateOf(0)
+    /** The settings page last opened (0 to 5, as the cards), and whether it is open or the cards are shown. */
     var tab by mutableIntStateOf(0)
+    var detail by mutableStateOf(false)
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), false, false))
 
     /** The page of the setup, or null for the settings. */
@@ -63,6 +65,7 @@ class SettingsActivity : ComponentActivity() {
             trail = savedInstanceState.getIntArray("trail").orEmpty().toList().mapNotNull { SetupStep.entries.getOrNull(it) }
             fromSettings = savedInstanceState.getBoolean("fromSettings")
             tab = savedInstanceState.getInt("tab")
+            detail = savedInstanceState.getBoolean("detail")
         } else if (!prefs.setupDone) step = SetupStep.WELCOME
         HearthTheme.addListener(hearthChanged)
         refresh()
@@ -77,6 +80,7 @@ class SettingsActivity : ComponentActivity() {
         outState.putIntArray("trail", trail.map { it.ordinal }.toIntArray())
         outState.putBoolean("fromSettings", fromSettings)
         outState.putInt("tab", tab)
+        outState.putBoolean("detail", detail)
     }
 
     override fun onResume() {
@@ -267,8 +271,10 @@ class SettingsActivity : ComponentActivity() {
             }
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> {
                 if (now == null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    // on a page they switch pages; on the cards they open the page that was open last
                     val d = if (code == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1
-                    tab = (tab + d + TABS.size) % TABS.size
+                    if (detail) tab = (tab + d + PAGES) % PAGES
+                    detail = true
                 }
                 return true
             }
@@ -300,6 +306,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     companion object {
-        val TABS = listOf("Look", "Typing", "Controller", "Sound & feel", "About")
+        /** The settings pages: Typing, Try it, Hearth, Look and sound, Controls, System. */
+        const val PAGES = 6
     }
 }

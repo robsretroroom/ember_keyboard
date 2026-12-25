@@ -128,4 +128,34 @@ class FirelightShotsTest {
     }
 
     @Test fun realSettings() = real("real_settings", app.hearth.ember.SettingsActivity::class.java)
+
+    /**
+     * Ember's own settings screen in a state: [prefs] is set before the screen opens (the setup counts as done unless it
+     * says otherwise), [then] runs on the open screen. Fixed data, and six seconds of waiting, so the picture stays the same.
+     */
+    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, then: (app.hearth.ember.SettingsActivity) -> Unit = {}) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        app.hearth.ember.Prefs(app).apply { setupDone = true; prefs(this) }
+        val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java).setup().get()
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        looper.idleFor(java.time.Duration.ofSeconds(1))
+        then(a)
+        looper.idleFor(java.time.Duration.ofSeconds(6))
+        a.window.decorView.captureRoboImage("build/screens/$name.png")
+    }
+
+    // the settings: the cards, and each page behind them
+    @Test fun realSettingsHome() = realEmber("real_settings_home")
+    @Test fun realSetTyping() = realEmber("real_set_typing") { it.tab = 0; it.detail = true }
+    @Test fun realSetTry() = realEmber("real_set_try") { it.tab = 1; it.detail = true }
+    @Test fun realSetHearth() = realEmber("real_set_hearth") { it.tab = 2; it.detail = true }
+    @Test fun realSetLook() = realEmber("real_set_look") { it.tab = 3; it.detail = true }
+    @Test fun realSetControls() = realEmber("real_set_controls") { it.tab = 4; it.detail = true }
+    @Test fun realSetSystem() = realEmber("real_set_system") { it.tab = 5; it.detail = true }
+
+    // the same on a handheld's own screen (Retroid Pocket G2, about 830 by 467), where Ember is really used
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSettingsHomeHandheld() = realEmber("real_settings_home_handheld")
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookHandheld() = realEmber("real_set_look_handheld") { it.tab = 3; it.detail = true }
 }
