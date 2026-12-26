@@ -111,8 +111,8 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
                     SetupStep.HEARTH -> FollowHearth(a)
                     SetupStep.CONFIRM -> ConfirmButton(a)
                     SetupStep.LETTER -> ButtonLetter(a)
-                    SetupStep.TOUR_TYPE -> Tour(a, 1, "Move and type", typeTour(a.look), wide, side)
-                    SetupStep.TOUR_SHORTCUTS -> Tour(a, 2, "More buttons, less moving", shortcutTour, wide, side)
+                    SetupStep.TOUR_TYPE -> Tour(a, 1, "Move and type", "The D-pad or the left stick moves between keys; hold to go faster.", typeTour(a.look), wide, side)
+                    SetupStep.TOUR_SHORTCUTS -> Tour(a, 2, "More buttons, less moving", "Shoulder buttons and Start do the common jobs, so you rarely walk to a key.", shortcutTour, wide, side)
                     SetupStep.TOUR_EDIT -> EditTour(a, wide, side)
                     SetupStep.TRY -> TryIt(a, wide)
                     SetupStep.READY -> Ready(a)
@@ -155,8 +155,12 @@ private fun Frame(
         FireSetupFrame(
             FireApp.Ember, fp, SETUP_STEPS, index, title, text = text, compact = maxWidth < 600.dp, flame = flame, hints = setupHints(a, step),
             content = {
-                picture?.invoke(Modifier.width(300.dp))
-                content()
+                // as Hearth does: the step's choices scroll when they don't fit, and the words above them stay
+                // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    picture?.invoke(Modifier.width(300.dp))
+                    content()
+                }
             },
             buttons = buttons,
         )
@@ -186,6 +190,8 @@ private fun setupHints(a: SettingsActivity, step: SetupStep): List<FireHint> {
         // here A and B are both answers: pressing one is the answer
         SetupStep.CONFIRM -> listOf(FireHint("A/B", "Press the one you use", 0))
         in TOUR -> listOf(FireHint(ok, "Next", 0), back, FireHint("Start", "Skip tour", 0) { a.skipTour() })
+        // as Hearth's setup: the first step has only A Select, B Back comes from the second step on
+        SetupStep.WELCOME -> listOf(FireHint(ok, "Select", 0))
         else -> listOf(FireHint(ok, "Select", 0), back)
     }
 }
@@ -395,7 +401,7 @@ private fun Modifier.litBox(l: Lit) = onGloballyPositioned { l.box = it.boundsIn
 private fun Modifier.litItem(l: Lit) = onGloballyPositioned { l.item = it.boundsInRoot() }
 
 @Composable
-private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wide: Boolean, side: Dp) {
+private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page: TourPage, wide: Boolean, side: Dp) {
     val first = rememberFirst()
     val fp = LocalFire.current
     // between the first two pages the handheld tilts towards you, so the shoulder buttons come into view; the labels follow once it stands still
@@ -419,7 +425,10 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wid
     val lit = remember { Lit() }
     var cardH by remember { mutableStateOf(0) }
     val density = LocalDensity.current
-    Box(Modifier.fillMaxSize().litBox(lit)) {
+    BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
+        // the kit's 400-wide card where there is room for it and the large picture under it (about 190 + 272 with the
+        // labels); on a short screen, as the G2, the card in one row across the top (title, Skip tour, Next)
+        val roomy = maxHeight >= 500.dp
         // what the page explains: the handheld with its labels, lit by the veil; the card stands above it
         Column(Modifier.fillMaxSize().padding(start = side, end = side, top = with(density) { cardH.toDp() } + 12.dp + FireSpec.EDGE, bottom = FireSpec.EDGE)) {
             if (wide) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -439,7 +448,9 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wid
             }
         }
         FireTourVeil(fp, lit.rect, 18.dp)
-        EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
+        if (roomy) FireTourCard(title, text, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
+            TourButtons(a, "Next", first)
+        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
             TourButtons(a, "Next", first)
         }
     }
