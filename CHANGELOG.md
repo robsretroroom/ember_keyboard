@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-rc6
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- Only the item with the focus is cream now (dark brown on Light). Main buttons such as Next, Done and Close are in your accent colour until they have the focus.
+- The middle of the flame in the logo is a real hole, and the Hearth logo on the Hearth card has the colour of the icons beside it.
+- Fixed: after uninstalling Ember and installing it again, the setup and the tour were skipped, because Android's backup brought the old settings back. Ember no longer takes part in Android's backup, so what it saves stays on your device and every new install starts with the setup.
+
 ## 0.3.0-rc5
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
