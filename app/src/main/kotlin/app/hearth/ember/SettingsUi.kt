@@ -58,7 +58,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -217,8 +216,8 @@ fun RowText(title: String, desc: String?, modifier: Modifier = Modifier) {
 val LocalAbout = androidx.compose.runtime.staticCompositionLocalOf<((String, String?) -> Unit)?> { null }
 
 /**
- * How many rows with the focus A does nothing on (0 or 1). While there is one, "A Select" is not in the hint bar: a hint
- * is only there while its button does something (docs/FIRELIGHT.md, "Screen layout").
+ * How many rows with the focus A does nothing on (0 or 1), [SettingsActivity.deadRows]. While there is one, "A Select" is
+ * not in the hint bar and A is silent: a hint is only there while its button does something (docs/FIRELIGHT.md, "Screen layout").
  */
 val LocalDeadRows = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableIntState?> { null }
 
@@ -406,12 +405,11 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
     var about by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val go = { d: Int -> a.parkFocus(); a.tab = (page + d + settingsCards.size) % settingsCards.size }
     val scroll = remember { ScrollState(0) }
-    val deadRows = remember { mutableIntStateOf(0) }
     val own = EmberSettingsCards.size
     FireSettingsPage(
         FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp,
         side = side, animate = LocalAnim.current,
-        hints = settingsHints(a, if (deadRows.intValue == 0) "Select" else null) { go(1) },
+        hints = settingsHints(a, if (a.deadRows.intValue == 0) "Select" else null) { go(1) },
         tabModifier = { t ->
             val target = if (t < own) t else t - 1
             Modifier.pointerInput(target) { detectTapGestures { a.parkFocus(); a.tab = target } }
@@ -423,7 +421,7 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
             FireAboutPanel(now?.first ?: settingsCards[page].title, now?.second ?: settingsCards[page].sub, fp, Modifier.width(244.dp))
         }) else null,
     ) {
-        CompositionLocalProvider(LocalAbout provides if (wide) ({ t, d -> about = t to d }) else null, LocalPageScroll provides scroll, LocalDeadRows provides deadRows) {
+        CompositionLocalProvider(LocalAbout provides if (wide) ({ t, d -> about = t to d }) else null, LocalPageScroll provides scroll, LocalDeadRows provides a.deadRows) {
             when (page) {
                 0 -> TypingTab(a, first)
                 1 -> TryTab(a, first)

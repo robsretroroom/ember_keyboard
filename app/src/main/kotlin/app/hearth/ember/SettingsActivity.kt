@@ -79,6 +79,9 @@ class SettingsActivity : ComponentActivity() {
     /** Goes up with each button press in the pop-up, so its Close button takes the focus back after a touch. */
     var licencesPress by mutableIntStateOf(0)
 
+    /** 1 while the focused settings row is one A does nothing on (locked by Hearth, or plain information), see LocalDeadRows. */
+    val deadRows = mutableIntStateOf(0)
+
     val imeId: String get() = ComponentName(this, EmberIme::class.java).flattenToShortString()
 
     fun enabled(): Boolean = (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).enabledInputMethodList.any { it.id == imeId }
@@ -344,7 +347,8 @@ class SettingsActivity : ComponentActivity() {
         }
         // the confirm button acts like the centre of the D-pad, which every focused control understands
         if (code == confirm) {
-            if (press) sound(FireSound.Select)
+            // silent on a row where it does nothing
+            if (press && deadRows.intValue == 0) sound(FireSound.Select)
             return super.dispatchKeyEvent(
                 KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source),
             )
