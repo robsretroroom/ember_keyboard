@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,8 +35,11 @@ import androidx.compose.ui.unit.sp
 // what they do and their focus stay each app's own. Hints: A Select, B Back, Start Next.
 
 object FireSetupSpec {
-    val PANEL_WIDTH = 300.dp
-    val LOGO = 150.dp
+    // Hearth's own setup: a 236 wide panel, a 124 logo, the title 28 and the text 16, the words in the middle
+    val PANEL_WIDTH = 236.dp
+    val LOGO = 124.dp
+    /** The logo on a narrow screen, above the first step's title. */
+    val LOGO_COMPACT = 64.dp
     /** The flame at the first step; it grows to full size at the last. */
     const val FLAME_START = 0.32f
 }
@@ -53,24 +57,32 @@ fun FireSetupFrame(
     title: String,
     modifier: Modifier = Modifier,
     text: String? = null,
+    /** A narrow screen (a phone held upright, 4:3), as Hearth's compactScreen: no panel at the left, less room beside the
+     *  words, and the logo small ([FireSetupSpec.LOGO_COMPACT]) above the title of the first step only. */
+    compact: Boolean = false,
     /** The flame size; the app may animate it between steps (with animations on). */
     flame: Float = fireSetupFlame(step, steps.size),
     hints: List<FireHint> = listOf(FireHint("A", "Select"), FireHint("B", "Back"), FireHint("Start", "Next")),
+    /** The logo of an app the kit doesn't know (Skewer's own), grown by the flame size it is given. It fills the box it
+     *  is drawn in: [FireSetupSpec.LOGO] in the panel, [FireSetupSpec.LOGO_COMPACT] on a narrow screen. Null draws
+     *  [app]'s from the kit. */
+    mark: (@Composable (flame: Float) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
     buttons: @Composable RowScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
         Row(Modifier.weight(1f)) {
-            Column(
+            if (!compact) Column(
                 Modifier
                     .padding(start = FireSpec.EDGE, top = FireSpec.EDGE, bottom = FireSpec.EDGE)
                     .width(FireSetupSpec.PANEL_WIDTH)
                     .fillMaxHeight()
                     .fireGlass(pal, RoundedCornerShape(24.dp)),
-                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FireMark(app, pal, FireSetupSpec.LOGO, flame = flame)
+                if (mark != null) Box(Modifier.size(FireSetupSpec.LOGO), contentAlignment = Alignment.Center) { mark(flame) }
+                else FireMark(app, pal, FireSetupSpec.LOGO, flame = flame)
                 Column {
                     steps.forEachIndexed { i, s ->
                         Row(Modifier.height(22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -87,12 +99,20 @@ fun FireSetupFrame(
                     }
                 }
             }
-            Column(Modifier.weight(1f).widthIn(max = 760.dp).padding(start = 56.dp, end = 56.dp, top = 56.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().widthIn(max = 760.dp).padding(horizontal = if (compact) 24.dp else 40.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
                 BasicText("STEP ${step + 1} OF ${steps.size}", style = fireCaps(pal.accent))
-                BasicText(title, style = fireTitle(40.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (text != null) BasicText(text, Modifier.padding(bottom = 14.dp), style = fireText(FireType.ROW, pal.sub, FontWeight.Normal).copy(lineHeight = 25.6.sp))
+                // without the panel: the logo small, above the title of the first step only (Hearth's own setup)
+                if (compact && step == 0) {
+                    if (mark != null) Box(Modifier.size(FireSetupSpec.LOGO_COMPACT), contentAlignment = Alignment.Center) { mark(flame) }
+                    else FireMark(app, pal, FireSetupSpec.LOGO_COMPACT, flame = flame)
+                }
+                BasicText(title, style = fireTitle(28.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (text != null) BasicText(text, Modifier.padding(top = 2.dp, bottom = 10.dp), style = fireText(16.sp, pal.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
                 content()
-                Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
             }
         }
         FireBottomBar(pal, hints)

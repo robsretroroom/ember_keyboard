@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +83,26 @@ fun FireBrand(app: FireApp, title: String, pal: FirePal, modifier: Modifier = Mo
 }
 
 /**
+ * A screen's title as Hearth draws it on its own screens (Settings and its pages): a round back button (44), the title
+ * in the serif, and [sub] beside it, quieter and on its baseline ("Settings" beside a page's name). Without [onBack] no
+ * button. As in Hearth the button is a focus stop like the header's other buttons: the app puts its focus handling in
+ * [backModifier] and passes [backFocused]; B goes back too.
+ */
+@Composable
+fun FireScreenTitle(title: String, pal: FirePal, modifier: Modifier = Modifier, sub: String? = null, onBack: (() -> Unit)? = null, backFocused: Boolean = false, backModifier: Modifier = Modifier, animate: Boolean = true) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            FireIconButton(FireIcons.back, "Back", pal, focused = backFocused, backModifier, animate = animate, onTap = onBack)
+            Spacer(Modifier.width(12.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
+            BasicText(title, style = fireTitle(FireType.SCREEN_TITLE, pal.text), maxLines = 1)
+            if (sub != null) BasicText(sub, Modifier.padding(bottom = 5.dp), style = fireText(FireType.BODY, pal.sub), maxLines = 1)
+        }
+    }
+}
+
+/**
  * The clock and the battery at the right of the header. [time] is already formatted the phone's way (12 or 24 hours:
  * android.text.format.DateFormat.getTimeFormat); [battery] in percent, or null on a device without one.
  */
@@ -110,11 +132,30 @@ fun FireTabs(
     keys: Boolean = true,
     animate: Boolean = true,
     tabModifier: (Int) -> Modifier = { Modifier },
+    /** What a tap on the L1 and R1 badges does (the same as the buttons); they never take the controller's focus. */
+    onL1: (() -> Unit)? = null,
+    onR1: (() -> Unit)? = null,
+    /** True where the row may be wider than its room (Settings with many pages). Not inside a row that already scrolls
+     *  sideways (Hearth's own settings wrap it in one): two scrolling rows inside each other don't work. */
+    scrolls: Boolean = false,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (keys) FireHintKey("L1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
+        if (keys) FireTabKey("L1", pal, onL1)
+        // more tabs than fit (Settings with many pages): the row scrolls, keeps the shown tab in view, and an end where
+        // more tabs lie fades out, as Hearth's platform tabs do
+        val scroll = rememberScrollState()
+        LaunchedEffect(active, scroll.maxValue) {
+            if (scroll.maxValue in 1 until Int.MAX_VALUE && tabs.size > 1) {
+                val to = scroll.maxValue * active / (tabs.size - 1)
+                if (animate) scroll.animateScrollTo(to) else scroll.scrollTo(to)
+            }
+        }
+        val soft = with(LocalDensity.current) { 12.dp.toPx() }
         Row(
-            Modifier.height(46.dp).fireGlass(pal, RoundedCornerShape(50)).padding(horizontal = 5.dp),
+            (if (scrolls) Modifier.weight(1f, fill = false)
+                .fireSideFade({ (scroll.value / soft).coerceIn(0f, 1f) }, { ((scroll.maxValue - scroll.value) / soft).coerceIn(0f, 1f) })
+                .clip(RoundedCornerShape(50)).horizontalScroll(scroll) else Modifier)
+                .height(46.dp).fireGlass(pal, RoundedCornerShape(50)).padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -142,7 +183,7 @@ fun FireTabs(
                 }
             }
         }
-        if (keys) FireHintKey("R1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT)
+        if (keys) FireTabKey("R1", pal, onR1)
     }
 }
 

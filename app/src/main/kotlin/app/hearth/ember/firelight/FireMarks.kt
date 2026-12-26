@@ -34,8 +34,9 @@ enum class FireApp { Hearth, Cauldron, Ember, Wildfire }
 fun FirePal.markOnFocus(): FirePal = copy(mark = onFocus, markDim = onFocusSub, markCut = focusFill)
 
 /**
- * The logo of [app], [size] wide and high. [flame] scales the flame of Hearth's and Cauldron's logos from 0 (cold) to 1
- * (the logo); setup grows it step by step. [label] is read by screen readers; null when the name stands beside it.
+ * The logo of [app], [size] wide and high. [flame] grows the logo in the setup, from 0 (cold) to 1: the flame of Hearth's,
+ * Cauldron's and Wildfire's logos (Wildfire's three embers fly off at the end), and the two sparks of Ember's, one after
+ * the other. 1 is the whole logo; setup grows it step by step. [label] is read by screen readers; null when the name stands beside it.
  */
 @Composable
 fun FireMark(app: FireApp, pal: FirePal, size: Dp, modifier: Modifier = Modifier, flame: Float = 1f, label: String? = app.name) {
@@ -43,8 +44,8 @@ fun FireMark(app: FireApp, pal: FirePal, size: Dp, modifier: Modifier = Modifier
         when (app) {
             FireApp.Hearth -> grid(48f, 48f, 0f, 0f) { hearth(pal, flame) }
             FireApp.Cauldron -> grid(48f, 48f, 0f, 0f) { cauldron(pal, flame) }
-            FireApp.Ember -> grid(66f, 70f, 18f, 12f) { ember(pal) }
-            FireApp.Wildfire -> grid(44f, 38f, 2f, 6f) { wildfire(pal) }
+            FireApp.Ember -> grid(66f, 70f, 18f, 12f) { ember(pal, flame) }
+            FireApp.Wildfire -> grid(44f, 38f, 2f, 6f) { wildfire(pal, flame) }
         }
     }
 }
@@ -129,18 +130,25 @@ private fun DrawScope.cauldron(pal: FirePal, amount: Float) {
     drawCircle(pal.markDim, 1.1f, Offset(24f, 4f))
 }
 
-private fun DrawScope.ember(pal: FirePal) {
+private fun DrawScope.ember(pal: FirePal, amount: Float) {
     drawPath(coal, pal.mark)
     drawPath(coalHeart, pal.markCut)
-    drawCircle(pal.mark, 5f, Offset(66f, 27f))
-    drawCircle(pal.mark, 3f, Offset(78f, 20f))
+    // in the setup the two sparks fly off one after the other: the big one from about half way, the small one at the end
+    val big = ((amount - 0.45f) / 0.25f).coerceIn(0f, 1f)
+    val small = ((amount - 0.75f) / 0.25f).coerceIn(0f, 1f)
+    if (big > 0f) drawCircle(pal.mark, 5f * big, Offset(66f, 27f))
+    if (small > 0f) drawCircle(pal.mark, 3f * small, Offset(78f, 20f))
 }
 
-private fun DrawScope.wildfire(pal: FirePal) {
-    // the W ridge: two peaks, Hearth's flame rising in the dip between them, three embers flying off
+private fun DrawScope.wildfire(pal: FirePal, amount: Float) {
+    // the W ridge: two peaks, Hearth's flame rising in the dip between them, three embers flying off. In the setup the
+    // flame grows like Hearth's and the embers fly off at the end.
     drawPath(ridge, pal.markDim)
-    flame(pal, 0.95f, -1.5f)
-    drawCircle(pal.mark, 1.1f, Offset(33f, 12.5f))
-    drawCircle(pal.mark, 1.5f, Offset(36.8f, 17f))
-    drawCircle(pal.mark, 1f, Offset(40.5f, 22.5f))
+    flame(pal, 0.95f * amount, -1.5f)
+    val e = ((amount - 0.8f) / 0.2f).coerceIn(0f, 1f)
+    if (e > 0f) {
+        drawCircle(pal.mark, 1.1f * e, Offset(33f, 12.5f))
+        drawCircle(pal.mark, 1.5f * e, Offset(36.8f, 17f))
+        drawCircle(pal.mark, 1f * e, Offset(40.5f, 22.5f))
+    }
 }

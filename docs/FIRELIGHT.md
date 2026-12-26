@@ -335,7 +335,8 @@ settings.
   without details. Below it the name (30, up to two lines), the line when it was last played, the facts two by two and up
   to three lines of the summary. All of it is one group in the middle between the header and the buttons. Covers carry
   their logo already, so the logo only appears when there is no cover, and without a logo the name. Only on a screen too
-  short for the cover and all of the text the cover gets smaller, for every game alike. Near the thumb Play as wide as it
+  short for the cover and all of the text the cover gets smaller, for every game alike. The cover's size follows its shape
+  (`FireGameUpright`'s `aspect`): a square or wide cover is as wide as a tall one, not narrower. Near the thumb Play as wide as it
   gets, the star and the menu, at the same height as in Showcase, so they stay in place when the page opens.
 - **Showcase held upright is the game's page too** (Hearth: `ShowcasePortrait`): below the covers stands all there is about
   the one in the middle (`FireGameWords`): the dots with its number, the name, the line when it was last played, release
@@ -353,12 +354,30 @@ settings.
   shows six as a start: what the app does (Hearth: Library, Artwork, Emulators; Cauldron: Library, Playing, Hearth;
   Ember: Typing, Try it, Hearth; Wildfire: Search and privacy, Sites, Hearth), then the same three in every app: Look
   and sound, Controls, System. Every app gets one card per page (Paul's decision); which pages, and so which cards, ask him before settling them. A card opens
-  its page; L1 and R1 switch pages; B goes from a page back to the cards. Where the "About this setting" panel is
+  its page; L1 and R1 switch pages; B goes from a page back to the cards. The header is Hearth's: a round back button
+  (a focus stop, as Hearth's header buttons), "Settings" on the cards and the page's name with "Settings" beside it on a page (`FireScreenTitle`), and
+  the clock and battery at the right, except in Ember, which keeps Android's status bar. A page's hints say A Select; the cards say A Open. The
+  tabs are all of the app's own pages, a line, then the shared three (`fireSettingsTabs`). The cards stand in Hearth's
+  grid that scrolls, every card in it, the app's own first: three in a row from 800 wide, else two, each 138 high
+  (`FireSettingsHome`). The shared three keep their titles everywhere; an app whose pages hold other things gives them
+  its own lines (`FireSettingsHome(shared = …)`, the same list to `fireSettingsTabs`). The licences page has the same
+  header as the settings pages (`FireLicences`). The app keeps its own focus and scrolling in the kit's settings parts: the back button's
+  focus (`backFocused`, `backModifier`), the list's scroll position (`listState`, for `FireScrollEnds`), taps on the L1
+  and R1 badges (`onL1`, `onR1`); a list in a panel fades at an end where more of it lies (`fireListFade`). Tabs that don't
+  fit scroll, keep the shown one in view and fade at an end where more lie, as Hearth's platform tabs (`FireTabs(scrolls = true)`,
+  which `FireSettingsPage` does itself).
+- **An app the kit doesn't know yet** (Skewer, until its logo is merged into the kit) passes its own logo where the kit
+  would draw one: `FireStarting(mark)`, `FireSetupFrame(mark)`, which gets the flame size of the step, and
+  `FireCardSpec(logo)`. Where the "About this setting" panel is
   shown, a row's second text is one line, and values stay short ("A confirms"), so rows aren't squeezed. Sounds,
   vibration and animations are always under Look and sound.
-- **Setup:** one frame in every app: a glass panel on the left with the logo, whose flame grows with each step, and
-  the steps as embers; on the right "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
-  row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words. A step
+- **Setup:** one frame in every app: a glass panel on the left with the logo, which grows with each step (Hearth's,
+  Cauldron's and Wildfire's flame; Ember's two sparks fly off one after the other), and
+  the steps as embers, at Hearth's sizes (panel 236, logo 124, title 28, text 16, the words in the middle); on the right
+  "STEP n OF m", the title, a sentence, the step (choices as option cards, two per
+  row), then Back and Next under it. B goes back, every step says "Next", only the last button has its own words. On a
+  narrow screen (a phone held upright, 4:3: `compact`) there is no panel, as in Hearth: the logo stands small (64) above
+  the title of the first step only. A step
   that can be skipped says "Skip" until all its tasks are done, then "Next" (`fireSetupNext`).
 - **Tasks inside a setup step** (keys, firmware, a folder: `FireOptionCard` with `task`) are coals until they are done,
   then lit embers. The next one to do has brighter text than the others, never a ring: only the focus has a ring.
@@ -620,8 +639,9 @@ mute them; the app's own sounds setting does.
 - **Sound volume.** Every app that plays sounds has a "Sound volume" slider under its sounds setting, from 0 to 100 %,
   60 % at first (`FireSounds.DEFAULT_VOLUME`), set with `FireSounds.volume`. The volume keys set how loud everything is;
   the slider sets how loud the menu sounds are next to the games and videos, as on a console. At 0 % no sound plays.
-  Cauldron and Wildfire follow Hearth's value while Hearth is installed, as they follow its look; Ember's key sounds use
-  Ember's own slider.
+  Cauldron, Wildfire and Ember follow Hearth's value while Hearth is installed, as they follow its look. Ember has no
+  slider of its own: "Key click sound" turns its key sounds on or off, they play on the media volume like the others, as
+  loud as Hearth's Sound volume, or `FireSounds.DEFAULT_VOLUME` without Hearth.
   - *Handed over:* Hearth's theme provider (`content://<Hearth package>.theme/current`) has the column `soundVolume`, a
     whole number from 0 to 100, 60 at first. `FireSounds.volume = soundVolume / 100f`. `format` stays 1. Without the
     column (an older Hearth), use `FireSounds.DEFAULT_VOLUME`. Changes are announced like the look.
