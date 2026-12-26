@@ -23,9 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -99,22 +97,6 @@ fun EIcon(ic: Ic, color: Color, size: Dp = 20.dp, modifier: Modifier = Modifier)
         scale(this.size.width / 24f, this.size.height / 24f, pivot = Offset.Zero) {
             if (ic == Ic.ShiftOn) drawPath(path, color, style = Fill)
             drawPath(path, color, style = Stroke(width = 2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
-}
-
-/** Ember's logo: a glowing coal with two sparks, on a keycap. */
-@Composable
-fun Logo(size: Dp, modifier: Modifier = Modifier) {
-    val coal = remember { PathParser().parsePathString("M24 66 31 47 52 38 74 46 77 64 58 76 36 76z").toPath() }
-    val core = remember { PathParser().parsePathString("M41 59 46 50 57 47 64 55 56 63z").toPath() }
-    Canvas(modifier.size(size).semantics { contentDescription = "Ember" }) {
-        scale(this.size.width / 100f, this.size.height / 100f, pivot = Offset.Zero) {
-            drawRoundRect(KeyGrey, Offset(8f, 8f), Size(84f, 84f), CornerRadius(22f, 22f))
-            drawPath(coal, Coral)
-            drawPath(core, Amber)
-            drawCircle(Amber, 5f, Offset(66f, 27f))
-            drawCircle(Amber, 3f, Offset(78f, 20f))
         }
     }
 }
