@@ -159,15 +159,8 @@ fun Modifier.holdTap(onClick: () -> Unit): Modifier {
 /** A controller button as Hearth draws it: a round glyph with a soft shadow. */
 @Composable
 fun Glyph(key: String) {
-    val p = LocalPal.current
-    val single = key.length == 1
-    Box(
-        Modifier.height(22.dp).widthIn(min = 22.dp)
-            .shadow(2.dp, RoundedCornerShape(50))
-            .clip(RoundedCornerShape(50)).background(p.btn)
-            .padding(horizontal = if (single) 0.dp else 7.dp),
-        contentAlignment = Alignment.Center,
-    ) { T(key, size = 11.sp, weight = FontWeight.SemiBold, align = TextAlign.Center) }
+    // a button named in words (the tour's labels, the tasks): the kit's hint key, cream with dark letters, as in the bar
+    app.hearth.ember.firelight.FireHintKey(key, app.hearth.ember.firelight.ember.LocalFire.current, size = 22.dp)
 }
 
 /** One hint of the bottom bar: the button, or several as "L1+R1", and what it does. Hints can be tapped too. */

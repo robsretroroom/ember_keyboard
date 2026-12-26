@@ -566,9 +566,8 @@ private fun AccentGlyph(key: String) {
             drawCircle(p.accent, size.width * 0.43f, style = Stroke(2.dp.toPx()))
             drawCircle(p.accent, size.width * 0.23f)
         }
-        else -> Box(Modifier.height(22.dp).widthIn(min = 22.dp).clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = if (key.length == 1) 0.dp else 7.dp), contentAlignment = Alignment.Center) {
-            T(key, size = 11.sp, weight = FontWeight.Bold, color = p.onAccent, maxLines = 1)
-        }
+        // a button's badge is the kit's hint key (cream, dark letters), as in the bar; the D-pad and stick signs stay orange
+        else -> Glyph(key)
     }
 }
 
