@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import app.hearth.ember.firelight.FireSounds
+import app.hearth.ember.firelight.ember.fire
 import app.hearth.ember.firelight.FireSound
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
@@ -174,9 +175,32 @@ class SettingsActivity : ComponentActivity() {
 
     fun refresh() {
         look = resolveLook(prefs)
+        startScreen()
         tick++
         // no step goes on by itself: once Ember is on and is the keyboard, Turn on shows Next
         wasReady = ready()
+    }
+
+    private var startMode: app.hearth.ember.firelight.FireMode? = null
+
+    /**
+     * Android's start screen for the next start, in the theme Ember shows now (Android keeps the choice; before Android 12
+     * it is only the background colour). This window's own background goes with it, so nothing dark flashes before Light.
+     */
+    private fun startScreen() {
+        val pal = look.pal.fire()
+        if (pal.mode == startMode) return
+        startMode = pal.mode
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.bg.toArgb()))
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val theme = when (pal.mode) {
+                app.hearth.ember.firelight.FireMode.Dark -> R.style.Ember
+                app.hearth.ember.firelight.FireMode.Amoled -> R.style.EmberAmoled
+                app.hearth.ember.firelight.FireMode.Light -> R.style.EmberLight
+            }
+            // only how the next start looks: never a reason to fail
+            runCatching { splashScreen.setSplashScreenTheme(theme) }
+        }
     }
 
     /**
