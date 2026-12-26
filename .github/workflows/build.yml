@@ -15,6 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The Firelight kit is shared by Hearth, Cauldron, Ember and Wildfire: this app's copy must match Hearth's.
+      - name: Check the Firelight kit
+        run: bash tools/check-firelight.sh app/src/main/kotlin/app/hearth/ember/firelight
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -53,6 +57,24 @@ jobs:
           name: ember-apk
           path: |
             app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # The Firelight alpha (0.2.9.9): its own app that installs beside the normal one. Only from the firelight-kit
+      # branch, never released: the APKs are on the run's page.
+      - name: Build the Firelight alpha
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle -Pfirelight=true assembleRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        with:
+          name: ember-firelight-alpha
+          path: |
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
@@ -99,3 +121,61 @@ jobs:
           gh release create latest-debug Ember.apk Ember-debug.apk Ember.sha256 \
             --prerelease --target "$GITHUB_SHA" --title "Latest debug build" \
             --notes "Rolling build of the latest commit (${GITHUB_SHA::7}), for testing. It can be unfinished. Use the numbered releases for everyday use. Ember.apk is the optimized build, Ember-debug.apk is slow and only for debugging."
+
+  # The Firelight tests and pictures, beside the build of the alpha instead of after it (as in Hearth).
+  pictures:
+    if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      # The library the tests run on. Its server sometimes refuses the download, so it is kept from one run to the next.
+      - uses: actions/cache/restore@v4
+        id: stored
+        continue-on-error: true
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.13-sdk34
+
+      # The buttons and the D-pad while Ember opens, is open and is let go. Unlike the pictures, a failure here fails the build.
+      - name: Test the controller
+        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberImeHeldTest" --stacktrace
+
+      # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
+      - name: Draw the Firelight pictures
+        continue-on-error: true
+        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --stacktrace
+
+      # Kept only when it is complete: after a refused download there is nothing to keep.
+      - name: Is the test library there
+        id: library
+        run: ls ~/.m2/repository/org/robolectric/android-all-instrumented/*/*.jar && echo "there=yes" >> "$GITHUB_OUTPUT" || true
+
+      - uses: actions/cache/save@v4
+        if: steps.library.outputs.there == 'yes' && steps.stored.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.13-sdk34
+
+      - name: Firelight pictures in the log
+        continue-on-error: true
+        run: for f in app/build/screens/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done; grep -h -A3 "<failure" app/build/test-results/*/*.xml 2>/dev/null | head -60 || true
+
+      # Every picture compared with its saved reference in docs/firelight-pictures: what changed, what is new, what is gone.
+      # A changed picture that was not meant to change means something else moved along. See docs/FIRELIGHT.md.
+      - name: Compare the Firelight pictures
+        continue-on-error: true
+        run: python3 tools/firelight-pictures.py compare app/build/screens docs/firelight-pictures

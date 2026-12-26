@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -64,26 +65,23 @@ fun LicencesPopup(a: SettingsActivity) {
         }
         onDispose { a.licencesScroll = null }
     }
-    BoxWithConstraints(
-        // the dark layer keeps touches away from the settings behind it
-        Modifier.fillMaxSize().background(Color(0xB3000000)).pointerInput(Unit) { detectTapGestures { } }.padding(horizontal = 12.dp, vertical = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        // the full height on a wide screen, a little less on an upright one
-        val tall = if (maxHeight > maxWidth) 0.8f else 1f
-        Column(
-            Modifier.widthIn(max = 644.dp).fillMaxWidth().fillMaxHeight(tall)
-                .shadow(12.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(p.surface)
-                .padding(20.dp),
+    val fp = app.hearth.ember.firelight.ember.LocalFire.current
+    Box(Modifier.fillMaxSize()) {
+        // the dimmed layer keeps touches away from the settings behind it; it is a box of its own, beside the card (see FireScrim)
+        app.hearth.ember.firelight.FireScrim(fp, Modifier.pointerInput(Unit) { detectTapGestures { } })
+        // Firelight's dialog for long texts: 640 wide, the text scrolling inside. Overlays stop above the hint bar (the guide's
+        // first rule): from 12 under the screen's top to 12 above the bar
+        app.hearth.ember.firelight.FireDialogCard(
+            "Licences", fp, Modifier.align(Alignment.Center).padding(top = app.hearth.ember.firelight.FireSpec.EDGE, bottom = app.hearth.ember.firelight.FireSpec.HEADER + app.hearth.ember.firelight.FireSpec.EDGE).fillMaxHeight(),
+            maxWidth = app.hearth.ember.firelight.FireDialogSpec.WIDE, buttonsTop = 16.dp,
+            content = {
+                // the space between two paragraphs is one empty line of the text
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(texts) { T(it, Modifier.fillMaxWidth(), size = 13.sp, color = p.sub, lineHeight = 17.sp) }
+                }
+            },
         ) {
-            T("Licences", size = 22.sp, weight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            // the space between two paragraphs is one empty line of the text
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(texts) { T(it, Modifier.fillMaxWidth(), size = 13.sp, color = p.sub, lineHeight = 16.sp) }
-            }
-            Spacer(Modifier.height(12.dp))
-            Pill("Close", primary = true, focusRequester = close) { a.licences = false }
+            Pill("Close", primary = true, focusRequester = close, back = true) { a.licences = false }
         }
     }
 }

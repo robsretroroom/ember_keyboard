@@ -6,7 +6,7 @@ Ember types anywhere on your handheld: browsers, app stores, sign-in screens, em
 
 So far, Ember has been tested on a Retroid Pocket G2. Please report what works and what does not.
 
-The layout is English QWERTY. Hold a letter for its accents, such as ä, ö, ü, ß, é or ñ. Number and PIN fields get a large number pad. There are no word suggestions.
+The letters are QWERTY (English), QWERTZ (German, with ü, ö and ä on their own keys) or AZERTY (French), chosen in the setup and under Settings › Typing. Hold a letter for its accents, such as ä, ö, ü, ß, é or ñ. Number and PIN fields get a large number pad. The ☺ key on the symbols opens the emoji. There are no word suggestions.
 
 ## Buttons
 
@@ -23,15 +23,31 @@ The layout is English QWERTY. Hold a letter for its accents, such as ä, ö, ü,
 | Select | Edit tools | Back to the letters |
 | Start | Enter, Search, Go or Done (in a form Enter sends it) | Enter, Search, Go or Done |
 
-Holding the D-pad or the stick moves faster the longer you hold it, and the stick moves faster the further you tilt it. Up from the top row goes to the bottom one. Both can be turned off under Controller.
+Holding the D-pad or the stick moves faster the longer you hold it, and the stick moves faster the further you tilt it. Up from the top row goes to the bottom one. Both can be turned off under Controls.
 
 If you confirm with B, the pairs A and B, and X and Y, swap places. The setup asks once, and the hints on the keyboard then show the letters of your device.
 
 The edit tools move the cursor, select text, jump by word, copy, cut, paste, undo and redo, and move between the fields of a form ("‹ Field" and "Field ›").
 
+The emoji come in Unicode's groups, with the ones you used last first. L2 and R2 switch groups, the D-pad moves through them. Ember shows only the emoji your device can draw; nothing is downloaded.
+
+With Clipboard history on (Settings › Typing, off at first), the last three things you copy stand beside the edit tools: move right to reach them, A pastes one, X removes it, B goes back to the tools.
+
+## Sounds
+
+Two switches under Settings › Look and sound:
+
+- **Key click sound** (off at first) gives each key a soft typing sound.
+- **Interface sounds** (on at first) play in Ember's settings, setup and tour when you move, choose, switch pages or go back.
+
+Ember's sounds play at Android's media volume. With Hearth installed, "Follow Hearth's Sound volume" makes them as loud as Hearth's own sounds.
+
 ## Private by design
 
-Ember asks for no internet access, so nothing you type can leave your device. It keeps no history and learns nothing from what you type.
+Ember asks for no internet access, so nothing you type can leave your device. It keeps nothing you type and learns nothing from it.
+
+- Clipboard history, if you turn it on, stays in memory on this device for an hour and is gone when the keyboard restarts. It never takes anything copied in a password field, nor what an app marks as a password (Android 13 and newer).
+- The emoji you used last are kept on this device, only the emoji, never text.
 
 ## Install
 
@@ -49,6 +65,13 @@ Ember can follow Hearth 0.2.0 or newer. There are two switches, both off on a ne
 - **Use Hearth's button layout** confirms with the same button as Hearth.
 
 Hearth tells Ember directly, so there is no folder to pick and no extra permission. Ember only reads, and sends nothing to Hearth. Your own theme, accent and confirm button stay saved and come back when you turn a switch off.
+
+## Firelight
+
+This app uses Firelight, the design shared by Hearth, Cauldron, Ember and Wildfire. How every screen should look and
+behave is written down in [docs/FIRELIGHT.md](docs/FIRELIGHT.md); the shared building blocks (sizes, colours, focus,
+surfaces, hints and logos) are the Firelight kit in `app/src/main/kotlin/app/hearth/ember/firelight`. Both are the same in all four apps. Change them in
+Hearth first, then copy them unchanged to the others: the build checks this and fails when a copy differs.
 
 ## Licence
 

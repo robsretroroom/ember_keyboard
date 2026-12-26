@@ -23,9 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -103,22 +101,6 @@ fun EIcon(ic: Ic, color: Color, size: Dp = 20.dp, modifier: Modifier = Modifier)
     }
 }
 
-/** Ember's logo: a glowing coal with two sparks, on a keycap. */
-@Composable
-fun Logo(size: Dp, modifier: Modifier = Modifier) {
-    val coal = remember { PathParser().parsePathString("M24 66 31 47 52 38 74 46 77 64 58 76 36 76z").toPath() }
-    val core = remember { PathParser().parsePathString("M41 59 46 50 57 47 64 55 56 63z").toPath() }
-    Canvas(modifier.size(size).semantics { contentDescription = "Ember" }) {
-        scale(this.size.width / 100f, this.size.height / 100f, pivot = Offset.Zero) {
-            drawRoundRect(KeyGrey, Offset(8f, 8f), Size(84f, 84f), CornerRadius(22f, 22f))
-            drawPath(coal, Coral)
-            drawPath(core, Amber)
-            drawCircle(Amber, 5f, Offset(66f, 27f))
-            drawCircle(Amber, 3f, Offset(78f, 20f))
-        }
-    }
-}
-
 /**
  * Touch only: a tap runs onClick, but the element never takes the controller focus.
  * Hints, glyphs and keys use it, so the D-pad only ever lands on real controls.
@@ -159,25 +141,19 @@ fun Modifier.holdTap(onClick: () -> Unit): Modifier {
 /** A controller button as Hearth draws it: a round glyph with a soft shadow. */
 @Composable
 fun Glyph(key: String) {
-    val p = LocalPal.current
-    val single = key.length == 1
-    Box(
-        Modifier.height(22.dp).widthIn(min = 22.dp)
-            .shadow(2.dp, RoundedCornerShape(50))
-            .clip(RoundedCornerShape(50)).background(p.btn)
-            .padding(horizontal = if (single) 0.dp else 7.dp),
-        contentAlignment = Alignment.Center,
-    ) { T(key, size = 11.sp, weight = FontWeight.SemiBold, align = TextAlign.Center) }
+    // a button named in words (the tour's labels, the tasks): the kit's hint key, cream with dark letters, as in the bar
+    app.hearth.ember.firelight.FireHintKey(key, app.hearth.ember.firelight.ember.LocalFire.current, size = 22.dp)
 }
 
 /** One hint of the bottom bar: the button, or several as "L1+R1", and what it does. Hints can be tapped too. */
 @Composable
-fun Hint(key: String, label: String, tight: Boolean = false, onClick: (() -> Unit)? = null) {
-    val p = LocalPal.current
+fun Hint(key: String, label: String, tight: Boolean = false, compact: Boolean = false, onClick: (() -> Unit)? = null) {
+    // Firelight: the hint keys and words of the kit's hint bar
+    val fp = app.hearth.ember.firelight.ember.LocalFire.current
     val m = if (onClick != null) Modifier.clip(RoundedCornerShape(12.dp)).tap(onClick) else Modifier
-    Row(m.padding(horizontal = if (tight) 0.dp else 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
-        key.split("+").forEach { Glyph(it) }
-        T(label, size = 12.sp, color = p.sub, weight = FontWeight.Medium, maxLines = 1)
+    Row(m.padding(horizontal = if (tight) 0.dp else 2.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
+        key.split("+").forEach { app.hearth.ember.firelight.FireHintKey(it, fp, size = if (compact) app.hearth.ember.firelight.FireSpec.HINT_KEY_COMPACT else app.hearth.ember.firelight.FireSpec.HINT_KEY) }
+        androidx.compose.foundation.text.BasicText(label, style = app.hearth.ember.firelight.fireText(if (compact) 13.sp else 14.sp, fp.text, FontWeight.Medium), maxLines = 1)
     }
 }
 

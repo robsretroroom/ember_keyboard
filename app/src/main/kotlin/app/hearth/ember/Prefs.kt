@@ -40,6 +40,12 @@ class Prefs(ctx: Context) {
     var accent by int("accent", 0)
     /** 0 small, 1 medium, 2 large */
     var keySize by int("keySize", 1)
+    /** The letter layout: QWERTY, QWERTZ or AZERTY (LetterLayout). */
+    var layout by str("layout", "QWERTY")
+    /** The emoji typed last, newest first, separated by spaces: only emoji, never text. */
+    var recentEmoji by str("recentEmoji", "")
+    /** Clipboard history beside the edit tools: off at first. What is copied stays in memory only, for an hour. */
+    var clipHistory by bool("clipHistory", false)
     var showHints by bool("showHints", true)
 
     // Typing
@@ -67,11 +73,19 @@ class Prefs(ctx: Context) {
     var haptics by bool("haptics", true)
     var clickSound by bool("clickSound", false)
 
+    /** "Interface sounds": Firelight's menu sounds in the settings, setup and tour. Saved under its first name, so nobody's choice is lost. */
+    var menuSounds by bool("menuSounds", true)
+
+    /** Ember's sounds as loud as Hearth's Sound volume (only while Hearth is installed); off: Android's media volume. */
+    var followHearthVolume by bool("followHearthVolume", false)
+
     var setupDone by bool("setupDone", false)
 
     /** The last look Hearth sent (see HearthLook.save) and its confirm button: "bottom", "right" or "". */
     var hearthLook by str("hearthLook", "")
     var hearthConfirm by str("hearthConfirm", "")
+    /** Hearth's last "Sound volume" (0 to 100), or -1 when Hearth sent none. */
+    var hearthVolume by int("hearthVolume", -1)
 
     /** The backup folder of 0.1.0-beta5, until OldHearthFolder has given it back. */
     var oldHearthFolder by str("hearthFolder", "")
@@ -119,4 +133,13 @@ fun resolveLook(prefs: Prefs): Look {
         else -> prefs.confirmRight
     }
     return Look(pal, right, prefs.lettersSwapped)
+}
+
+/**
+ * How loud Ember's sounds are next to the media volume: Android's media volume alone (1), or, with "Follow Hearth's
+ * Sound volume" on and Hearth installed, Hearth's Sound volume.
+ */
+fun emberVolume(prefs: Prefs): Float {
+    val v = prefs.hearthVolume
+    return if (prefs.followHearthVolume && HearthTheme.installed && v >= 0) v / 100f else 1f
 }

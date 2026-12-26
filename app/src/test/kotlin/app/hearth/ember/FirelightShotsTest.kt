@@ -1,0 +1,336 @@
+package app.hearth.ember
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import app.hearth.ember.firelight.*
+import app.hearth.ember.firelight.ember.*
+
+/** Draws Ember's Firelight keyboard and settings with the canvas's sample data at 1280 by 720, to compare with the canvas. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
+class FirelightShotsTest {
+    @get:Rule(order = 0)
+    val register =
+        object : org.junit.rules.TestWatcher() {
+            override fun starting(description: org.junit.runner.Description) {
+                val app = org.robolectric.RuntimeEnvironment.getApplication()
+                org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(
+                    android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java),
+                )
+            }
+        }
+
+    @get:Rule(order = 1)
+    val rule = createComposeRule()
+
+    private fun board(name: String, content: @Composable (FirePal) -> Unit) {
+        val pal = firePal(FireMode.Dark)
+        rule.setContent { EmberFireType { FireBackdrop(pal) { content(pal) } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+
+    @Test fun letters() = board("ember_letters") { pal ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            FireEmberKeyboard(pal, EmberLetters, 1 to 3, "Letters", listOf(FireHint("A", "Type"), FireHint("X", "Delete"), FireHint("Y", "Space"), FireHint("B", "Close"), FireHint("L1", "Shift"), FireHint("R1", "?123"), FireHint("Start", "Search")))
+        }
+    }
+
+    @Test fun edit() = board("ember_edit") { pal ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            FireEmberKeyboard(pal, EmberEditTools, 0 to 4, "Edit tools · selecting", listOf(FireHint("A", "Press"), FireHint("X", "Delete"), FireHint("Y", "Select"), FireHint("B", "Letters"), FireHint("Select", "Edit tools"), FireHint("Start", "Go")))
+        }
+    }
+
+    @Test fun settings() = board("settings_ember") { pal ->
+        FireSettingsHome(FireApp.Ember, "Ember", EmberSettingsCards, pal, 0, barLeft = { FireButton("Search settings", pal, false, height = 42.dp) })
+    }
+
+    @Test fun numbers() = board("ember_numbers") { pal ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            FireEmberKeyboard(pal, EmberNumbers, 1 to 4, "Numbers and symbols", listOf(FireHint("A", "Type"), FireHint("X", "Delete"), FireHint("Y", "Space"), FireHint("B", "Close"), FireHint("L1", "More"), FireHint("R1", "ABC"), FireHint("Start", "Search")))
+        }
+    }
+
+    @Test fun symbols() = board("ember_symbols") { pal ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            FireEmberKeyboard(pal, EmberSymbols, 1 to 1, "More symbols", listOf(FireHint("A", "Type"), FireHint("X", "Delete"), FireHint("Y", "Space"), FireHint("B", "Close"), FireHint("L1", "?123"), FireHint("R1", "ABC"), FireHint("Start", "Search")))
+        }
+    }
+
+    @Test fun accents() = board("ember_accents") { pal ->
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                FireEmberKeyboard(pal, EmberLetters, 2 to 1, "Letters · accents of a", listOf(FireHint("A", "Type"), FireHint("◀▶", "Choose"), FireHint("B", "Cancel")))
+            }
+            FireEmberAccents(EmberAccentsOf.getValue('a'), 3, pal, Modifier.padding(start = 120.dp, top = 300.dp))
+        }
+    }
+
+    @Test fun setTyping() = board("set_typing") { pal ->
+        FireSettingsPage(
+            FireApp.Ember, "Ember", "Typing", fireSettingsTabs(EmberSettingsCards), fireSettingsTabIndex(0), pal,
+            barLeft = { FireButton("Search settings", pal, false, height = 42.dp) },
+            about = { FireAboutPanel("Language and layout", "Ember switches layout with L3. Each layout keeps its own accents.", pal) },
+        ) {
+            FireSettingGroup("Layout", pal)
+            FireSettingRow("Language and layout", pal, true, sub = "English (US) · QWERTY") { FireSettingValue("Change", pal, true) }
+            FireSettingRow("Number row", pal, false, sub = "Digits above the letters") { FireSwitch(true, pal) }
+            FireSettingRow("Accents", pal, false, sub = "Hold a letter, or press Y on it") { FireSettingValue("Hold", pal, false) }
+            FireSettingGroup("Typing", pal)
+            FireSettingRow("Suggestions", pal, false, sub = "Off: Ember never learns what you type") { FireSwitch(false, pal) }
+            FireSettingRow("Auto capital", pal, false, sub = "After a full stop") { FireSwitch(true, pal) }
+        }
+    }
+
+
+    /** Ember's real keyboard, drawn by its own code with the kit, to compare with "Ember — Letters". */
+    @Test fun realKeyboard() = board("ember_real_letters") { _ ->
+        val kb = app.hearth.ember.Kb().apply { row = 1; col = 3; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    // the other letter layouts: German QWERTZ and French AZERTY
+    @Test fun realQwertz() = board("ember_real_qwertz") { _ ->
+        val kb = app.hearth.ember.Kb().apply { row = 1; col = 3; layout = app.hearth.ember.LetterLayout.QWERTZ; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    @Test fun realAzerty() = board("ember_real_azerty") { _ ->
+        val kb = app.hearth.ember.Kb().apply { row = 1; col = 3; layout = app.hearth.ember.LetterLayout.AZERTY; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    // the emoji: Recent first, then the groups; L2 and R2 at the ends of the tabs
+    @Test fun realEmoji() = board("ember_real_emoji") { _ ->
+        val kb = app.hearth.ember.Kb().apply {
+            layer = app.hearth.ember.Layer.EMOJI
+            emojiGroups = listOf("Recent" to "😀 😂 👍 🔥 🎮 🕹️ 👾 🏆 ❤️ ✨ 🎉 💯".split(' ')) + app.hearth.ember.EMOJI_GROUPS.map { (n, l) -> n to l.split(' ') }
+            emojiGroup = 1
+            row = 1; col = 2
+            enter = app.hearth.ember.EnterInfo("Send", app.hearth.ember.Ic.Next, null)
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    // the clipboard history beside the edit tools, the second entry focused
+    @Test fun realClipboard() = board("ember_real_clipboard") { _ ->
+        val kb = app.hearth.ember.Kb().apply {
+            layer = app.hearth.ember.Layer.EDIT
+            clips = listOf("alex@example.com  ·  2 min", "https://retroachievements.org/game/1234  ·  12 min", "7E09C2:63  ·  58 min")
+            row = 1; col = 8
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    @Test fun realSymbols() = board("ember_real_symbols") { _ ->
+        val kb = app.hearth.ember.Kb().apply { layer = app.hearth.ember.Layer.SYMBOLS; row = 4; col = 2 }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    @Test fun realEditTools() = board("ember_real_edit") { _ ->
+        val kb = app.hearth.ember.Kb().apply { layer = app.hearth.ember.Layer.EDIT; row = 1; col = 1 }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+
+    /**
+     * The real app, started as on a device with no data of its own yet, and drawn as it is. As screens move to Firelight,
+     * these pictures show the real thing next to the boards. A screen that needs saved data or a device feature may draw
+     * its first-run or empty state, or fail here: the picture step never stops the build.
+     */
+    private fun real(name: String, activity: Class<out android.app.Activity>) {
+        val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
+        a.window.decorView.captureRoboImage("build/screens/$name.png")
+    }
+
+    @Test fun realSettings() = real("real_settings", app.hearth.ember.SettingsActivity::class.java)
+
+    /**
+     * Ember's own settings screen in a state. [prefs] is set before the screen opens (the setup counts as done unless it
+     * says otherwise); [state] is the screen's saved state, so it opens straight in that state, as after a turn of the
+     * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "licences".
+     * [press]: buttons pressed once it is open.
+     */
+    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), state: android.os.Bundle.() -> Unit = {}) {
+        // not called "app": that name would hide the package app.hearth.ember
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
+        val saved = android.os.Bundle().apply { putInt("step", -1); state() }
+        // drawn as with a controller (not in touch mode), so the focused item shows: Compose's clickables take focus only then
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java)
+            .create(saved).start().postCreate(saved).resume().visible().get()
+        // what is measured after the first frame (the tour's lit element) changes state: let Compose apply it and draw again
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        repeat(3) {
+            looper.idleFor(java.time.Duration.ofSeconds(2))
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            runCatching { rule.waitForIdle() }
+        }
+        press.forEach { key ->
+            a.dispatchKeyEvent(key)
+            a.dispatchKeyEvent(android.view.KeyEvent.changeAction(key, android.view.KeyEvent.ACTION_UP))
+            looper.idleFor(java.time.Duration.ofSeconds(2))
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            runCatching { rule.waitForIdle() }
+        }
+        a.window.decorView.captureRoboImage("build/screens/$name.png")
+    }
+
+    /**
+     * Draws [shot] as if Hearth were installed and had answered, so the rows it sets are locked ("Set in Hearth"). The
+     * test has no Hearth to ask: its last answer is put in place, and Ember is kept from asking again meanwhile.
+     */
+    private fun withHearth(shot: () -> Unit) {
+        val theme = app.hearth.ember.HearthTheme
+        fun field(name: String) = theme.javaClass.getDeclaredField(name).apply { isAccessible = true }
+        fun set(status: app.hearth.ember.HearthTheme.Status, there: Boolean) {
+            field("status").set(theme, status)
+            field("installed").setBoolean(theme, there)
+            // a question that is still running: refresh() then only notes that it should ask again
+            field("running").setBoolean(theme, there)
+            field("again").setBoolean(theme, false)
+        }
+        // let a question of an earlier test end first, or its answer (no Hearth) would come in between
+        (field("io").get(theme) as java.util.concurrent.ExecutorService).submit { }.get()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        set(app.hearth.ember.HearthTheme.Status.FOUND, true)
+        try { shot() } finally { set(app.hearth.ember.HearthTheme.Status.UNKNOWN, false) }
+    }
+
+    private fun key(code: Int, meta: Int = 0) = android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_DOWN, code, 0, meta)
+
+    /** Both Hearth switches on, with Hearth's dark theme and its confirm button at the bottom. */
+    private val followHearth: (app.hearth.ember.Prefs) -> Unit = {
+        it.matchHearth = true
+        it.hearthLayout = true
+        it.hearthLook = app.hearth.ember.HearthLook(app.hearth.ember.palette(app.hearth.ember.ThemeMode.DARK, 0), "dark", "Amber").save()
+        it.hearthConfirm = "bottom"
+        it.menuSounds = false
+    }
+
+    private fun page(n: Int): android.os.Bundle.() -> Unit = { putInt("tab", n); putBoolean("detail", true) }
+
+    // the settings: the cards, and each page behind them
+    @Test fun realSettingsHome() = realEmber("real_settings_home") { putBoolean("settingsAnyway", true) }
+    // in the test Ember is neither on nor chosen, so the settings first show "Ember is turned off"
+    @Test fun realNotYourKeyboard() = realEmber("real_not_your_keyboard")
+    @Test fun realSetTyping() = realEmber("real_set_typing", state = page(0))
+    @Test fun realSetTry() = realEmber("real_set_try", state = page(1))
+    @Test fun realSetHearth() = realEmber("real_set_hearth", state = page(2))
+    @Test fun realSetLook() = realEmber("real_set_look", state = page(3))
+    @Test fun realSetControls() = realEmber("real_set_controls", state = page(4))
+    @Test fun realSetSystem() = realEmber("real_set_system", state = page(5))
+
+    // Try it opened from the settings: the settings header, no setup panel
+    @Test fun realTryFromSettings() = realEmber("real_try_from_settings") {
+        putInt("step", app.hearth.ember.SetupStep.TRY.ordinal)
+        putBoolean("fromSettings", true)
+    }
+
+    // the licences over the System page
+    @Test fun realLicences() = realEmber("real_licences") { page(5)(this); putBoolean("licences", true) }
+
+    // the setup, step by step (a first start: the setup is not done yet), with Welcome behind each step
+    private fun realSetup(name: String, step: app.hearth.ember.SetupStep, press: List<android.view.KeyEvent> = emptyList()) = realEmber(name, prefs = { it.setupDone = false }, press = press) {
+        putInt("step", step.ordinal)
+        if (step != app.hearth.ember.SetupStep.WELCOME) putIntArray("trail", intArrayOf(app.hearth.ember.SetupStep.WELCOME.ordinal))
+    }
+    @Test fun realSetupWelcome() = realSetup("real_setup_welcome", app.hearth.ember.SetupStep.WELCOME)
+    @Test fun realSetupTurnOn() = realSetup("real_setup_turn_on", app.hearth.ember.SetupStep.TURN_ON)
+    @Test fun realSetupLayout() = realSetup("real_setup_layout", app.hearth.ember.SetupStep.LAYOUT)
+    @Test fun realSetupHearth() = realSetup("real_setup_hearth", app.hearth.ember.SetupStep.HEARTH)
+    @Test fun realSetupConfirm() = realSetup("real_setup_confirm", app.hearth.ember.SetupStep.CONFIRM)
+    @Test fun realSetupLetter() = realSetup("real_setup_letter", app.hearth.ember.SetupStep.LETTER)
+    @Test fun realSetupTry() = realSetup("real_setup_try", app.hearth.ember.SetupStep.TRY)
+    @Test fun realSetupReady() = realSetup("real_setup_ready", app.hearth.ember.SetupStep.READY)
+
+    // the tour: the veil round the whole handheld drawing, then round the whole keyboard
+    @Test fun realTourType() = realSetup("real_tour_type", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Test fun realTourShortcuts() = realSetup("real_tour_shortcuts", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
+    @Test fun realTourEdit() = realSetup("real_tour_edit", app.hearth.ember.SetupStep.TOUR_EDIT)
+
+    // the same on a handheld's own screen (Retroid Pocket G2, about 830 by 467), where Ember is really used
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSettingsHomeHandheld() = realEmber("real_settings_home_handheld") { putBoolean("settingsAnyway", true) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookHandheld() = realEmber("real_set_look_handheld", state = page(3))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupTurnOnHandheld() = realSetup("real_setup_turn_on_handheld", app.hearth.ember.SetupStep.TURN_ON)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupLetterHandheld() = realSetup("real_setup_letter_handheld", app.hearth.ember.SetupStep.LETTER)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realTourTypeHandheld() = realSetup("real_tour_type_handheld", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realTourEditHandheld() = realSetup("real_tour_edit_handheld", app.hearth.ember.SetupStep.TOUR_EDIT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetTypingHandheld() = realEmber("real_set_typing_handheld", state = page(0))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetControlsHandheld() = realEmber("real_set_controls_handheld", state = page(4))
+    // a locked row ("Set in Hearth") with the focus: greyed, and no "A Select" in the bar; one row further down it is back
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookLockedHandheld() = withHearth { realEmber("real_set_look_locked_handheld", followHearth, state = page(3)) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetControlsLockedHandheld() = withHearth { realEmber("real_set_controls_locked_handheld", followHearth, state = page(4)) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetControlsAfterLockedHandheld() = withHearth {
+        realEmber("real_set_controls_after_locked_handheld", followHearth, press = listOf(key(android.view.KeyEvent.KEYCODE_DPAD_DOWN)), state = page(4))
+    }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupWelcomeHandheld() = realSetup("real_setup_welcome_handheld", app.hearth.ember.SetupStep.WELCOME)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupLayoutHandheld() = realSetup("real_setup_layout_handheld", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupHearthHandheld() = realSetup("real_setup_hearth_handheld", app.hearth.ember.SetupStep.HEARTH)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupConfirmHandheld() = realSetup("real_setup_confirm_handheld", app.hearth.ember.SetupStep.CONFIRM)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupTryHandheld() = realSetup("real_setup_try_handheld", app.hearth.ember.SetupStep.TRY)
+    // all four tasks done (a capital, a space, a deletion): "Next" in place of "Skip", with the same room above the bar
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupTryDoneHandheld() = realSetup(
+        "real_setup_try_done_handheld", app.hearth.ember.SetupStep.TRY,
+        listOf(key(android.view.KeyEvent.KEYCODE_H, android.view.KeyEvent.META_SHIFT_ON or android.view.KeyEvent.META_SHIFT_LEFT_ON), key(android.view.KeyEvent.KEYCODE_SPACE), key(android.view.KeyEvent.KEYCODE_DEL)),
+    )
+    // Android's status bar stays, so a handheld has about 24 less than its screen
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun realSetupTryStatusBarHandheld() = realSetup("real_setup_try_status_bar_handheld", app.hearth.ember.SetupStep.TRY)
+    // opened from the settings: their header in place of the step line and the title, without and with the status bar
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realTryFromSettingsHandheld() = tryFromSettings("real_try_from_settings_handheld")
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun realTryFromSettingsStatusBarHandheld() = tryFromSettings("real_try_from_settings_status_bar_handheld")
+    private fun tryFromSettings(name: String) = realEmber(name) {
+        putInt("step", app.hearth.ember.SetupStep.TRY.ordinal)
+        putBoolean("fromSettings", true)
+    }
+    // the G2 with Ember open: about 160 of the window stay above the keys (adjustResize)
+    @Config(qualifiers = "w830dp-h160dp-land-mdpi")
+    @Test fun realSetupTryTypingHandheld() = realSetup("real_setup_try_typing_handheld", app.hearth.ember.SetupStep.TRY)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupReadyHandheld() = realSetup("real_setup_ready_handheld", app.hearth.ember.SetupStep.READY)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realTourShortcutsHandheld() = realSetup("real_tour_shortcuts_handheld", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
+}

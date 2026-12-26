@@ -99,6 +99,7 @@ object HearthTheme {
                 if (answer != null) {
                     prefs.hearthLook = answer.first.save()
                     prefs.hearthConfirm = answer.second
+                    prefs.hearthVolume = answer.third ?: -1
                     observe(app, prefs)
                 }
                 listeners.toList().forEach { it() }
@@ -123,8 +124,8 @@ object HearthTheme {
         }
     }
 
-    /** Hearth's look and its confirm button, or null when there is no usable answer. */
-    private fun ask(app: Context, dark: Boolean): Pair<HearthLook, String>? {
+    /** Hearth's look, its confirm button and its sound volume (0 to 100, null from an older Hearth), or null when there is no usable answer. */
+    private fun ask(app: Context, dark: Boolean): Triple<HearthLook, String, Int?>? {
         val cancel = CancellationSignal()
         val stop = Runnable { cancel.cancel() }
         main.postDelayed(stop, 3000)
@@ -138,7 +139,7 @@ object HearthTheme {
         }
     }
 
-    private fun read(c: Cursor): Pair<HearthLook, String>? {
+    private fun read(c: Cursor): Triple<HearthLook, String, Int?>? {
         fun text(name: String): String? = c.getColumnIndex(name).takeIf { it >= 0 }?.let { c.getString(it) }
         fun color(name: String): Color = readColor(requireNotNull(text(name)))
         if ((text("format")?.toIntOrNull() ?: 0) < 1) return null
@@ -148,7 +149,10 @@ object HearthTheme {
         )
         // the names go into one saved line, which is split at "|"
         val look = HearthLook(pal, text("mode").orEmpty().replace("|", ""), text("accentName").orEmpty().replace("|", ""))
-        return look to text("confirm").orEmpty().takeIf { it == "bottom" || it == "right" }.orEmpty()
+        val confirm = text("confirm").orEmpty().takeIf { it == "bottom" || it == "right" }.orEmpty()
+        // Hearth's "Sound volume", which Ember's key sounds follow (the column came with Hearth 0.3.0)
+        val volume = text("soundVolume")?.toIntOrNull()?.coerceIn(0, 100)
+        return Triple(look, confirm, volume)
     }
 
     private fun isInstalled(app: Context): Boolean = try {

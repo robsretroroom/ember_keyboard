@@ -30,6 +30,9 @@ sealed interface Act {
     data object Undo : Act
     data object Redo : Act
     data object LineEnds : Act
+    data object Emoji : Act
+    /** One entry of the clipboard history, by its place in the list. */
+    data class Clip(val index: Int) : Act
     data object FieldBack : Act
     data object FieldNext : Act
     data object Settings : Act
@@ -49,7 +52,7 @@ data class K(
     val description: String = label,
 )
 
-enum class Layer { LETTERS, SYMBOLS, EDIT, NUMBERS }
+enum class Layer { LETTERS, SYMBOLS, EDIT, NUMBERS, EMOJI }
 enum class ShiftState { OFF, AUTO, ONCE, LOCK }
 
 /** The Enter key for the field being typed into: its label, icon and editor action (null types a new line). */
@@ -70,7 +73,22 @@ fun accentsOf(label: String): List<String>? {
     // ß has no one-letter capital in most fonts' everyday use, so a capital S offers ẞ
     return list.map { v -> if (c.isUpperCase()) (if (v == 'ß') "ẞ" else v.uppercase()) else v.toString() }
 }
+/** The emoji panel: ten to a row, three rows in view. */
+const val EMOJI_COLUMNS = 10
+const val EMOJI_VISIBLE = 3
+
 private fun chars(s: String) = s.map { K(it.toString(), Act.Text(it.toString())) }
+
+/** The letter layouts: English QWERTY, German QWERTZ (ü, ö and ä on keys of their own) and French AZERTY. */
+enum class LetterLayout(val title: String, val sub: String, val rows: List<String>, val half: Boolean) {
+    QWERTY("QWERTY", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), true),
+    QWERTZ("QWERTZ", "German, with ü, ö and ä", listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnm"), false),
+    AZERTY("AZERTY", "French", listOf("azertyuiop", "qsdfghjklm", "wxcvbn'"), false);
+
+    companion object {
+        fun of(name: String): LetterLayout = entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: QWERTY
+    }
+}
 
 /**
  * Everything the keyboard shows and where the controller focus is.
@@ -91,10 +109,50 @@ class Kb {
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = false))
     var keySize by mutableIntStateOf(1)
     var showHints by mutableStateOf(true)
+    var layout by mutableStateOf(LetterLayout.QWERTY)
     /** A phone number field: the number pad offers + and * instead of , and . */
     var phone by mutableStateOf(false)
     /** Up from the top row goes to the bottom one, and the other way round. */
     var wrapRows by mutableStateOf(true)
+
+    /**
+     * The clipboard history beside the edit tools, newest first, as words for the keys ("text · 2 min"); null when the
+     * history is off. Only in memory, see EmberIme.
+     */
+    var clips by mutableStateOf<List<String>?>(null)
+
+    /** The emoji panel's groups (Recent first, when there are any), each with the emoji this device can draw; the open group; the first row in view. */
+    var emojiGroups by mutableStateOf<List<Pair<String, List<String>>>>(emptyList())
+    var emojiGroup by mutableIntStateOf(0)
+    var emojiTop by mutableIntStateOf(0)
+
+    /** Opens another group (L2/R2, or a tap on its tab), at its top. */
+    fun emojiTab(to: Int) {
+        if (emojiGroups.isEmpty()) return
+        emojiGroup = (to + emojiGroups.size) % emojiGroups.size
+        emojiTop = 0
+        row = 0
+        col = 0
+    }
+
+    /** Scrolls the emoji by a finger, by [d] rows. */
+    fun emojiScroll(d: Int) {
+        emojiTop = (emojiTop + d).coerceIn(0, maxOf(0, emojiRows() - EMOJI_VISIBLE))
+    }
+
+    private fun emojiRows(): Int = ((emojiGroups.getOrNull(emojiGroup)?.second?.size ?: 0) + EMOJI_COLUMNS - 1) / EMOJI_COLUMNS
+
+    /** The emoji of the open group in rows, then ABC, space, delete and Enter. A row ends in gaps where the group runs out. */
+    private fun emoji(): List<List<K>> {
+        val list = emojiGroups.getOrNull(emojiGroup)?.second.orEmpty()
+        val grid = list.chunked(EMOJI_COLUMNS).map { r -> r.map { K(it, Act.Text(it), 1f, null, KStyle.Normal, it) } + List(EMOJI_COLUMNS - r.size) { gap(1f) } }
+        return grid + listOf(listOf(
+            K("ABC", Act.Letters, 1.5f, null, KStyle.On),
+            K("", Act.Space, 5f, null, KStyle.Normal, "Space"),
+            K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
+            enterKey(),
+        ))
+    }
 
     /** The accents of the held letter, shown in place of the number row, and the chosen one. */
     var accents by mutableStateOf<List<String>?>(null)
@@ -110,6 +168,7 @@ class Kb {
         Layer.SYMBOLS -> symbols()
         Layer.EDIT -> edit()
         Layer.NUMBERS -> numbers()
+        Layer.EMOJI -> emoji()
     }
 
     /** A big pad for numbers and PINs. ?123 leads to the symbols, and from there ABC to the letters. */
@@ -139,11 +198,13 @@ class Kb {
             ShiftState.LOCK -> K("", Act.Shift, 1.5f, Ic.CapsLock, KStyle.On, "Caps lock")
             else -> K("", Act.Shift, 1.5f, Ic.ShiftOn, KStyle.On, "Shift")
         }
+        val l = layout
         return listOf(
             chars("1234567890"),
-            ls("qwertyuiop"),
-            listOf(gap(0.5f)) + ls("asdfghjkl") + gap(0.5f),
-            listOf(shiftKey) + ls("zxcvbnm") + K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
+            ls(l.rows[0]),
+            // QWERTY's middle row is one key short, so it sits half a key in on each side
+            if (l.half) listOf(gap(0.5f)) + ls(l.rows[1]) + gap(0.5f) else ls(l.rows[1]),
+            listOf(shiftKey) + ls(l.rows[2]) + K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
             listOf(
                 K("?123", Act.Symbols, 1.5f, null, KStyle.Mod),
                 editKey(),
@@ -162,23 +223,31 @@ class Kb {
         listOf(
             K("ABC", Act.Letters, 1.5f, null, KStyle.On),
             editKey(),
+            K("\u263A", Act.Emoji, 1f, null, KStyle.Mod, "Emoji"),
             K(",", Act.Text(",")),
-            K("", Act.Space, 4f, null, KStyle.Normal, "Space"),
+            K("", Act.Space, 3f, null, KStyle.Normal, "Space"),
             if (webField) K(".com", Act.Text(".com"), 1.4f) else K(".", Act.Text(".")),
         ) + arrows() + enterKey(),
     )
 
     private fun edit(): List<List<K>> {
         val t = 2.2f
+        // with the history on, its entries stand at the right of the first three rows: right from the tools goes into them
+        val c = clips
+        fun clip(i: Int): List<K> = when {
+            c == null -> emptyList()
+            i < c.size -> listOf(gap(0.3f), K(c[i], Act.Clip(i), 3.4f, null, KStyle.Normal, "Paste: ${c[i]}"))
+            else -> listOf(gap(0.3f), gap(3.4f))
+        }
         return listOf(
             listOf(gap(1f), K("", Act.CursorUp, 1f, Ic.Up, KStyle.Mod, "Cursor up"), gap(1f), gap(0.3f),
-                K("Copy", Act.Copy, t, Ic.Copy), K("Cut", Act.Cut, t, Ic.Cut), K("Paste", Act.Paste, t, Ic.Paste)),
+                K("Copy", Act.Copy, t, Ic.Copy), K("Cut", Act.Cut, t, Ic.Cut), K("Paste", Act.Paste, t, Ic.Paste)) + clip(0),
             listOf(K("", Act.CursorLeft, 1f, Ic.Left, KStyle.Mod, "Cursor left"),
                 K("Select", Act.SelectToggle, 1f, null, if (selecting) KStyle.On else KStyle.Mod),
                 K("", Act.CursorRight, 1f, Ic.Right, KStyle.Mod, "Cursor right"), gap(0.3f),
-                K("Select all", Act.SelectAll, t), K("Word ‹", Act.WordLeft, t), K("Word ›", Act.WordRight, t)),
+                K("Select all", Act.SelectAll, t), K("Word ‹", Act.WordLeft, t), K("Word ›", Act.WordRight, t)) + clip(1),
             listOf(gap(1f), K("", Act.CursorDown, 1f, Ic.Down, KStyle.Mod, "Cursor down"), gap(1f), gap(0.3f),
-                K("Undo", Act.Undo, t, Ic.Undo), K("Redo", Act.Redo, t, Ic.Redo), K("Line start / end", Act.LineEnds, t)),
+                K("Undo", Act.Undo, t, Ic.Undo), K("Redo", Act.Redo, t, Ic.Redo), K("Line start / end", Act.LineEnds, t)) + clip(2),
             listOf(K("ABC", Act.Letters, 1.5f, null, KStyle.Mod), K("Settings", Act.Settings, 1.8f, Ic.Settings, KStyle.Mod),
                 // in a form these reach the other fields; the space bar stays on the letters
                 K("‹ Field", Act.FieldBack, 1.6f, null, KStyle.Mod), K("Field ›", Act.FieldNext, 1.6f, null, KStyle.Mod),
@@ -204,6 +273,11 @@ class Kb {
             val x = center(rs[row], col.coerceIn(0, rs[row].size - 1))
             col = nearest(rs[target], x)
             row = target
+            // the emoji scroll with the focus: three rows are in view, the bottom row always
+            if (layer == Layer.EMOJI && row < rs.size - 1) {
+                if (row < emojiTop) emojiTop = row
+                if (row >= emojiTop + EMOJI_VISIBLE) emojiTop = row - EMOJI_VISIBLE + 1
+            }
             return true
         }
         val r = rs[row]

@@ -7,6 +7,11 @@ plugins {
 // The name of this update, shared with Hearth and Cauldron. The settings show it, and the build puts it in the release title.
 val updateName = "Kindling"
 
+// The Firelight alpha: built with -Pfirelight=true (the workflow does that on the firelight-kit branch only). It is its own
+// app, "Ember Firelight alpha" 0.2.9.9 with the package app.hearth.ember.firelight, so it installs beside the normal one, talks to the
+// other Firelight alphas, and never updates itself from the normal releases.
+val firelight = providers.gradleProperty("firelight").orNull == "true"
+
 android {
     namespace = "app.hearth.ember"
     compileSdk = 35
@@ -18,6 +23,12 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "8").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.2.2"
+        if (firelight) {
+            applicationIdSuffix = ".firelight"
+            versionName = "0.2.9.9"
+        }
+        buildConfigField("boolean", "FIRELIGHT", "$firelight")
+        manifestPlaceholders["appLabel"] = if (firelight) "Ember Firelight alpha" else "@string/app_name"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
     }
 
@@ -35,7 +46,7 @@ android {
 
     buildTypes {
         release {
-            buildConfigField("String", "HEARTH_PACKAGE", "\"app.hearth.home\"")
+            buildConfigField("String", "HEARTH_PACKAGE", if (firelight) "\"app.hearth.home.firelight\"" else "\"app.hearth.home\"")
             isMinifyEnabled = false
             // Without the release key (a fork or a pull request) the APK is signed with the debug key, so it still installs.
             signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
@@ -45,6 +56,14 @@ android {
             buildConfigField("String", "HEARTH_PACKAGE", "\"app.hearth.home.debug\"")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+        }
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("roborazzi.test.record", "true")
+            it.maxHeapSize = "2g"
         }
     }
 
@@ -103,4 +122,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.savedstate:savedstate-ktx:1.2.1")
     implementation("androidx.core:core-ktx:1.15.0")
+
+    // pictures of the Firelight look, drawn by a test (FirelightShotsTest) so it can be compared with the canvas
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.11.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.11.0")
+    testImplementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }

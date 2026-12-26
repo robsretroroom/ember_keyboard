@@ -3,12 +3,26 @@
     <string name="app_name">Ember</string>
     <string name="subtype_en">English (QWERTY)</string>
 
-    <color name="bg">#FF14161B</color>
+    <!-- Firelight's background: Dark, AMOLED, Light (FirePalette.kt) -->
+    <color name="bg">#FF140B08</color>
+    <color name="bg_amoled">#FF000000</color>
+    <color name="bg_light">#FFF4EBE1</color>
     <color name="key">#FF2A2E36</color>
 
     <style name="Ember" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
+    </style>
+    <!-- only used from Android 12 on, where values-v31 gives them their start screen -->
+    <style name="EmberAmoled" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_amoled</item>
+        <item name="android:statusBarColor">@color/bg_amoled</item>
+        <item name="android:navigationBarColor">@color/bg_amoled</item>
+    </style>
+    <style name="EmberLight" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_light</item>
+        <item name="android:statusBarColor">@color/bg_light</item>
+        <item name="android:navigationBarColor">@color/bg_light</item>
     </style>
 </resources>

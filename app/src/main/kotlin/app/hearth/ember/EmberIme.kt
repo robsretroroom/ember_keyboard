@@ -3,6 +3,8 @@ package app.hearth.ember
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
+import app.hearth.ember.firelight.FireSound
+import app.hearth.ember.firelight.FireSounds
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -59,7 +61,78 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         savedState.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = Prefs(this)
+        FireSounds.init(this, FireSound.Key)
         HearthTheme.addListener(hearthChanged)
+        (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).addPrimaryClipChangedListener(clipListener)
+        // which emoji this device can draw: asked once, away from the screen's thread (an older Android draws fewer)
+        Thread {
+            val paint = android.graphics.Paint()
+            val groups = EMOJI_GROUPS.map { (name, list) -> name to list.split(' ').filter { it.isNotEmpty() && paint.hasGlyph(it) } }.filter { it.second.isNotEmpty() }
+            handler.post { drawable = groups; refreshEmoji() }
+        }.start()
+    }
+
+    // ---------------------------------------------------------------- clipboard history
+
+    /**
+     * What was copied lately, newest first, with when: only in this process's memory, never written anywhere, gone
+     * when the keyboard restarts, and each entry for an hour at most. Only while the switch is on, never while Ember is
+     * in a password field, and never what an app marks as sensitive (a copied password, from Android 13 on).
+     */
+    private val copied = mutableListOf<Pair<String, Long>>()
+
+    private val clipListener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
+        if (!prefs.clipHistory || kb.password) return@OnPrimaryClipChangedListener
+        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val clip = try { cm.primaryClip } catch (_: Exception) { null } ?: return@OnPrimaryClipChangedListener
+        if (clip.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return@OnPrimaryClipChangedListener
+        val text = clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.takeIf { it.isNotBlank() } ?: return@OnPrimaryClipChangedListener
+        copied.removeAll { it.first == text }
+        copied.add(0, text to SystemClock.elapsedRealtime())
+        while (copied.size > CLIPS) copied.removeAt(copied.lastIndex)
+        updateClips()
+    }
+
+    /** Drops what is older than an hour (or all of it, with the switch off) and shows the rest beside the edit tools. */
+    private fun updateClips() {
+        val now = SystemClock.elapsedRealtime()
+        if (!prefs.clipHistory) copied.clear()
+        copied.removeAll { now - it.second > CLIP_KEPT_MS }
+        kb.clips = if (!prefs.clipHistory) null else copied.map { (text, at) ->
+            val min = ((now - at) / 60_000).toInt()
+            text.replace('\n', ' ').trim().take(40) + "  \u00B7  " + if (min < 1) "now" else "$min min"
+        }
+        kb.clampFocus()
+    }
+
+    private fun pasteClip(i: Int) {
+        val text = copied.getOrNull(i)?.first ?: return
+        currentInputConnection?.commitText(text, 1)
+        updateAutoCaps()
+    }
+
+    /** The emoji groups with what this device can draw; Recent is put before them each time the panel opens. */
+    private var drawable: List<Pair<String, List<String>>> = emptyList()
+
+    private fun refreshEmoji() {
+        val recent = prefs.recentEmoji.split(' ').filter { it.isNotEmpty() }
+        val before = kb.emojiGroups.getOrNull(kb.emojiGroup)?.first
+        kb.emojiGroups = (if (recent.isEmpty()) emptyList() else listOf("Recent" to recent)) + drawable
+        kb.emojiGroup = kb.emojiGroups.indexOfFirst { it.first == before }.coerceAtLeast(0)
+    }
+
+    /** Opens the emoji, on Recent when there are any, at the top. */
+    private fun openEmoji() {
+        refreshEmoji()
+        kb.layer = Layer.EMOJI
+        kb.accents = null
+        kb.emojiTab(0)
+    }
+
+    /** Keeps the last emoji typed, newest first, on this device only: no text, only the emoji. */
+    private fun rememberEmoji(e: String) {
+        val list = listOf(e) + prefs.recentEmoji.split(' ').filter { it.isNotEmpty() && it != e }
+        prefs.recentEmoji = list.take(RECENT_EMOJI).joinToString(" ")
     }
 
     private val hearthChanged: () -> Unit = { kb.look = resolveLook(prefs) }
@@ -108,10 +181,12 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         if (prefs.matchHearth || prefs.hearthLayout) HearthTheme.show(this, this, prefs)
         kb.triggersCursor = prefs.triggersCursor
         kb.keySize = prefs.keySize
+        kb.layout = LetterLayout.of(prefs.layout)
         kb.showHints = prefs.showHints
         kb.wrapRows = prefs.wrapRows
         kb.accents = null
         readField(info)
+        updateClips()
         if (!restarting) {
             kb.selecting = false
             val cls = info.inputType and InputType.TYPE_MASK_CLASS
@@ -140,6 +215,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener)
+        copied.clear()
         HearthTheme.removeListener(hearthChanged)
         HearthTheme.hide(this, this)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -209,6 +286,12 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         if (!isInputViewShown) return super.onKeyDown(keyCode, event)
         val p = mapPad(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2) sawTriggerKeys = true
+        if (event.repeatCount > 0 && taken[keyCode] != event.downTime) {
+            // held since before Ember opened: the app got the press, so onKeyUp leaves it the release, and the repeats
+            // go nowhere. Repeats that Android makes from a hat or stick (FALLBACK) say that direction is an old one.
+            if ((event.flags and KeyEvent.FLAG_FALLBACK) != 0) heldBefore.oldRepeat()
+            return true
+        }
         taken[keyCode] = event.downTime
         val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
         if (direction) {
@@ -297,6 +380,15 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             return
         }
         val edit = kb.layer == Layer.EDIT
+        val emoji = kb.layer == Layer.EMOJI
+        val clip = kb.focused()?.act as? Act.Clip
+        if (clip != null && (p == Pad.X || p == Pad.BACK)) {
+            // an entry that has just run out of its hour is gone already: then there is nothing to remove
+            if (p == Pad.X) { if (clip.index in copied.indices) copied.removeAt(clip.index); updateClips() }
+            // back to the tools, on the last one of the row
+            else kb.col = kb.rows()[kb.row].indexOfLast { it.act != null && it.act !is Act.Clip }.coerceAtLeast(0)
+            return
+        }
         when (p) {
             Pad.UP -> kb.move(0, -1)
             Pad.DOWN -> kb.move(0, 1)
@@ -306,10 +398,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.X -> perform(Act.Delete)
             Pad.Y -> perform(if (edit) Act.SelectToggle else Act.Space)
             Pad.BACK -> if (edit) perform(Act.Letters) else requestHideSelf(0)
-            Pad.L1 -> if (!edit) perform(Act.Shift)
-            Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS) Act.Letters else Act.Symbols)
-            Pad.L2 -> if (prefs.triggersCursor) perform(Act.CursorLeft)
-            Pad.R2 -> if (prefs.triggersCursor) perform(Act.CursorRight)
+            Pad.L1 -> if (!edit && !emoji) perform(Act.Shift)
+            Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS || emoji) Act.Letters else Act.Symbols)
+            // in the emoji L2 and R2 switch groups
+            Pad.L2 -> if (emoji) kb.emojiTab(kb.emojiGroup - 1) else if (prefs.triggersCursor) perform(Act.CursorLeft)
+            Pad.R2 -> if (emoji) kb.emojiTab(kb.emojiGroup + 1) else if (prefs.triggersCursor) perform(Act.CursorRight)
             Pad.L3 -> perform(Act.FieldBack)
             Pad.R3 -> perform(Act.FieldNext)
             Pad.SELECT -> perform(Act.EditTools)
@@ -378,8 +471,15 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         handler.removeCallbacks(repeatMove)
     }
 
-    // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open.
+    // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open, but the app also gets the
+    // news that everything is at rest: a press from before Ember opened would never end for it otherwise.
     private var stickHeld = false
+    private val heldBefore = HeldBefore()
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        heldBefore.opened(SystemClock.uptimeMillis())
+    }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (!isInputViewShown) return super.onGenericMotionEvent(event)
@@ -398,18 +498,25 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             stickHeld && held != null && (abs(sx) > 0.35f || abs(sy) > 0.35f) -> held
             else -> null
         }
+        val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
+        val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
+        val resting = HeldBefore.atRest(
+            hx, hy, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
+            event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ), lt, rt,
+        )
+        val released = !hat && abs(sx) <= 0.35f && abs(sy) <= 0.35f && lt < 0.3f && rt < 0.3f
+        if (heldBefore.ignores(dir != null || lt > 0.6f || rt > 0.6f, released, SystemClock.uptimeMillis())) return true
+
         val t = if (hat) 1f else maxOf(abs(sx), abs(sy)).coerceAtMost(1f)
         if (dir != null && dir == held) tilt = t
         else if (dir != null) { startHold(dir, t); stickHeld = true }
         else if (stickHeld) { stopHold(); stickHeld = false }
 
         if (!sawTriggerKeys && prefs.triggersCursor) {
-            val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
-            val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
             if (lt > 0.6f && !ltDown) { ltDown = true; perform(Act.CursorLeft) } else if (lt < 0.3f) ltDown = false
             if (rt > 0.6f && !rtDown) { rtDown = true; perform(Act.CursorRight) } else if (rt < 0.3f) rtDown = false
         }
-        return true
+        return !resting
     }
 
     // ---------------------------------------------------------------- typing
@@ -418,14 +525,17 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val v = view ?: return
         if (prefs.haptics) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (prefs.clickSound) {
-            val am = getSystemService(AUDIO_SERVICE) as AudioManager
-            val fx = when (a) {
-                Act.Delete -> AudioManager.FX_KEYPRESS_DELETE
-                Act.Space -> AudioManager.FX_KEYPRESS_SPACEBAR
-                Act.Enter -> AudioManager.FX_KEYPRESS_RETURN
-                else -> AudioManager.FX_KEYPRESS_STANDARD
-            }
-            am.playSoundEffect(fx, -1f)
+            // Firelight's key sounds, on the media volume (a handheld's volume keys often change only that one): as loud as
+            // Android's media volume, or as Hearth's "Sound volume" with "Follow Hearth's Sound volume"
+            FireSounds.volume = emberVolume(prefs)
+            FireSounds.play(
+                when (a) {
+                    Act.Delete -> FireSound.KeyDelete
+                    Act.Space -> FireSound.KeySpace
+                    Act.Enter -> FireSound.KeyEnter
+                    else -> FireSound.Key
+                },
+            )
         }
     }
 
@@ -440,6 +550,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         when (a) {
             is Act.Text -> {
                 ic.commitText(a.s, 1)
+                if (kb.layer == Layer.EMOJI) rememberEmoji(a.s)
                 if (kb.shift == ShiftState.ONCE || kb.shift == ShiftState.AUTO) kb.shift = ShiftState.OFF
                 updateAutoCaps()
             }
@@ -476,8 +587,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 lastShiftAt = now
             }
             Act.Symbols -> { kb.layer = Layer.SYMBOLS; kb.accents = null; kb.clampFocus() }
+            Act.Emoji -> openEmoji()
+            is Act.Clip -> pasteClip(a.index)
             Act.Letters -> { kb.layer = Layer.LETTERS; kb.selecting = false; kb.clampFocus() }
             Act.EditTools -> {
+                updateClips()
                 kb.layer = if (kb.layer == Layer.EDIT) Layer.LETTERS else Layer.EDIT
                 if (kb.layer == Layer.EDIT) { kb.row = 1; kb.col = 2 } else kb.selecting = false
                 kb.clampFocus()
@@ -564,3 +678,10 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         kb.shift = if (ic.getCursorCapsMode(info.inputType) != 0) ShiftState.AUTO else ShiftState.OFF
     }
 }
+
+/** How many emoji Recent keeps. */
+private const val RECENT_EMOJI = 30
+
+/** The clipboard history keeps the last three copied, each for an hour. */
+private const val CLIPS = 3
+private const val CLIP_KEPT_MS = 60 * 60 * 1000L

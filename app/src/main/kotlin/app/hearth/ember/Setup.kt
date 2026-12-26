@@ -2,6 +2,7 @@ package app.hearth.ember
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +37,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,6 +76,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.layout.RowScope
+import app.hearth.ember.firelight.*
+import app.hearth.ember.firelight.ember.*
+
+/** The setup's steps as embers in the frame. The parts opened from the settings show none. */
+private val SETUP_STEPS = listOf("Welcome", "Turn on", "Your keys", "Tour and try", "Done")
+
+private fun setupIndex(step: SetupStep): Int = when (step) {
+    SetupStep.WELCOME -> 0
+    SetupStep.TURN_ON -> 1
+    SetupStep.LAYOUT, SetupStep.HEARTH, SetupStep.CONFIRM, SetupStep.LETTER -> 2
+    SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT, SetupStep.TRY -> 3
+    SetupStep.READY -> 4
+}
 
 /** The setup of the first start: turn Ember on, a tour of the buttons, and a field to try them. Parts of it open from the settings too. */
 @Composable
@@ -79,257 +102,270 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         val side = if (wide) 28.dp else 20.dp
+        val tall = maxHeight >= 330.dp
         Column(Modifier.fillMaxSize()) {
-            if (step != SetupStep.WELCOME && step != SetupStep.READY) TopBar(step, wide, a.fromSettings, side)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (step) {
-                    SetupStep.WELCOME -> Welcome(a, wide)
-                    SetupStep.TURN_ON -> TurnOn(a, wide, side)
-                    SetupStep.HEARTH -> FollowHearth(a, wide, side)
-                    SetupStep.CONFIRM -> ConfirmButton(a, wide, side)
-                    SetupStep.LETTER -> ButtonLetter(a, wide, side)
-                    SetupStep.TOUR_TYPE -> Tour(a, 1, "Move and type", typeTour(a.look), wide, side)
-                    SetupStep.TOUR_SHORTCUTS -> Tour(a, 2, "More buttons, less moving", shortcutTour, wide, side)
+                    SetupStep.WELCOME -> Welcome(a)
+                    SetupStep.TURN_ON -> TurnOn(a)
+                    SetupStep.LAYOUT -> ChooseLayout(a)
+                    SetupStep.HEARTH -> FollowHearth(a)
+                    SetupStep.CONFIRM -> ConfirmButton(a)
+                    SetupStep.LETTER -> ButtonLetter(a)
+                    SetupStep.TOUR_TYPE -> Tour(a, 1, "Move and type", "The D-pad or the left stick moves between keys; hold to go faster.", typeTour(a.look), wide, side)
+                    SetupStep.TOUR_SHORTCUTS -> Tour(a, 2, "More buttons, less moving", "Shoulder buttons and Start do the common jobs, so you rarely walk to a key.", shortcutTour, wide, side)
                     SetupStep.TOUR_EDIT -> EditTour(a, wide, side)
-                    SetupStep.TRY -> TryIt(a, wide, side)
+                    SetupStep.TRY -> TryIt(a, wide)
                     SetupStep.READY -> Ready(a)
                 }
             }
-            // while the keyboard is open it shows its own hints, and the field needs the room
-            if (step != SetupStep.TRY || WindowInsets.ime.getBottom(LocalDensity.current) == 0) SetupHints(a, step)
+            // the steps' frames draw their own bar (the kit's FireSetupFrame); the tour's pages have it here
+            if (step in TOUR) FireBottomBar(LocalFire.current, setupHints(a, step))
         }
     }
 }
 
 // ---------------------------------------------------------------- the frame around every page
 
-@Composable
-private fun TopBar(step: SetupStep, wide: Boolean, fromSettings: Boolean, side: Dp) {
-    val stage = when (step) {
-        SetupStep.WELCOME, SetupStep.TURN_ON, SetupStep.HEARTH -> 0
-        SetupStep.TRY, SetupStep.READY -> 2
-        else -> 1
-    }
-    Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (wide) Arrangement.SpaceBetween else Arrangement.Center,
-    ) {
-        if (wide || fromSettings) Row(verticalAlignment = Alignment.CenterVertically) {
-            Logo(32.dp)
-            Spacer(Modifier.width(12.dp))
-            T("Ember", size = 17.sp, weight = FontWeight.Bold)
-        }
-        if (!fromSettings) Progress(stage, if (wide) 26.dp else 12.dp)
-    }
-}
+private val TOUR = setOf(SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)
 
+/**
+ * The frame of a step: the kit's [FireSetupFrame] (Hearth's sizes, the steps as embers, the logo's sparks growing with
+ * the steps, the hints), compact on a narrow screen. A part opened from the settings keeps the settings' header and has
+ * no panel (it would hold only the logo). [picture] stands under the words, before the step.
+ */
 @Composable
-private fun Progress(stage: Int, gap: Dp) {
-    val p = LocalPal.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Turn on", "Tour", "Try it").forEachIndexed { i, name ->
-            val reached = i <= stage
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (reached) p.accent else p.btn), contentAlignment = Alignment.Center) {
-                    if (i < stage) EIcon(Ic.Check, p.onAccent, 13.dp)
-                    else T("${i + 1}", size = 11.sp, weight = FontWeight.Bold, color = if (reached) p.onAccent else p.sub)
+private fun Frame(
+    a: SettingsActivity,
+    step: SetupStep,
+    title: String,
+    text: String? = null,
+    picture: (@Composable (Modifier) -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit = {},
+    buttons: @Composable RowScope.() -> Unit = {},
+) {
+    val fp = LocalFire.current
+    if (a.fromSettings) Column(Modifier.fillMaxSize()) {
+        // the settings' header: back to the settings (not on the confirm step, where A and B are answers)
+        FireHeader(side = 28.dp) { EmberTitle(settingsPart(step), "Settings", canFocus = step != SetupStep.CONFIRM) { a.onBackPressedDispatcher.onBackPressed() } }
+        EmberSetupFrame(fp, emptyList(), 0, title, Modifier.weight(1f), text = text, picture = picture, panel = false, content = content, buttons = buttons)
+        FireBottomBar(fp, setupHints(a, step))
+    } else BoxWithConstraints(Modifier.fillMaxSize()) {
+        val index = setupIndex(step)
+        val flame by animateFloatAsState(fireSetupFlame(index, SETUP_STEPS.size), tween(if (LocalAnim.current) 500 else 0), label = "setupFlame")
+        FireSetupFrame(
+            FireApp.Ember, fp, SETUP_STEPS, index, title, text = text, compact = maxWidth < 600.dp, flame = flame, hints = setupHints(a, step),
+            content = {
+                // as Hearth does: the step's choices scroll when they don't fit, and the words above them stay
+                // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    picture?.invoke(Modifier.width(300.dp))
+                    content()
                 }
-                T(name, size = 13.sp, weight = FontWeight.SemiBold, color = if (i == stage) p.text else p.sub, maxLines = 1)
-            }
-            if (i < 2) Box(Modifier.size(gap, 2.dp).background(if (i < stage) p.accent else p.btn))
-        }
+            },
+            buttons = buttons,
+        )
     }
 }
 
+/** Where a part opened from the settings belongs, for the header's line. */
+private fun settingsPart(step: SetupStep): String = when (step) {
+    SetupStep.CONFIRM, SetupStep.LETTER -> "Controls"
+    else -> "Try it"
+}
+
+/**
+ * Back, a button like Next (B does the same). On the confirm step A and B are both answers, so there Back is for a
+ * finger only and never takes the focus ([focusable] false).
+ */
 @Composable
-private fun SetupHints(a: SettingsActivity, step: SetupStep) {
+private fun BackButton(a: SettingsActivity, focusable: Boolean = true) {
+    if (a.canGoBack) Pill("Back", canFocus = focusable, back = true) { a.onBackPressedDispatcher.onBackPressed() }
+}
+
+/** The hints of a step, as Hearth's setup: A Select and B Back; the tour adds Start Skip tour. Each also works as a tap. */
+private fun setupHints(a: SettingsActivity, step: SetupStep): List<FireHint> {
     val ok = a.look.letter(Pad.CONFIRM)
-    val back = hint(a.look.letter(Pad.BACK), "Back") { a.onBackPressedDispatcher.onBackPressed() }
-    HintBar(
-        when (step) {
-            SetupStep.WELCOME, SetupStep.TURN_ON, SetupStep.HEARTH -> listOf(hint("D-pad", "Move"), hint("A+B", "Choose"))
-            SetupStep.CONFIRM -> listOf(hint("A+B", "Press the one you use"))
-            SetupStep.LETTER -> listOf(hint("D-pad", "Move"), hint("Your button", "Choose"))
-            SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> listOf(hint(ok, "Next"), back, hint("Start", "Skip tour"))
-            SetupStep.TRY -> listOf(hint(ok, "Choose"), back, hint("Start", "Done"))
-            SetupStep.READY -> listOf(hint(ok, "Choose"))
-        },
-    )
-}
-
-/** Text on the left and the controls on the right; below each other on an upright screen. */
-@Composable
-private fun Split(title: String, text: String, wide: Boolean, side: Dp, controls: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPal.current
-    val words: @Composable () -> Unit = {
-        T(title, size = 25.sp, weight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        T(text, size = 14.sp, color = p.sub, lineHeight = 20.sp)
-    }
-    if (wide) Row(Modifier.fillMaxSize().padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Column(Modifier.weight(0.36f).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) { words() }
-        Column(Modifier.weight(0.64f).verticalScroll(rememberScrollState()).padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { controls() }
-    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 20.dp)) {
-        words()
-        Spacer(Modifier.height(20.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { controls() }
-    }
-}
-
-/** The handheld beside the words and controls, or above them on an upright screen. */
-@Composable
-private fun WithHandheld(wide: Boolean, side: Dp, content: @Composable ColumnScope.() -> Unit) {
-    if (wide) Row(Modifier.fillMaxSize().padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        HandheldPicture(setOf(Part.FACE), Modifier.weight(0.56f))
-        Column(Modifier.weight(0.44f).verticalScroll(rememberScrollState()), content = content)
-    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 20.dp)) {
-        HandheldPicture(setOf(Part.FACE), Modifier.fillMaxWidth())
-        Spacer(Modifier.height(20.dp))
-        content()
+    val back = FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() }
+    return when (step) {
+        // here A and B are both answers: pressing one is the answer
+        SetupStep.CONFIRM -> if (a.confirmAnswered) listOf(FireHint(ok, "Select", 0), back) else listOf(FireHint("A/B", "Press the one you use", 0))
+        // the first step asks for the confirm button, unless Hearth's button layout gives it
+        SetupStep.WELCOME -> if (a.confirmKnown) listOf(FireHint(ok, "Select", 0)) else listOf(FireHint("A/B", "Press the one you use to confirm", 0))
+        in TOUR -> listOf(FireHint(ok, "Next", 0), back, FireHint("Start", "Skip tour", 0) { a.tapSound(FireSound.Back); a.skipTour() })
+        else -> listOf(FireHint(ok, "Select", 0), back)
     }
 }
 
 @Composable
 private fun rememberFirst(): FocusRequester {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.ask() }
     return first
+}
+
+/**
+ * Asks for the focus until it is there. The frames lay their content out in a BoxWithConstraints, which composes it a
+ * moment later, during layout: a first request can come before the button exists, so it is asked again each frame, for
+ * up to half a second.
+ */
+internal suspend fun FocusRequester.ask() {
+    repeat(30) {
+        if (runCatching { requestFocus() }.isSuccess) {
+            // once more a few frames later: when the window only now gets its focus, Android may first give it to the top item
+            repeat(3) { androidx.compose.runtime.withFrameNanos { } }
+            runCatching { requestFocus() }
+            return
+        }
+        androidx.compose.runtime.withFrameNanos { }
+    }
 }
 
 // ---------------------------------------------------------------- turn on
 
 @Composable
-private fun Welcome(a: SettingsActivity, wide: Boolean) {
-    val p = LocalPal.current
+private fun Welcome(a: SettingsActivity) {
     val first = rememberFirst()
-    val words: @Composable ColumnScope.() -> Unit = {
-        T("Type anywhere with your controller", size = 26.sp, weight = FontWeight.Bold)
-        T("Setup has three short parts. First you turn Ember on, then you see what the buttons do, and then you try them.", size = 15.sp, color = p.sub, lineHeight = 22.sp)
-        Progress(0, if (wide) 26.dp else 12.dp)
-        T("Ember has no internet access, so nothing you type can leave your device.", size = 13.sp, color = p.sub, lineHeight = 18.sp)
-        Pill("Get started", primary = true, focusRequester = first) { a.next() }
-    }
-    if (wide) Row(Modifier.fillMaxSize().padding(start = 20.dp, top = 20.dp, bottom = 4.dp)) {
-        Column(Modifier.weight(0.36f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(p.surface), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Logo(128.dp)
-            Spacer(Modifier.height(16.dp))
-            T("Ember", size = 26.sp, weight = FontWeight.Bold)
-        }
-        Box(Modifier.weight(0.64f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 40.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp), content = words)
-        }
-    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Logo(96.dp)
-        words()
-    }
+    if (a.confirmKnown) Frame(
+        a, SetupStep.WELCOME, "Type anywhere with your controller",
+        "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try. Ember has no internet access, so nothing you type can leave your device.",
+    ) { Pill("Next", primary = true, focusRequester = first) { a.next() } }
+    // Ember doesn't know yet which button confirms: the press that starts the setup tells it (SettingsActivity.startWith).
+    // Next is there for touch alone; the controller's A and B are the answer here, so it takes no focus.
+    else Frame(
+        a, SetupStep.WELCOME, "Type anywhere with your controller",
+        "Ember has no internet access, so nothing you type can leave your device. To begin, press the button you use to confirm.",
+        picture = { HandheldPicture(setOf(Part.FACE), it) },
+    ) { Pill("Next", primary = true, canFocus = false) { a.next() } }
 }
 
 @Composable
-private fun TurnOn(a: SettingsActivity, wide: Boolean, side: Dp) {
+private fun TurnOn(a: SettingsActivity) {
+    val fp = LocalFire.current
     val enabled = remember(a.tick) { a.enabled() }
     val selected = remember(a.tick) { a.selected() }
     val first = remember { FocusRequester() }
-    LaunchedEffect(enabled, selected) { runCatching { first.requestFocus() } }
-    val text = if (!enabled) "Android asks you to do this once. It will warn that a keyboard can see what you type. Ember has no internet access, so nothing you type can leave your device."
-    else "One more step. The next page opens by itself once Ember is your keyboard."
-    Split("Turn the keyboard on", text, wide, side) {
-        Step(1, "Enable Ember", if (enabled) "Done" else "Turn Ember on in Android’s keyboard list, or use root", enabled, !enabled, if (enabled) ({}) else null) {
-            if (!enabled) {
-                Pill("Open settings", primary = true, focusRequester = first) { a.openKeyboardSettings() }
-                Pill("Use root") { a.useRoot() }
-            }
+    LaunchedEffect(enabled, selected) { first.ask() }
+    val text = if (!enabled) "Android asks once. Ember has no internet access, so nothing you type leaves your device."
+    else if (!selected) "One more step: make Ember your keyboard." else "Ember is on and is your keyboard."
+    // the two tasks as option cards with an ember each (a coal until done); root is another way, not a task, so it has no ember.
+    // The step can't be skipped and doesn't go on by itself: once both are done, Next shows and takes the focus.
+    Frame(a, SetupStep.TURN_ON, "Turn the keyboard on", text, content = {
+        Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            OptionCard("Turn on Ember", if (enabled) "Done" else "Android\u2019s keyboard list", Modifier.weight(1f), FireSetupTask(enabled, !enabled), if (!enabled) first else null, canFocus = !enabled) { a.openKeyboardSettings() }
+            OptionCard("Make it your keyboard", if (selected) "Done" else "Pick Ember in Android\u2019s list", Modifier.weight(1f), FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
         }
-        Step(2, "Make it your keyboard", if (selected) "Done" else "Pick Ember in the list Android shows", selected, enabled && !selected, if (selected) ({}) else null) {
-            if (!selected) Pill("Choose keyboard", primary = enabled, enabled = enabled, focusRequester = if (enabled) first else null) { a.showPicker() }
+        if (!enabled) Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            OptionCard("Use root instead", "Without Android\u2019s list", Modifier.weight(1f), quiet = true) { a.useRoot() }
+            Spacer(Modifier.weight(1f))
         }
+    }) {
+        BackButton(a)
         if (enabled && selected) Pill("Next", primary = true, focusRequester = first) { a.next() }
     }
 }
 
 /**
- * One setup step. A step without buttons is itself a focus stop (cardFocus is then its onFocus), so the controller
- * can always walk the whole list; a step with buttons scrolls fully into view when one of them is focused.
+ * A setup choice or task: the kit's [FireOptionCard] (Grow focus) in Ember's focus handling. [task]: an ember before the
+ * title (lit when done or chosen); [quiet]: another way beside the tasks, dimmed and without an ember.
  */
 @Composable
-private fun Step(n: Int, title: String, desc: String, done: Boolean, current: Boolean, cardFocus: (() -> Unit)?, buttons: @Composable () -> Unit) {
-    val p = LocalPal.current
-    val shape = RoundedCornerShape(14.dp)
-    val inner: @Composable () -> Unit = {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(50)).background(if (done) p.accent else p.btn), contentAlignment = Alignment.Center) {
-                if (done) EIcon(Ic.Check, p.onAccent, 18.dp) else T("$n", size = 14.sp, weight = FontWeight.Bold)
-            }
-            Spacer(Modifier.width(14.dp))
-            RowText(title, desc, Modifier.weight(1f))
-            Spacer(Modifier.width(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
-        }
+private fun OptionCard(
+    title: String, sub: String, modifier: Modifier = Modifier, task: FireSetupTask? = null, focusRequester: FocusRequester? = null,
+    canFocus: Boolean = true, quiet: Boolean = false, onClick: () -> Unit,
+) {
+    FocusBox(
+        { if (canFocus) onClick() }, modifier.focusProperties { this.canFocus = canFocus }, RoundedCornerShape(FireSpec.CARD_RADIUS),
+        focusRequester = focusRequester, plain = true, tapSound = if (canFocus) FireSound.Select else null,
+    ) {
+        FireOptionCard(title, sub, LocalFire.current, LocalItemFocused.current, Modifier.fillMaxWidth(), LocalAnim.current, task = task, quiet = quiet)
     }
-    val fade = Modifier.alpha(if (done || current) 1f else 0.62f)
-    if (cardFocus != null) {
-        FocusBox({}, Modifier.fillMaxWidth().then(fade), shape, onFocus = cardFocus) { inner() }
-    } else {
-        Box(
-            Modifier.reveal().fillMaxWidth().shadow(1.5.dp, shape).clip(shape).background(p.surface)
-                .then(if (current) Modifier.border(2.dp, p.accent.copy(alpha = 0.55f), shape) else Modifier).then(fade),
-        ) { inner() }
+}
+
+/** The letter layout, as option cards two to a row. Choosing one only lights its ember; Next goes on. */
+@Composable
+private fun ChooseLayout(a: SettingsActivity) {
+    val fp = LocalFire.current
+    val now = remember(a.tick) { LetterLayout.of(a.prefs.layout) }
+    val first = rememberFirst()
+    Frame(a, SetupStep.LAYOUT, "Which letters do you type with?", "Holding a letter still gives its accents, on every layout. You can change this later in the settings.", content = {
+        LetterLayout.entries.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                row.forEach { l ->
+                    // the layout in use has a lit ember, the others a coal
+                    OptionCard(l.title, l.sub, Modifier.weight(1f), FireSetupTask(l == now, next = true), if (l == now) first else null) { a.chooseLayout(l) }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }) {
+        BackButton(a)
+        Pill("Next", primary = true) { a.next() }
     }
 }
 
 @Composable
-private fun FollowHearth(a: SettingsActivity, wide: Boolean, side: Dp) {
+private fun FollowHearth(a: SettingsActivity) {
     val pr = a.prefs
     val first = rememberFirst()
     // read again after each change
     val match = remember(a.tick) { pr.matchHearth }
     val layout = remember(a.tick) { pr.hearthLayout }
-    Split("Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", wide, side) {
-        ToggleRow("Match Hearth", "Use Hearth’s theme and accent colour", match, first) { pr.matchHearth = it; a.refresh() }
-        ToggleRow("Use Hearth’s button layout", "Confirm with the same button as in Hearth", layout) { pr.hearthLayout = it; a.refresh() }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { Pill("Next", primary = true) { a.next() } }
+    Frame(a, SetupStep.HEARTH, "Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", content = {
+        // two option cards, two to a row as the guide's setup: a lit ember when on; A switches the card
+        Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            OptionCard("Match Hearth", if (match) "On: Hearth\u2019s theme and accent" else "Off: Ember\u2019s own theme and accent", Modifier.weight(1f), FireSetupTask(match, next = true), first) { pr.matchHearth = !match; a.refresh() }
+            OptionCard("Hearth\u2019s buttons", if (layout) "On: the confirm button set in Hearth" else "Off: you choose the confirm button next", Modifier.weight(1f), FireSetupTask(layout, next = true)) { pr.hearthLayout = !layout; a.refresh() }
+        }
+    }) {
+        BackButton(a)
+        Pill("Next", primary = true) { a.next() }
     }
 }
 
 // ---------------------------------------------------------------- the confirm button
 
 @Composable
-private fun ConfirmButton(a: SettingsActivity, wide: Boolean, side: Dp) {
-    val p = LocalPal.current
-    WithHandheld(wide, side) {
-        T("Press the button you use to confirm", size = 23.sp, weight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        T("It is one of these four.", size = 14.sp, color = p.sub)
-        Spacer(Modifier.height(20.dp))
-        // the buttons of this page all mean an answer, so this is for touch alone
-        Pill(if (a.fromSettings) "Cancel" else "I only use touch") { a.onlyTouch() }
+private fun ConfirmButton(a: SettingsActivity) {
+    if (!a.confirmAnswered) {
+        // until the answer, the buttons of this page all mean an answer: pressing the button is the answer
+        Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of the four on the right. Ember sets the rest from it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
+            BackButton(a, focusable = false)
+            // for touch alone
+            Pill(if (a.fromSettings) "Cancel" else "I only use touch", back = a.fromSettings) { a.onlyTouch() }
+        }
+    } else {
+        // the answer is shown and the step waits for Next; the confirm button now selects and the other goes back
+        val first = rememberFirst()
+        val ok = a.look.letter(Pad.CONFIRM)
+        val back = a.look.letter(Pad.BACK)
+        Frame(a, SetupStep.CONFIRM, "Ember confirms with $ok", "And goes back with $back. To change it, go back and press the other one.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
+            BackButton(a)
+            Pill("Next", primary = true, focusRequester = first) { a.next() }
+        }
     }
 }
 
 @Composable
-private fun ButtonLetter(a: SettingsActivity, wide: Boolean, side: Dp) {
-    val p = LocalPal.current
+private fun ButtonLetter(a: SettingsActivity) {
+    val fp = LocalFire.current
     val now = a.look.letter(Pad.CONFIRM)
     val first = rememberFirst()
-    WithHandheld(wide, side) {
-        T("Which letter is on your confirm button?", size = 23.sp, weight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        T("Ember then shows the right letters in the tour and in the hints.", size = 14.sp, color = p.sub, lineHeight = 20.sp)
-        Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (letter in listOf("A", "B")) {
-                val on = letter == now
-                FocusBox(
-                    { a.chooseLetter(letter); a.next() }, Modifier.size(124.dp, 112.dp).semantics { contentDescription = letter },
-                    RoundedCornerShape(18.dp), focusRequester = if (on) first else null,
-                ) {
-                    Box(Modifier.align(Alignment.Center).size(70.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else p.btn), contentAlignment = Alignment.Center) {
-                        T(letter, size = 32.sp, weight = FontWeight.Bold, color = if (on) p.onAccent else p.text)
+    Frame(
+        a, SetupStep.LETTER, "Which letter is on that button?", "For the hints and the tour, so they show what is printed on your controller.",
+        content = {
+            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                for (letter in listOf("A", "B")) {
+                    // choosing one lights its ember; Next goes on
+                    OptionCard(letter, "The letter on it is $letter", Modifier.weight(1f).semantics { contentDescription = letter }, FireSetupTask(letter == now, next = true), if (letter == now) first else null) {
+                        a.chooseLetter(letter)
                     }
                 }
             }
-        }
-        // the focus ring needs a little room
-        Spacer(Modifier.height(8.dp))
+        },
+    ) {
+        BackButton(a)
+        Pill("Next", primary = true) { a.next() }
     }
 }
 
@@ -363,56 +399,77 @@ private val shortcutTour = TourPage(
 ) { s, pitch, show -> ShortcutCallouts(s, pitch, show) }
 
 @Composable
-private fun TourTitle(n: Int, title: String) {
-    T("TOUR $n OF 3", size = 11.sp, weight = FontWeight.Bold, color = LocalPal.current.accent)
-    T(title, size = 23.sp, weight = FontWeight.Bold)
-}
-
-@Composable
 private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Pill("Skip tour") { a.skipTour() }
-        Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
-    }
+    Pill("Skip tour", back = true) { a.skipTour() }
+    Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
 }
 
+/**
+ * Where an element lies within the tour's own box, in pixels, for the veil's hole: measured on the outermost element the
+ * step names, never a part inside it.
+ */
+private class Lit {
+    var box by mutableStateOf(Offset.Zero)
+    var item by mutableStateOf<Rect?>(null)
+    val rect: Rect? get() = item?.translate(-box.x, -box.y)
+}
+
+private fun Modifier.litBox(l: Lit) = onGloballyPositioned { l.box = it.boundsInRoot().topLeft }
+private fun Modifier.litItem(l: Lit) = onGloballyPositioned { l.item = it.boundsInRoot() }
+
 @Composable
-private fun Tour(a: SettingsActivity, n: Int, title: String, page: TourPage, wide: Boolean, side: Dp) {
+private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page: TourPage, wide: Boolean, side: Dp) {
     val first = rememberFirst()
+    val fp = LocalFire.current
     // between the first two pages the handheld tilts towards you, so the shoulder buttons come into view; the labels follow once it stands still
     val from = a.tourPitch ?: page.pitch
     val pitch = remember { Animatable(from) }
     val show = remember { Animatable(if (from == page.pitch) 1f else 0f) }
+    val animate = LocalAnim.current
     LaunchedEffect(Unit) {
         a.tourPitch = page.pitch
         if (from != page.pitch) {
-            pitch.animateTo(page.pitch, tween(550, easing = FastOutSlowInEasing))
-            show.animateTo(1f, tween(200))
-        }
-    }
-    if (wide) Column(Modifier.fillMaxSize().padding(horizontal = side)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { TourTitle(n, title) }
-            TourButtons(a, "Next", first)
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val s = minOf(maxWidth / 780.dp, maxHeight / 296.dp, 1.15f)
-            // the labels around the handheld need this much room; on a smaller screen they become a list
-            if (s >= 0.92f) Box(Modifier.size(780.dp * s, 296.dp * s)) { page.callouts(this, s, pitch.value, show.value) }
-            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                HandheldPicture(page.lit, Modifier.weight(0.54f), pitch.value, page.caps)
-                Column(Modifier.weight(0.46f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { Items(page.items) }
+            // without animations (Android's "Remove animations") the tour shows its end state at once
+            if (animate) {
+                pitch.animateTo(page.pitch, tween(550, easing = FastOutSlowInEasing))
+                show.animateTo(1f, tween(200))
+            } else {
+                pitch.snapTo(page.pitch)
+                show.snapTo(1f)
             }
         }
-    } else Column(Modifier.fillMaxSize().padding(horizontal = side)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
-            HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
-            Spacer(Modifier.height(16.dp))
-            TourTitle(n, title)
-            Spacer(Modifier.height(12.dp))
-            Items(page.items)
+    }
+    val lit = remember { Lit() }
+    var cardH by remember { mutableStateOf(0) }
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
+        // the kit's 400-wide card where there is room for it and the large picture under it (about 190 + 272 with the
+        // labels); on a short screen, as the G2, the card in one row across the top (title, Skip tour, Next)
+        val roomy = maxHeight >= 500.dp
+        // what the page explains: the handheld with its labels, lit by the veil; the card stands above it
+        Column(Modifier.fillMaxSize().padding(start = side, end = side, top = with(density) { cardH.toDp() } + 12.dp + FireSpec.EDGE, bottom = FireSpec.EDGE)) {
+            if (wide) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val s = minOf(maxWidth / 780.dp, maxHeight / 296.dp, 1.15f)
+                // the labels around the handheld need this much room; on a smaller screen they become a list
+                if (s >= 0.92f) Box(Modifier.size(780.dp * s, 296.dp * s).litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
+                else Row(Modifier.litItem(lit), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    HandheldPicture(page.lit, Modifier.weight(0.54f), pitch.value, page.caps)
+                    Column(Modifier.weight(0.46f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { Items(page.items) }
+                }
+            } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.litItem(lit)) {
+                    HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
+                    Spacer(Modifier.height(16.dp))
+                    Items(page.items)
+                }
+            }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.CenterEnd) { TourButtons(a, "Next", first) }
+        FireTourVeil(fp, lit.rect, 18.dp)
+        if (roomy) FireTourCard(title, text, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
+            TourButtons(a, "Next", first)
+        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
+            TourButtons(a, "Next", first)
+        }
     }
 }
 
@@ -435,6 +492,7 @@ private fun polyline(at: List<Offset>) = Path().apply { at.forEachIndexed { i, o
 @Composable
 private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: String, del: String, space: String, close: String) {
     val p = LocalPal.current
+    val fp = LocalFire.current
     val device = Handheld(pitch, 0.91f, 387f, 158f)
     val pad = device.at(-174f, -38f, 6f)
     val stick = device.at(-174f, 36f, 14f)
@@ -442,7 +500,7 @@ private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: Strin
     val rows = List(4) { face.y - 66 + 44 * it }
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "A handheld with a line from each button to its label" }) {
         scale(s * density, s * density, Offset.Zero) {
-            device.draw(this, setOf(Part.DPAD, Part.STICK, Part.FACE), p, false)
+            device.draw(this, setOf(Part.DPAD, Part.STICK, Part.FACE), p, false, fp)
             fun line(at: List<Offset>) = drawPath(polyline(at), p.accent, alpha = show, style = Stroke(1.5f))
             for (o in listOf(pad, stick)) {
                 line(listOf(Offset(176f, o.y), o))
@@ -459,16 +517,18 @@ private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: Strin
     Callout(s, show, false, rows[0], ok, "Type the key", "Hold for ä, é and more")
     Callout(s, show, false, rows[1], del, "Delete", "Hold to keep deleting")
     Callout(s, show, false, rows[2], space, "Space")
-    Callout(s, show, false, rows[3], close, "Close the keyboard")
+    // short, so it stays clear of the panel's edge on the G2
+    Callout(s, show, false, rows[3], close, "Close keyboard")
 }
 
 @Composable
 private fun BoxScope.ShortcutCallouts(s: Float, pitch: Float, show: Float) {
     val p = LocalPal.current
+    val fp = LocalFire.current
     val device = Handheld(pitch, 0.91f, 390f, 158f)
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "A handheld from above, with a line from each button to its label" }) {
         scale(s * density, s * density, Offset.Zero) {
-            device.draw(this, setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), p, true)
+            device.draw(this, setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), p, true, fp)
             fun line(at: List<Offset>) {
                 drawPath(polyline(at), p.accent, alpha = show, style = Stroke(1.5f))
                 drawCircle(p.bg, 4f, at.last(), alpha = show)
@@ -524,16 +584,15 @@ private fun AccentGlyph(key: String) {
             drawCircle(p.accent, size.width * 0.43f, style = Stroke(2.dp.toPx()))
             drawCircle(p.accent, size.width * 0.23f)
         }
-        else -> Box(Modifier.height(22.dp).widthIn(min = 22.dp).clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = if (key.length == 1) 0.dp else 7.dp), contentAlignment = Alignment.Center) {
-            T(key, size = 11.sp, weight = FontWeight.Bold, color = p.onAccent, maxLines = 1)
-        }
+        // a button's badge is the kit's hint key (cream, dark letters), as in the bar; the D-pad and stick signs stay orange
+        else -> Glyph(key)
     }
 }
 
-/** The edit tools themselves, with the words they are working on. */
+/** The edit tools themselves, with the words they are working on: the whole keyboard is lit, the card stands above it. */
 @Composable
 private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
-    val p = LocalPal.current
+    val fp = LocalFire.current
     val first = rememberFirst()
     val kb = remember {
         Kb().apply {
@@ -544,51 +603,67 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         }
     }
     kb.look = a.look
-    kb.keySize = a.prefs.keySize
-    val words: @Composable () -> Unit = {
-        Column {
-            TourTitle(3, "Fix text with Select")
-            Spacer(Modifier.height(6.dp))
-            T("Press Select to open the edit tools. Select, copy, cut, paste, undo, jump by word, or move to the next field of a form (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back.", size = 14.sp, color = p.sub, lineHeight = 20.sp)
-        }
-    }
-    val sample: @Composable () -> Unit = {
-        Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(12.dp)).background(p.surface).border(1.dp, p.line, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+    val sample: @Composable (Modifier) -> Unit = { m ->
+        Box(m.height(46.dp).fireSolid(fp, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
             Row {
                 T("Meet me ", size = 16.sp)
-                Box(Modifier.background(p.accent, RoundedCornerShape(3.dp))) { T("at eight", size = 16.sp, color = p.onAccent) }
+                Box(Modifier.background(fp.accent, RoundedCornerShape(3.dp))) { T("at eight", size = 16.sp, color = fp.onAccent) }
             }
         }
     }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).padding(horizontal = side), contentAlignment = Alignment.Center) {
-            if (wide) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                Box(Modifier.weight(0.58f).verticalScroll(rememberScrollState())) { words() }
-                Column(Modifier.weight(0.42f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    sample()
-                    TourButtons(a, "Try it", first)
-                }
-            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                words()
-                sample()
-                TourButtons(a, "Try it", first)
+    val lit = remember { Lit() }
+    val text = "Copy, cut, paste, undo, jump by word or to the next field (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back."
+    val density = LocalDensity.current
+    var cardH by remember { mutableIntStateOf(0) }
+    BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
+        // a screen with room has the tour card beside the field; a handheld's short screen the card in one row, so the keys stay clear
+        val roomy = maxHeight >= 560.dp
+        kb.keySize = if (roomy) a.prefs.keySize else 0
+        // on a short screen everything starts 12 under the one-row card, so the card never covers the keys
+        Column(Modifier.fillMaxSize().padding(top = if (roomy) 0.dp else with(density) { cardH.toDp() } + FireSpec.EDGE * 2)) {
+            // the words being edited, where there is room for them (a short screen may have none between the card and the keys)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
+                if (maxHeight >= 46.dp) sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
             }
+            Box(Modifier.litItem(lit)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
         }
-        KeyboardView(kb, onKey = { _, _ -> }, onHint = {})
+        FireTourVeil(fp, lit.rect, 26.dp)
+        if (roomy) FireTourCard(
+            "Fix text with Select", text, 2, 3, fp,
+            Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()),
+        ) { TourButtons(a, "Try it", first) }
+        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, text = text) {
+            TourButtons(a, "Try it", first)
+        }
     }
 }
 
 // ---------------------------------------------------------------- try it
 
-/** A field with Ember open and four small tasks. Nothing typed here is kept. */
+/** Try it's forward button: "Skip" until all four tasks are done (the kit's fireSetupNext), then "Next", or "Done" from the settings. */
+private fun tryLabel(a: SettingsActivity, allDone: Boolean): String =
+    if (a.fromSettings && allDone) "Done" else fireSetupNext(skippable = true, allDone = allDone)
+
+/**
+ * A field with Ember open and four small tasks. Nothing typed here is kept. With the keyboard closed it is a step like the
+ * others (the kit's panel, the words, the tasks as option cards, Back and Skip). While the keyboard is open the window
+ * gets shorter (adjustResize): then the panel, the sentence and the bar step aside, and a one-line title, the field with
+ * Back and Skip beside it and the four tasks in one row stay above the keys. The field never changes its place in the
+ * layout, so it keeps the focus (and the keyboard) when the rest changes around it.
+ */
 @Composable
-private fun TryIt(a: SettingsActivity, wide: Boolean, side: Dp) {
-    val p = LocalPal.current
+private fun TryIt(a: SettingsActivity, wide: Boolean) {
+    val fp = LocalFire.current
     val field = rememberFirst()
     var text by remember { mutableStateOf("") }
     var done by remember { mutableStateOf(emptySet<Int>()) }
     val l = a.look
-    val tasks = listOf(l.letter(Pad.CONFIRM) to "Type a letter", "L1" to "Make a capital", l.letter(Pad.Y) to "Add a space", l.letter(Pad.X) to "Delete a letter")
+    val tasks = listOf(
+        Triple(l.letter(Pad.CONFIRM), "Type a letter", "${l.letter(Pad.CONFIRM)} on any key"),
+        Triple("L1", "Make a capital", "L1, then a letter"),
+        Triple(l.letter(Pad.Y), "Add a space", "${l.letter(Pad.Y)} anywhere"),
+        Triple(l.letter(Pad.X), "Delete a letter", "${l.letter(Pad.X)} anywhere"),
+    )
     val current = tasks.indices.firstOrNull { it !in done }
     val change: (String) -> Unit = { new ->
         val now = done.toMutableSet()
@@ -598,33 +673,73 @@ private fun TryIt(a: SettingsActivity, wide: Boolean, side: Dp) {
         if (new.count { it == ' ' } > text.count { it == ' ' }) now += 2
         done = now
         text = new
+        a.tryDone = now.size == tasks.size
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T("Try it yourself", size = 22.sp, weight = FontWeight.Bold)
-                T("Type anything. Nothing here is saved.", size = 13.sp, color = p.sub)
-            }
-            Spacer(Modifier.width(12.dp))
-            Pill(if (a.fromSettings) "Done" else "Finish", primary = true) { a.next() }
+    LaunchedEffect(Unit) { a.tryDone = false }
+    val index = setupIndex(SetupStep.TRY)
+    val flame by animateFloatAsState(fireSetupFlame(index, SETUP_STEPS.size), tween(if (LocalAnim.current) 500 else 0), label = "setupFlame")
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // the keyboard is open: too little room for the whole step (the G2 keeps 140 to 160 above Ember's keys)
+        val typing = maxHeight < 360.dp
+        val panel = !typing && !a.fromSettings && maxWidth >= 600.dp
+        // On a handheld the whole step just fits: Back and Skip keep 16 above the bar (the guide: at least 12). The gaps
+        // tighten a little more where Android's status bar takes some of the height.
+        val roomy = maxHeight >= 500.dp
+        val squeeze = if (roomy) 0f else ((467f - maxHeight.value) / 24f).coerceIn(0f, 1f)
+        val buttons: @Composable RowScope.() -> Unit = {
+            BackButton(a)
+            Pill(tryLabel(a, done.size == tasks.size), primary = true) { a.next() }
         }
-        TryField(text, change, field, l.letter(Pad.CONFIRM)) { a.next() }
-        tasks.indices.chunked(if (wide) 4 else 2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { i -> Task(tasks[i].first, tasks[i].second, i in done, i == current) } }
+        Column(Modifier.fillMaxSize()) {
+            if (a.fromSettings && !typing) FireHeader(side = 28.dp) { EmberTitle(settingsPart(SetupStep.TRY), "Settings") { a.onBackPressedDispatcher.onBackPressed() } }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                if (panel) EmberSetupPanel(fp, SETUP_STEPS, index, flame)
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                        .padding(horizontal = if (typing) 20.dp else if (panel) 40.dp else 28.dp)
+                        .padding(top = if (typing) 10.dp else (14f - 8f * squeeze).dp, bottom = if (typing) 10.dp else if (roomy) 14.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
+                ) {
+                    if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${SETUP_STEPS.size}", style = fireCaps(fp.accent))
+                        BasicText("Try it yourself", style = fireTitle(18.sp, fp.text), maxLines = 1)
+                    } else {
+                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${SETUP_STEPS.size}", style = fireCaps(fp.accent))
+                        // from the settings the header already says "Try it"
+                        if (!a.fromSettings) BasicText("Try it yourself", style = fireTitle(28.sp, fp.text), maxLines = 2)
+                        BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = if (roomy) 10.dp else (2f - 2f * squeeze).dp), style = fireText(16.sp, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f)) { TryField(text, change, field, l.letter(Pad.CONFIRM)) { a.next() } }
+                        if (typing) buttons()
+                    }
+                    if (typing) Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                        tasks.forEachIndexed { i, (key, label, _) -> Task(key, label, i in done, i == current) }
+                    } else tasks.indices.chunked(2).forEach { row ->
+                        // the tasks as the kit's task cards: a coal until done, then a lit ember; the next one brighter
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                            row.forEach { i -> FireOptionCard(tasks[i].second, tasks[i].third, fp, false, Modifier.weight(1f), LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
+                        }
+                    }
+                    if (!typing) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+                }
+            }
+            if (!typing) FireBottomBar(fp, setupHints(a, SetupStep.TRY))
         }
     }
 }
 
+/**
+ * One task of Try it while the keyboard is open, in one line: its ember (a coal until done, then lit), its button and its
+ * words. The next one to do has brighter text than the others, never a ring: only the focus has a ring.
+ */
 @Composable
-private fun Task(key: String, label: String, done: Boolean, current: Boolean) {
-    val p = LocalPal.current
-    val shape = RoundedCornerShape(50)
-    Row(
-        Modifier.height(34.dp).clip(shape).background(p.surface).then(if (current) Modifier.border(1.5.dp, p.accent, shape) else Modifier).padding(start = 8.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (done) Box(Modifier.size(22.dp).clip(shape).background(p.accent), contentAlignment = Alignment.Center) { EIcon(Ic.Check, p.onAccent, 14.dp) } else Glyph(key)
-        T(label, size = 13.sp, weight = FontWeight.Medium, color = if (done) p.sub else p.text, maxLines = 1)
+private fun Task(key: String, label: String, done: Boolean, next: Boolean) {
+    val fp = LocalFire.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FireEmberDot(done, fp)
+        Glyph(key)
+        BasicText(label, style = fireText(13.sp, if (next) fp.text else fp.sub, if (next) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
     }
 }
 
@@ -661,8 +776,8 @@ private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: F
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { inner ->
             Box(
-                Modifier.fillMaxWidth().height(48.dp).clip(shape).background(p.surface)
-                    .border(2.dp, if (focused) p.accent else p.line, shape).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().height(48.dp).fireFocus(focused, FireFocusKind.Dense, 12.dp, LocalFire.current, LocalAnim.current)
+                    .fireSolid(LocalFire.current, shape).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (text.isEmpty()) T("Press $confirm here, then type", size = 16.sp, color = p.sub)
@@ -674,20 +789,12 @@ private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: F
 
 @Composable
 private fun Ready(a: SettingsActivity) {
-    val p = LocalPal.current
     val first = rememberFirst()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Logo(84.dp)
-            T("Ember is ready", size = 28.sp, weight = FontWeight.Bold)
-            T(
-                "Open any text field and Ember appears. From now on, the Ember icon opens the settings. You can take the tour again there, under About.",
-                Modifier.widthIn(max = 470.dp), size = 15.sp, color = p.sub, lineHeight = 22.sp, align = TextAlign.Center,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Open settings") { a.openSettings() }
-                Pill("Done", primary = true, focusRequester = first) { a.finish() }
-            }
-        }
+    Frame(
+        a, SetupStep.READY, "Ember is ready",
+        "Open any text field and Ember appears. The Ember icon on the keyboard opens the settings; the tour is there again under Try it.",
+    ) {
+        Pill("Open settings") { a.openSettings() }
+        Pill("Done", primary = true, focusRequester = first) { a.finish() }
     }
 }

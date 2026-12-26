@@ -1,0 +1,256 @@
+package app.hearth.ember.firelight.ember
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.hearth.ember.R
+import app.hearth.ember.firelight.FireApp
+import app.hearth.ember.firelight.FireCardSpec
+import app.hearth.ember.firelight.FireEmberDot
+import app.hearth.ember.firelight.FireFocusKind
+import app.hearth.ember.firelight.FireFontScale
+import app.hearth.ember.firelight.FireHint
+import app.hearth.ember.firelight.FireHints
+import app.hearth.ember.firelight.FireIcon
+import app.hearth.ember.firelight.FireIcons
+import app.hearth.ember.firelight.FireMark
+import app.hearth.ember.firelight.FirePal
+import app.hearth.ember.firelight.LocalFireSerif
+import app.hearth.ember.firelight.fireCaps
+import app.hearth.ember.firelight.fireFocus
+import app.hearth.ember.firelight.fireGlass
+import app.hearth.ember.firelight.fireText
+
+// Ember's own Firelight parts: the keyboard, drawn exactly as the canvas "Firelight — all four apps" shows it. Not shared
+// with the other apps. Ember is always solid (nothing see-through under the keys). The keyboard only draws: Ember passes
+// its layout, the focused key and its own key handling through keyModifier, so where focus goes stays as it is.
+
+/** Fraunces, bundled (OFL), for the titles of Ember's settings. */
+val EmberFraunces = FontFamily(
+    Font(R.font.fraunces_medium, FontWeight.Medium),
+    Font(R.font.fraunces_semibold, FontWeight.SemiBold),
+)
+
+/** Wrap Ember's settings and setup in this: titles in Fraunces, the font size followed up to 1.3. */
+@Composable
+fun EmberFireType(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalFireSerif provides EmberFraunces) { FireFontScale(content) }
+}
+
+/** Ember's own three settings cards (top row). */
+val EmberSettingsCards = listOf(
+    FireCardSpec(FireIcons.keys, "Typing", "Letters, accents, emoji"),
+    FireCardSpec(FireIcons.cursor, "Try it", "A field to try Ember"),
+    // a card that names another app shows that app's own logo (the guide)
+    FireCardSpec(FireIcons.home, "Hearth", "Hearth\u2019s look and buttons", mark = FireApp.Hearth),
+)
+
+/** The kinds of key: a letter, a quieter function key (Shift, ?123, the arrows), the orange Enter, and an empty gap. */
+enum class EmberKeyKind { Letter, Mod, Enter, Gap }
+
+/** One key of a layout: its label, its width in key widths, its kind, and what TalkBack says when the label is a sign. */
+data class EmberKey(val label: String, val weight: Float = 1f, val kind: EmberKeyKind = EmberKeyKind.Letter, val spoken: String? = null)
+
+private fun letters(s: String) = s.map { EmberKey(it.toString()) }
+
+/** The letters layer, as on the canvas. */
+val EmberLetters: List<List<EmberKey>> = listOf(
+    letters("1234567890"),
+    letters("qwertyuiop"),
+    listOf(EmberKey("", 0.5f, EmberKeyKind.Gap)) + letters("asdfghjkl") + listOf(EmberKey("", 0.5f, EmberKeyKind.Gap)),
+    listOf(EmberKey("\u21E7", 1.5f, EmberKeyKind.Mod, "Shift")) + letters("zxcvbnm") + listOf(EmberKey("\u232B", 1.5f, EmberKeyKind.Mod, "Delete")),
+    listOf(
+        EmberKey("?123", 1.5f, EmberKeyKind.Mod), EmberKey("\u270E", 1f, EmberKeyKind.Mod, "Edit tools"), EmberKey(","),
+        EmberKey("", 4f, EmberKeyKind.Letter, "Space"), EmberKey("."), EmberKey("\u2039", 1f, EmberKeyKind.Mod, "Cursor left"),
+        EmberKey("\u203A", 1f, EmberKeyKind.Mod, "Cursor right"), EmberKey("Search", 2f, EmberKeyKind.Enter),
+    ),
+)
+
+/** The edit tools layer, as on the canvas. */
+val EmberEditTools: List<List<EmberKey>> = run {
+    val t = 2.2f
+    val gap = EmberKey("", 1f, EmberKeyKind.Gap)
+    val thin = EmberKey("", 0.3f, EmberKeyKind.Gap)
+    listOf(
+        listOf(gap, EmberKey("\u2191", 1f, EmberKeyKind.Mod, "Cursor up"), gap, thin, EmberKey("Copy", t), EmberKey("Cut", t), EmberKey("Paste", t)),
+        listOf(EmberKey("\u2039", 1f, EmberKeyKind.Mod, "Cursor left"), EmberKey("Select", 1f, EmberKeyKind.Mod), EmberKey("\u203A", 1f, EmberKeyKind.Mod, "Cursor right"), thin, EmberKey("Select all", t), EmberKey("Word \u2039", t), EmberKey("Word \u203A", t)),
+        listOf(gap, EmberKey("\u2193", 1f, EmberKeyKind.Mod, "Cursor down"), gap, thin, EmberKey("Undo", t), EmberKey("Redo", t), EmberKey("Line start / end", t)),
+        listOf(EmberKey("ABC", 1.5f, EmberKeyKind.Mod), EmberKey("Settings", 1.8f, EmberKeyKind.Mod), EmberKey("", 3.2f, EmberKeyKind.Letter, "Space"), EmberKey("\u232B", 1.5f, EmberKeyKind.Mod, "Delete"), EmberKey("Go", 2f, EmberKeyKind.Enter)),
+    )
+}
+
+/** One key. Dense focus: cream with the ring inside. */
+@Composable
+fun FireEmberKey(
+    key: EmberKey,
+    pal: FirePal,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 46.dp,
+    animate: Boolean = true,
+    /** Ember's own icon for the key (Shift, Delete, Enter), drawn in the colour given, before the label. */
+    icon: (@Composable (Color) -> Unit)? = null,
+) {
+    if (key.kind == EmberKeyKind.Gap) { Spacer(modifier.height(height)); return }
+    val shape = RoundedCornerShape(12.dp)
+    val bg = when {
+        focused -> pal.focusFill
+        key.kind == EmberKeyKind.Enter -> pal.accent
+        key.kind == EmberKeyKind.Mod -> pal.text.copy(alpha = 0.07f)
+        else -> pal.text.copy(alpha = 0.13f)
+    }
+    val fg = when {
+        focused -> pal.onFocus
+        key.kind == EmberKeyKind.Enter -> pal.onAccent
+        key.kind == EmberKeyKind.Mod -> pal.sub
+        else -> pal.text
+    }
+    val letter = key.kind == EmberKeyKind.Letter
+    Box(
+        modifier
+            .height(height)
+            .fireFocus(focused, FireFocusKind.Dense, 12.dp, pal, animate)
+            .clip(shape)
+            .background(bg, shape)
+            .then(if (key.spoken != null) Modifier.semantics { contentDescription = key.spoken } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon?.invoke(fg)
+            if (key.label.isNotEmpty()) BasicText(
+                key.label,
+                style = fireText(if (letter && key.label.length <= 2) 19.sp else 15.sp, fg, when { key.kind == EmberKeyKind.Enter -> FontWeight.Bold; focused || !letter -> FontWeight.SemiBold; else -> FontWeight.Medium }),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * The keyboard: a solid sheet with rounded top corners at the bottom of the screen, the keys centred, at most [width]
+ * wide; under them Ember's logo, the settings button, the chip that says which layer is on ("LETTERS", "EDIT TOOLS ·
+ * SELECTING") and the hints. [focused] is the focused key as row and column, or null.
+ */
+@Composable
+fun FireEmberKeyboard(
+    pal: FirePal,
+    rows: List<List<EmberKey>>,
+    focused: Pair<Int, Int>?,
+    chip: String,
+    hints: List<FireHint>,
+    modifier: Modifier = Modifier,
+    width: Dp = 1000.dp,
+    animate: Boolean = true,
+    keyModifier: (Int, Int) -> Modifier = { _, _ -> Modifier },
+    settings: @Composable () -> Unit = {
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { FireIcon(FireIcons.sliders, pal.sub.copy(alpha = 0.8f), size = 18.dp, stroke = 2f, label = "Ember settings") }
+    },
+) {
+    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(pal.solid, shape)
+            .drawBehind { drawRect(pal.line, size = Size(size.width, 1.dp.toPx())) },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(Modifier.widthIn(max = width).fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            rows.forEachIndexed { r, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEachIndexed { c, k ->
+                        FireEmberKey(k, pal, focused == (r to c), keyModifier(r, c).weight(k.weight), animate = animate)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(54.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                FireMark(FireApp.Ember, pal, 24.dp, label = null)
+                settings()
+                Row(
+                    Modifier.height(28.dp).fireGlass(pal, RoundedCornerShape(50)).padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FireEmberDot(true, pal, size = 6.dp)
+                    BasicText(chip.uppercase(), style = fireCaps(pal.text).copy(fontSize = 11.sp))
+                }
+                Spacer(Modifier.weight(1f))
+                FireHints(hints, pal, keySize = app.hearth.ember.firelight.FireSpec.HINT_KEY_COMPACT)
+            }
+        }
+    }
+}
+
+private fun syms(s: String) = s.map { EmberKey(it.toString()) }
+private val EmberBottomRow = listOf(
+    EmberKey("ABC", 1.5f, EmberKeyKind.Mod), EmberKey("\u270E", 1f, EmberKeyKind.Mod, "Edit tools"), EmberKey(","),
+    EmberKey("", 4f, EmberKeyKind.Letter, "Space"), EmberKey("."), EmberKey("\u2039", 1f, EmberKeyKind.Mod, "Cursor left"),
+    EmberKey("\u203A", 1f, EmberKeyKind.Mod, "Cursor right"), EmberKey("Search", 2f, EmberKeyKind.Enter),
+)
+
+/** The numbers and symbols layer (?123), as on the canvas. The last key of the bottom row is the field's Enter. */
+val EmberNumbers: List<List<EmberKey>> = listOf(
+    syms("1234567890"),
+    syms("@#\$_&-+()/"),
+    listOf(EmberKey("=\\<", 1.5f, EmberKeyKind.Mod, "More symbols")) + syms("*\"':;!?") + listOf(EmberKey("\u232B", 1.5f, EmberKeyKind.Mod, "Delete")),
+    listOf(EmberKey("", 1f, EmberKeyKind.Gap)) + syms("%~|\u2022\u221A\u03C0") + listOf(EmberKey("", 1f, EmberKeyKind.Gap)),
+    EmberBottomRow,
+)
+
+/** The more-symbols layer (=\<), as on the canvas. */
+val EmberSymbols: List<List<EmberKey>> = listOf(
+    syms("~`|\u2022\u221A\u03C0\u00F7\u00D7\u00B6\u2206"),
+    syms("\u00A3\u20AC\u00A5^\u00B0={}\\"),
+    listOf(EmberKey("?123", 1.5f, EmberKeyKind.Mod)) + syms("\u00A9\u00AE\u2122\u2713[]<>") + listOf(EmberKey("\u232B", 1.5f, EmberKeyKind.Mod, "Delete")),
+    listOf(EmberKey("", 1f, EmberKeyKind.Gap)) + syms("\u00BF\u00A1\u00AB\u00BB\u201E\u201C\u201D") + listOf(EmberKey("", 1f, EmberKeyKind.Gap)),
+    EmberBottomRow,
+)
+
+/** The accents of the common letters, in the order the bar shows them. */
+val EmberAccentsOf: Map<Char, String> = mapOf(
+    'a' to "\u00E0\u00E1\u00E2\u00E4\u00E6\u00E3\u00E5\u0101", 'e' to "\u00E8\u00E9\u00EA\u00EB\u0113\u0117\u0119",
+    'i' to "\u00EE\u00EF\u00ED\u012B\u012F\u00EC", 'o' to "\u00F4\u00F6\u00F2\u00F3\u0153\u00F8\u014D\u00F5",
+    'u' to "\u00FB\u00FC\u00F9\u00FA\u016B", 'c' to "\u00E7\u0107\u010D", 'n' to "\u00F1\u0144", 's' to "\u00DF\u015B\u0161", 'y' to "\u00FF", 'z' to "\u017E\u017A\u017C",
+)
+
+/**
+ * The accents bar: a solid row of keys just above the keyboard, over the letter it belongs to. Left and right choose, A
+ * types, B cancels. [focused] is the chosen accent.
+ */
+@Composable
+fun FireEmberAccents(accents: String, focused: Int, pal: FirePal, modifier: Modifier = Modifier, animate: Boolean = true, keyModifier: (Int) -> Modifier = { Modifier }) {
+    Row(
+        modifier.clip(RoundedCornerShape(18.dp)).background(pal.solid).padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        accents.forEachIndexed { i, ch ->
+            FireEmberKey(EmberKey(ch.toString()), pal, i == focused, keyModifier(i).size(52.dp, 48.dp), height = 48.dp, animate = animate)
+        }
+    }
+}
