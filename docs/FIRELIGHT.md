@@ -39,7 +39,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireButtons.kt` | `FireButton` (Glass, Solid, Quiet, Accent for a dialog's main action, Primary for a page's main action), `FireIconButton`, `FireRow`. |
 | `FireKeys.kt` | Hearth's key rows and sizes, `FireKey`. |
 | `FireDialog.kt` | `FireScrim`, `FireDialogCard`. |
-| `FireStates.kt` | `FireLoadingLine`, `FireMessage`, `FireKeyMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
+| `FireStates.kt` | `FireLoadingLine`, `FireDownloading` with `FireDownload` and `fireDownloadPercent` (a download that runs), `FireMessage`, `FireKeyMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
 | `FireMenus.kt` | `FireMenuPanel` (Start menu) with `FireMenuScrim` behind it, `FirePopupMenu` (the small menu next to an item). |
 | `FireSetup.kt` | `FireSetupFrame`, `FireOptionCard`, `fireSetupFlame`. |
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
@@ -599,7 +599,16 @@ Decided for every app. Mockups: the canvas section "The parts every app shares".
   something (Ember's accents, selecting text on a web page) it keeps that meaning. Where an app shows a menu, it uses
   the shared look: a small solid card next to the item, list rows, focus on the first row.
 - **Find bar (Wildfire):** a solid bar under the header, the same field as search, "3 of 12", up and down, Close.
-- **Downloads (Wildfire):** list rows with the loading line in each row; a lit ember when done; a message when one
+- **A download looks the same in every app** (`FireDownloading`; on a settings row `FireSettingRow(download = …)`): the name
+  and the line under it at the left, the percentage at the right ("52%", without a space), and under both a bar 4 high that
+  fills in the accent. An icon or ember stands in front of all of it. While the size is not known there is no number and the
+  bar's light moves across; without animations it stands still. "Downloading" alone, without a bar, is never enough.
+  - *The app's own update:* "Version 0.3.0 is available", under it "Downloading from GitHub". The number never stands in the name.
+  - *Emulators and cores:* the name, under it "Downloading".
+  - *Files a person downloads:* under the name the size too, "6.2 MB of 12 MB", or "6.2 MB so far" while the whole size is not known.
+  - *Not downloads,* and so not drawn like this: jobs that are counted ("12 of 340", with the loading line under the header),
+    the start of a game, the loading of a web page, and Skewer's builds.
+- **Downloads (Wildfire):** list rows, each running one drawn as above; a lit ember when done; a message when one
   finishes.
 - **Permissions:** first our own dialog says why (Not now, Continue), then Android asks. When the answer is no, the
   setting shows a coal and "Allow in Android settings".

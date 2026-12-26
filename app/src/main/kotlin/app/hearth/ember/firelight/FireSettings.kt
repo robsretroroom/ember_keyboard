@@ -119,6 +119,8 @@ fun FireSettingGroup(label: String, pal: FirePal) {
  * The right part reads [focused] to turn dark on the cream.
  * [locked]: a row that can't be changed here ("Set in Hearth"): greyed, still a focus stop, and A does nothing.
  * [shown]: the row whose content stands beside the list while the focus is elsewhere: a quiet fill, as the open tab's.
+ * [download]: what the row stands for is being downloaded (an update): the percentage takes the place of [right], with the
+ * bar under it ([FireDownloading]).
  */
 @Composable
 fun FireSettingRow(
@@ -132,6 +134,7 @@ fun FireSettingRow(
     locked: Boolean = false,
     onTap: (() -> Unit)? = null,
     shown: Boolean = false,
+    download: FireDownload? = null,
     right: @Composable RowScope.() -> Unit = {},
 ) {
     val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
@@ -150,11 +153,21 @@ fun FireSettingRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ember != null) FireEmberDot(ember, pal, grey)
-        Column(Modifier.weight(1f).then(grey), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            BasicText(title, style = fireText(FireType.ROW, fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (download != null) {
+            FireDownloading(download.progress, pal, focused, Modifier.weight(1f).then(grey), animate) { SettingWords(title, sub, pal, focused, animate) }
+        } else {
+            SettingWords(title, sub, pal, focused, animate, Modifier.weight(1f).then(grey))
+            Row(grey, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = right)
         }
-        Row(grey, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = right)
+    }
+}
+
+/** A setting's name and the line under it. */
+@Composable
+private fun SettingWords(title: String, sub: String?, pal: FirePal, focused: Boolean, animate: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        BasicText(title, style = fireText(FireType.ROW, fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
