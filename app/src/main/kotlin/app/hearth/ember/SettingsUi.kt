@@ -276,8 +276,11 @@ fun ToggleRow(title: String, desc: String?, on: Boolean, focusRequester: FocusRe
 }
 
 @Composable
-fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, locked: Boolean = false, value: String = "", end: ListEnd = ListEnd.None, onClick: () -> Unit) {
-    SettingRow(title, desc, onClick, focusRequester, onFocus, locked, end) { focused -> FireSettingValue(value, LocalFire.current, focused, animate = LocalAnim.current) }
+fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, locked: Boolean = false, value: String = "", end: ListEnd = ListEnd.None, about: String? = null, onClick: () -> Unit) {
+    SettingRow(title, desc, onClick, focusRequester, onFocus, locked, end, aboutText = about) { focused ->
+        // no arrow on a locked row: A opens nothing there
+        if (!locked) FireSettingValue(value, LocalFire.current, focused, animate = LocalAnim.current)
+    }
 }
 
 /** A row of plain information. It can still be focused, so the controller reaches every part of a list. */
@@ -669,7 +672,10 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester) {
     val silent = status == HearthTheme.Status.FOUND && pr.hearthConfirm.isEmpty()
     val locked = follow && !missing && !silent
     Group("Buttons")
-    ActionRow("Confirm button", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", first, locked = locked, end = ListEnd.First) { a.openFromSettings(SetupStep.CONFIRM) }
+    ActionRow(
+        "Confirm button", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", first, locked = locked, end = ListEnd.First,
+        about = if (locked) "Set in Hearth: \u201CUse Hearth\u2019s button layout\u201D is on, so Ember takes Hearth\u2019s button. Turn it off under Hearth to choose here." else null,
+    ) { a.openFromSettings(SetupStep.CONFIRM) }
     Group("Letter on your confirm button")
     Choices(
         listOf("A" to "For the hints and the tour", "B" to null), if (l.letter(Pad.CONFIRM) == "A") 0 else 1,
