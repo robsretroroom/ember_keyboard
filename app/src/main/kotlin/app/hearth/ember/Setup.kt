@@ -622,8 +622,9 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         kb.keySize = if (roomy) a.prefs.keySize else 0
         // on a short screen everything starts 12 under the one-row card, so the card never covers the keys
         Column(Modifier.fillMaxSize().padding(top = if (roomy) 0.dp else with(density) { cardH.toDp() } + FireSpec.EDGE * 2)) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
-                sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
+            // the words being edited, where there is room for them (a short screen may have none between the card and the keys)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
+                if (maxHeight >= 46.dp) sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
             }
             Box(Modifier.litItem(lit)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
         }
