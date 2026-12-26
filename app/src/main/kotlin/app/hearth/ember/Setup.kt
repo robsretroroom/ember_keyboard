@@ -685,7 +685,7 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         // On a handheld the whole step just fits: Back and Skip keep 16 above the bar (the guide: at least 12). The gaps
         // tighten a little more where Android's status bar or the settings' header takes some of the height.
         val roomy = maxHeight >= 500.dp
-        val squeeze = if (roomy) 0f else ((467f - (maxHeight.value - if (a.fromSettings) 32f else 0f)) / 32f).coerceIn(0f, 1f)
+        val squeeze = if (roomy) 0f else ((467f - (maxHeight.value - if (a.fromSettings) 32f else 0f)) / 24f).coerceIn(0f, 1f)
         val buttons: @Composable RowScope.() -> Unit = {
             BackButton(a)
             Pill(tryLabel(a, done.size == tasks.size), primary = true) { a.next() }
