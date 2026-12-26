@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -25,13 +27,13 @@ import androidx.compose.ui.unit.Dp
 // Firelight kit, part 6 of 26: the five logos in Firelight's one-colour style (white on Dark and AMOLED, dark brown on
 // Light), drawn from the same shapes as each app's own logo. Same file in all five apps, see FireSpec.kt.
 // Each app's own animated logo (splash, setup, handover) keeps its own code and timing; it only takes its colours from
-// FirePal.mark, markCut and markDim.
+// FirePal.mark and markDim, and draws the flame with [fireFlame], whose heart is a real hole.
 
 enum class FireApp { Hearth, Cauldron, Ember, Wildfire, Skewer }
 
 /**
  * The palette for a logo that stands on the cream of focus (a focused card, row or button): the logo turns dark like the
- * text, its quiet parts like the second line, and its gaps take the focus colour. Pass it to [FireMark] there.
+ * text, its quiet parts like the second line; the focus colour shows through its holes. Pass it to [FireMark] there.
  */
 fun FirePal.markOnFocus(): FirePal = copy(mark = onFocus, markDim = onFocusSub, markCut = focusFill)
 
@@ -69,6 +71,14 @@ private fun DrawScope.grid(gw: Float, gh: Float, gx: Float, gy: Float, block: Dr
 /** The family's flame, on a 48 grid: the same in all five logos. */
 internal val fireFlameOuter by lazy { p("M24,37c-4.4,0 -7,-2.8 -7,-6.4c0,-3 2,-5 3.7,-7c0.6,1.6 1.5,2.4 2.5,3c0,-3.2 1.6,-6.4 4,-8.6c0.4,4 4.8,6.2 4.8,12.2c0,3.8 -3,6.8 -8,6.8z") }
 internal val fireFlameInner by lazy { p("M24,37c-2.2,0 -3.6,-1.4 -3.6,-3.2c0,-1.9 1.4,-3 2.2,-4.2c0.5,0.9 1.2,1.3 1.7,1.7c0.4,-1.4 1.3,-2.4 2,-3.3c0.9,2 1.3,3.2 1.3,4.8c0,2.4 -1.8,4.2 -3.6,4.2z") }
+/** The flame as it is drawn: its heart is a real hole, never painted, so whatever is behind the logo shows in it. */
+internal val fireFlame by lazy {
+    Path().apply {
+        addPath(fireFlameOuter)
+        addPath(fireFlameInner)
+        fillType = PathFillType.EvenOdd
+    }
+}
 private val arch by lazy {
     listOf(
         "M7.000 21.100A17 17 0 0 1 9.322 13.423L12.670 15.625A13 13 0 0 0 11.000 21.100Z",
@@ -84,6 +94,8 @@ private val arch by lazy {
 }
 private val potRim by lazy { p("M9 16h30v3H9z") }
 private val potBody by lazy { p("M11 19h26c0 9-5 14-13 14s-13-5-13-14z") }
+/** The pot, 1.3 wider all round: the fire under it is not drawn here, which leaves a thin gap between the two. */
+internal val fireCauldronGap by lazy { p("M9.69,17.7 9.7,19.48 9.72,19.95 9.74,20.42 9.81,21.33 9.86,21.78 9.99,22.65 10.06,23.08 10.24,23.91 10.46,24.72 10.71,25.5 10.99,26.25 11.15,26.62 11.49,27.33 11.67,27.67 12.06,28.33 12.27,28.65 12.71,29.27 12.94,29.57 13.18,29.85 13.69,30.4 13.95,30.67 14.5,31.16 15.08,31.63 15.69,32.05 16.01,32.25 16.66,32.63 17.34,32.96 18.04,33.26 18.4,33.39 19.14,33.63 19.9,33.84 20.68,34 21.08,34.07 21.89,34.18 22.72,34.26 23.57,34.3 24.43,34.3 25.28,34.26 26.11,34.18 26.92,34.07 27.72,33.93 28.49,33.74 29.23,33.52 29.96,33.26 30.66,32.96 31.34,32.63 31.99,32.25 32.31,32.05 32.92,31.63 33.5,31.16 34.05,30.67 34.31,30.4 34.82,29.85 35.29,29.27 35.52,28.97 35.94,28.33 36.14,28.01 36.51,27.33 36.85,26.62 37.15,25.88 37.29,25.5 37.54,24.72 37.76,23.91 37.94,23.08 38.08,22.22 38.14,21.78 38.23,20.88 38.28,19.95 38.3,19.48 38.31,17.7Z") }
 
 // Ember's coals and Wildfire's pines, on the 48 grid. Each three times: whole; with the gap round the full flame cut out; and that gap.
 private val coals by lazy { p("M17,43 17.51,42.98 17.96,42.91 18.35,42.79 18.69,42.62 18.84,42.52 19.09,42.29 19.29,42 19.37,41.84 19.49,41.49 19.55,41.09 19.56,40.87 19.54,40.4 19.4,39.6 17.6,33.8 17.49,33.48 17.36,33.19 17.11,32.8 16.93,32.58 16.71,32.39 16.48,32.22 16.23,32.08 15.95,31.97 15.65,31.89 15.33,31.83 14.8,31.8 9.5,32.1 9.08,32.15 8.49,32.28 7.97,32.49 7.49,32.77 7.08,33.12 6.72,33.54 6.51,33.86 6.25,34.4 6.1,34.8 4.8,39.8 4.76,40.55 4.77,40.78 4.82,41.2 4.93,41.58 5.09,41.91 5.3,42.2 5.42,42.33 5.71,42.55 5.87,42.64 6.22,42.8 6.63,42.91 6.86,42.95 7.34,42.99ZM26.96,42.98 27.39,42.88 27.64,42.78 27.84,42.66 28.02,42.5 28.15,42.33 28.25,42.12 28.31,41.89 28.34,41.49 28.31,41.2 28.2,40.7 27,37.1 26.84,36.77 26.65,36.49 26.36,36.18 26.03,35.94 25.65,35.79 25.23,35.71 23,35.7 22.66,35.72 22.45,35.76 22.16,35.86 21.97,35.94 21.72,36.11 21.49,36.32 21.35,36.49 21.16,36.77 21,37.1 19.8,40.7 19.69,41.2 19.66,41.49 19.67,41.76 19.75,42.12 19.91,42.42 20.16,42.66 20.36,42.78 20.74,42.92 21.2,43 26.8,43ZM40.91,42.98 41.37,42.91 41.78,42.8 42.13,42.64 42.29,42.55 42.58,42.33 42.81,42.06 42.91,41.91 43.07,41.58 43.17,41.2 43.23,40.78 43.24,40.55 43.2,39.8 41.9,34.8 41.75,34.4 41.58,34.03 41.28,33.54 41.05,33.25 40.79,32.99 40.51,32.77 40.2,32.57 39.86,32.41 39.51,32.28 39.12,32.19 38.5,32.1 33.2,31.8 33.02,31.8 32.51,31.86 32.05,31.97 31.64,32.15 31.4,32.3 31.18,32.48 30.98,32.69 30.72,33.05 30.58,33.33 30.45,33.64 28.6,39.6 28.46,40.4 28.44,40.87 28.47,41.29 28.56,41.67 28.63,41.84 28.71,42 28.91,42.29 29.16,42.52 29.31,42.62 29.65,42.79 30.04,42.91 30.49,42.98 30.74,42.99 40.4,43Z") }
@@ -101,8 +113,7 @@ private fun DrawScope.flame(pal: FirePal, amount: Float, dy: Float, color: Color
     if (amount <= 0f) return
     translate(0f, dy) {
         scale(amount, amount, pivot = Offset(24f, 37f)) {
-            drawPath(fireFlameOuter, color)
-            drawPath(fireFlameInner, pal.markCut)
+            drawPath(fireFlame, color)
         }
     }
 }
@@ -117,22 +128,9 @@ private fun DrawScope.hearth(pal: FirePal, amount: Float) {
 }
 
 private fun DrawScope.cauldron(pal: FirePal, amount: Float) {
-    // the whole pot (rim, body, legs) and a small fire under it (60 % of Hearth's flame) in the logo's colour, a thin gap in
-    // the cut colour between them so they don't run together when small; the bubbles above in the quieter colour
-    val s = amount * 0.6f
-    flame(pal, s, 4f)
-    if (s > 0f) {
-        // the gap only where it crosses the flame, so the pot gets no outline over background art
-        translate(0f, 4f) {
-            scale(s, s, pivot = Offset(24f, 37f)) {
-                clipPath(fireFlameOuter) {
-                    scale(1f / s, 1f / s, pivot = Offset(24f, 37f)) {
-                        translate(0f, -4f) { drawPath(potBody, pal.markCut, style = Stroke(2.6f)) }
-                    }
-                }
-            }
-        }
-    }
+    // the whole pot (rim, body, legs) and a small fire under it (60 % of Hearth's flame) in the logo's colour, with a thin
+    // gap between them, a real hole, so they don't run together when small; the bubbles above in the quieter colour
+    clipPath(fireCauldronGap, ClipOp.Difference) { flame(pal, amount * 0.6f, 4f) }
     drawLine(pal.mark, Offset(15f, 31f), Offset(12f, 37f), 2.4f, StrokeCap.Round)
     drawLine(pal.mark, Offset(33f, 31f), Offset(36f, 37f), 2.4f, StrokeCap.Round)
     drawPath(potRim, pal.mark)

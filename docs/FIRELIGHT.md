@@ -278,12 +278,14 @@ Every screen, in every app:
 - Titles use Fraunces (bundle it in every app and list it under Licences, OFL); all other text the sans.
   Serif titles get a minimum height, never a fixed one.
 - Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Where an app names another app (a "Hearth" card, a "Connect Hearth" row, a "Use Hearth's folders" button), it shows that app's real logo with `FireMark`, on focus with `pal.markOnFocus()`; never a home-made icon that imitates it. All five share the family's
-  flame, its heart in `markCut`. Ember's is the bed of coals: three coals and the flame on them in `mark`, two sparks in
-  `markDim`. Wildfire's is the treeline: two pines and the flame between them in `mark`, three sparks in `markDim`. The thin
-  gap between the flame and the coals or pines is a real hole, never painted, so glass, artwork and cards show through. Cauldron's pot (rim, body and legs) and the small fire under it (60 % of Hearth's flame) are `mark`, with a
-  thin gap in `markCut` between them; the bubbles above it are `markDim`. Skewer's is three pieces (a square, a ball, a
+  flame, in `mark`, its heart a real hole (`fireFlame`). Ember's is the bed of coals: three coals and the flame on them in `mark`, two sparks in
+  `markDim`. Wildfire's is the treeline: two pines and the flame between them in `mark`, three sparks in `markDim`. Cauldron's pot (rim, body and legs) and the small fire under it (60 % of Hearth's flame) are `mark`, with a
+  thin gap between them; the bubbles above it are `markDim`. Skewer's is three pieces (a square, a ball, a
   square) in `mark` on a skewer in `markDim`, tilted over the family's flame. Each app's own animated logo (splash, setup,
-  handover) keeps its code and timing but takes `FirePal.mark`, `markCut` and `markDim`.
+  handover) keeps its code and timing but takes `FirePal.mark` and `markDim`, and `fireFlame` for the flame.
+- **Every gap in a logo is a real hole, never painted:** the heart of the flame, the gap between the flame and the coals,
+  the pines or the pot. So glass, artwork and cards show through, whatever their colour. This holds for the apps' own
+  animated logos and for the app icons too.
 
 ## Surfaces
 
