@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0-rc4
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The setup starts by asking for the button you use to confirm. From then on A selects and B goes back on every step, and no step goes on by itself: choose, then Next.
+- Menu sounds: the settings, the setup and the tour now play Firelight's sounds when you move, reach the end of a list, switch pages, choose and go back. They have their own switch under Look and sound.
+- Ember's sounds play at Android's media volume. With Hearth installed, "Follow Hearth's Sound volume" makes them as loud as Hearth's slider instead.
+- The settings and the setup hide Android's navigation strip, so the button hints sit on the screen's bottom edge; a swipe from the bottom brings the strip back.
+- The edit tools' page of the tour no longer covers the keys.
+
 ## 0.3.0-rc3
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
