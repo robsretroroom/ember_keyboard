@@ -36,7 +36,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireMarks.kt` | `FireMark`: the five logos in one colour, with the flame size for setup. `markAsIcon(ink)` gives the palette for a logo in place of an icon (a "Hearth" card or row), `markOnFocus()` for any other logo on the cream of focus. |
 | `FireType.kt` | Text sizes, `fireTitle`/`fireText`/`fireCaps`, `LocalFireSerif`, `FireFontScale` (caps Android's font size at 1.3; only Ember and Skewer follow it for now, see "Text size"). |
 | `FireIcons.kt` | `FireIcons` (one shared set: Hearth's icons plus those of the quick menus, games and the browser) and `FireIcon`. |
-| `FireButtons.kt` | `FireButton` (Glass, Solid, Quiet, Accent for a dialog's main action, Primary for a page's main action), `FireIconButton`, `FireRow`. |
+| `FireButtons.kt` | `FireButton` (Glass, Solid, Quiet, Accent for a dialog's main action, Primary for a page's main action, both in the accent), `FireIconButton`, `FireRow`. |
 | `FireKeys.kt` | Hearth's key rows and sizes, `FireKey`. |
 | `FireDialog.kt` | `FireScrim`, `FireDialogCard`. |
 | `FireStates.kt` | `FireLoadingLine`, `FireDownloading` with `FireDownload` and `fireDownloadPercent` (a download that runs), `FireMessage`, `FireKeyMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
@@ -308,6 +308,11 @@ The same everywhere, through `Modifier.fireFocus`:
 - **Dense** for keys, list rows, tabs, menu rows, text fields and buttons in a row: a 2 ring inside, nothing outside,
   no growing.
 - The focused item is filled with `focusFill` (cream; dark brown on Light) and drawn above its neighbours.
+- **Only the item with the focus is cream** (dark brown on Light), so it is seen at once (Paul's decision). A main button (Play,
+  Resume, Next, Update, Continue; Play and Pause on a music card) is in the accent without the focus, with `onAccent` for its
+  text, and turns cream with the dark text and the accent ring when it gets it, on pages and in dialogs alike. The one
+  exception is the red button that switches the device off: it stays red and gets a cream ring. The light
+  keys of the hint bar (A, B) are signs, not items that take the focus, and stay as they are.
 - **Losing focus is soft:** fill, text and outline of the item that lost focus fade together (`FOCUS_OUT_MS`, 180); its
   outline is at a third of its strength at once (`FOCUS_OUT_RING`), so no bare outline is left behind. The new item is
   focused as fast as before. Fill with `fireFocusFill`, colour text and icons with `fireInk`, never with a plain
