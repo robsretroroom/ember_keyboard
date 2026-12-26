@@ -154,6 +154,10 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.13-sdk34
 
+      # The buttons and the D-pad while Ember opens, is open and is let go. Unlike the pictures, a failure here fails the build.
+      - name: Test the controller
+        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberImeHeldTest" --stacktrace
+
       # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
       - name: Draw the Firelight pictures
         continue-on-error: true

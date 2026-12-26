@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 13 of 25: the Start menu panel and the small menu next to an item. Same file in all four apps,
+// Firelight kit, part 13 of 26: the Start menu panel and the small menu next to an item. Same file in all five apps,
 // see FireSpec.kt. Both only draw: what is in them, when they open (long-press, Options, Start) and where focus goes
 // stay each app's own. Put FireRows in them.
 

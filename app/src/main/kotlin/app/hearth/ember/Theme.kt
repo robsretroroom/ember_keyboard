@@ -41,6 +41,3 @@ fun palette(mode: ThemeMode, accent: Int): Pal {
 val LocalPal = staticCompositionLocalOf { palette(ThemeMode.DARK, 0) }
 
 /** Hearth's coral and amber, used by the logo. */
-val Coral = Color(0xFFFF7A45)
-val Amber = Color(0xFFFFB454)
-val KeyGrey = Color(0xFF2A2E36)

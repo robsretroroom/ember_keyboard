@@ -286,6 +286,12 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         if (!isInputViewShown) return super.onKeyDown(keyCode, event)
         val p = mapPad(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2) sawTriggerKeys = true
+        if (event.repeatCount > 0 && taken[keyCode] != event.downTime) {
+            // held since before Ember opened: the app got the press, so onKeyUp leaves it the release, and the repeats
+            // go nowhere. Repeats that Android makes from a hat or stick (FALLBACK) say that direction is an old one.
+            if ((event.flags and KeyEvent.FLAG_FALLBACK) != 0) heldBefore.oldRepeat()
+            return true
+        }
         taken[keyCode] = event.downTime
         val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
         if (direction) {
@@ -465,8 +471,15 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         handler.removeCallbacks(repeatMove)
     }
 
-    // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open.
+    // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open, but the app also gets the
+    // news that everything is at rest: a press from before Ember opened would never end for it otherwise.
     private var stickHeld = false
+    private val heldBefore = HeldBefore()
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        heldBefore.opened(SystemClock.uptimeMillis())
+    }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (!isInputViewShown) return super.onGenericMotionEvent(event)
@@ -485,18 +498,25 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             stickHeld && held != null && (abs(sx) > 0.35f || abs(sy) > 0.35f) -> held
             else -> null
         }
+        val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
+        val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
+        val resting = HeldBefore.atRest(
+            hx, hy, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
+            event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ), lt, rt,
+        )
+        val released = !hat && abs(sx) <= 0.35f && abs(sy) <= 0.35f && lt < 0.3f && rt < 0.3f
+        if (heldBefore.ignores(dir != null || lt > 0.6f || rt > 0.6f, released, SystemClock.uptimeMillis())) return true
+
         val t = if (hat) 1f else maxOf(abs(sx), abs(sy)).coerceAtMost(1f)
         if (dir != null && dir == held) tilt = t
         else if (dir != null) { startHold(dir, t); stickHeld = true }
         else if (stickHeld) { stopHold(); stickHeld = false }
 
         if (!sawTriggerKeys && prefs.triggersCursor) {
-            val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
-            val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
             if (lt > 0.6f && !ltDown) { ltDown = true; perform(Act.CursorLeft) } else if (lt < 0.3f) ltDown = false
             if (rt > 0.6f && !rtDown) { rtDown = true; perform(Act.CursorRight) } else if (rt < 0.3f) rtDown = false
         }
-        return true
+        return !resting
     }
 
     // ---------------------------------------------------------------- typing

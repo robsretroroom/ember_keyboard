@@ -81,7 +81,7 @@ fun LicencesPopup(a: SettingsActivity) {
                 }
             },
         ) {
-            Pill("Close", primary = true, focusRequester = close) { a.licences = false }
+            Pill("Close", primary = true, focusRequester = close, back = true) { a.licences = false }
         }
     }
 }

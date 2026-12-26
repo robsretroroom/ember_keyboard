@@ -51,7 +51,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 
-// Firelight kit, part 18 of 25: the header of every screen and the tab row. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 18 of 26: the header of every screen and the tab row. Same file in all five apps, see FireSpec.kt.
 
 /** The header, FireSpec.HEADER high, 28 from the sides: [left] takes the room, [right] sits at the end. */
 @Composable
@@ -76,7 +76,7 @@ fun FireHeader(
 @Composable
 fun FireBrand(app: FireApp, title: String, pal: FirePal, modifier: Modifier = Modifier, sub: String? = null) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        FireMark(app, pal, if (app == FireApp.Ember) 30.dp else 34.dp, label = null)
+        FireMark(app, pal, 34.dp, label = null)
         BasicText(title, style = fireTitle(FireType.SCREEN_TITLE, pal.text), maxLines = 1)
         if (sub != null) BasicText(sub, Modifier.padding(start = 6.dp), style = fireText(FireType.BODY, pal.sub), maxLines = 1)
     }

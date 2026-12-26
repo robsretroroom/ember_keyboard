@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 16 of 25: tours. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 16 of 26: tours. Same file in all five apps, see FireSpec.kt.
 // A tour dims the screen except a hole FireSpec.EDGE larger than the item it explains. Because the real focus sits on the
 // card's button meanwhile, the veil draws the focus glow and a thin ring round the item itself, only outside its edge, as
 // Hearth's tour does. Beside it, a solid card. Start skips the tour at any time and every

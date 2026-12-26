@@ -33,6 +33,15 @@ The emoji come in Unicode's groups, with the ones you used last first. L2 and R2
 
 With Clipboard history on (Settings › Typing, off at first), the last three things you copy stand beside the edit tools: move right to reach them, A pastes one, X removes it, B goes back to the tools.
 
+## Sounds
+
+Two switches under Settings › Look and sound:
+
+- **Key click sound** (off at first) gives each key a soft typing sound.
+- **Interface sounds** (on at first) play in Ember's settings, setup and tour when you move, choose, switch pages or go back.
+
+Ember's sounds play at Android's media volume. With Hearth installed, "Follow Hearth's Sound volume" makes them as loud as Hearth's own sounds.
+
 ## Private by design
 
 Ember asks for no internet access, so nothing you type can leave your device. It keeps nothing you type and learns nothing from it.

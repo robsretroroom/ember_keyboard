@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 7 of 25: type. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 7 of 26: type. Same file in all five apps, see FireSpec.kt.
 
 /** The serif for titles. Each app provides its bundled Fraunces here; without it, the system serif. */
 val LocalFireSerif = staticCompositionLocalOf<FontFamily> { FontFamily.Serif }
@@ -23,13 +23,15 @@ val LocalFireSans = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 
 /** Text sizes of every Firelight screen. */
 object FireType {
-    /** Android's font size setting is followed up to this much; above it, text stays at this size so layouts hold. */
+    /** In an app that follows Android's font size setting: up to this much; above it, text stays at this size so layouts hold. */
     const val MAX_FONT_SCALE = 1.3f
 
     val SCREEN_TITLE = 30.sp
     val STATE_TITLE = 30.sp
     val DIALOG_TITLE = 24.sp
     val CARD_TITLE = 24.sp
+    /** On a card too narrow for [CARD_TITLE]: two side by side on a phone held upright. */
+    val CARD_TITLE_NARROW = 18.sp
     val SPLASH_NAME = 32.sp
     val ROW = 16.sp
     val BODY = 15.sp
@@ -55,7 +57,10 @@ fun fireText(size: TextUnit, color: Color, weight: FontWeight = FontWeight.Mediu
 fun fireCaps(color: Color): TextStyle =
     TextStyle(fontFamily = LocalFireSans.current, fontSize = FireType.CAPS, fontWeight = FontWeight.Bold, color = color, letterSpacing = 0.1.em)
 
-/** Wrap an app's root in this: Android's font size setting is followed up to [FireType.MAX_FONT_SCALE]. */
+/**
+ * Wrap an app's root in this: caps Android's font size setting at [FireType.MAX_FONT_SCALE]. It changes nothing in an app
+ * that fixes its font scale at 1.0 (Hearth, Cauldron, Wildfire for now). See docs/FIRELIGHT.md, "Text size".
+ */
 @Composable
 fun FireFontScale(content: @Composable () -> Unit) {
     val d = LocalDensity.current

@@ -73,7 +73,7 @@ class Prefs(ctx: Context) {
     var haptics by bool("haptics", true)
     var clickSound by bool("clickSound", false)
 
-    /** Firelight's menu sounds in the settings, setup and tour (moving, choosing, going back). */
+    /** "Interface sounds": Firelight's menu sounds in the settings, setup and tour. Saved under its first name, so nobody's choice is lost. */
     var menuSounds by bool("menuSounds", true)
 
     /** Ember's sounds as loud as Hearth's Sound volume (only while Hearth is installed); off: Android's media volume. */

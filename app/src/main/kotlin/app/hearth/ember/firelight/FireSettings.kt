@@ -37,8 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 25 of 25: the pages behind the settings cards, and the licences. Same file in all four apps, see
-// FireSpec.kt. Header as Hearth's: a back button for a finger, the page's name in the serif and "Settings" beside it; the
+// Firelight kit, part 25 of 26: the pages behind the settings cards, and the licences. Same file in all five apps, see
+// FireSpec.kt. Header as Hearth's: a back button (a focus stop through the app's backModifier), the page's name in the serif and "Settings" beside it; the
 // clock and battery at the right when the app shows them (headerRight: FireStatus; Ember keeps Android's status bar and
 // shows none). Under it the pages as tabs with L1 and R1 (all of the app's own, a line, then Look and sound, Controls,
 // System). Left: the settings in a glass panel, grouped under small
@@ -118,6 +118,7 @@ fun FireSettingGroup(label: String, pal: FirePal) {
  * FireSettingBar). [ember]: a lit ember (on, ready, connected), a coal (off, not allowed, missing), or none. Dense focus.
  * The right part reads [focused] to turn dark on the cream.
  * [locked]: a row that can't be changed here ("Set in Hearth"): greyed, still a focus stop, and A does nothing.
+ * [shown]: the row whose content stands beside the list while the focus is elsewhere: a quiet fill, as the open tab's.
  */
 @Composable
 fun FireSettingRow(
@@ -130,6 +131,7 @@ fun FireSettingRow(
     animate: Boolean = true,
     locked: Boolean = false,
     onTap: (() -> Unit)? = null,
+    shown: Boolean = false,
     right: @Composable RowScope.() -> Unit = {},
 ) {
     val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
@@ -137,17 +139,18 @@ fun FireSettingRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            // as Hearth's own rows: 52, and 54 with a line under the title
+            .heightIn(min = 52.dp)
             .fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, pal, animate)
             .clip(shape)
-            .fireFocusFill(focused, pal, shape, animate)
+            .fireFocusFill(focused, pal, shape, animate, if (shown) Modifier.background(pal.text.copy(alpha = 0.14f), shape) else Modifier)
             .fireTap(title, if (locked) ({}) else onTap)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ember != null) FireEmberDot(ember, pal, grey)
-        Column(Modifier.weight(1f).then(grey), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f).then(grey), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             BasicText(title, style = fireText(FireType.ROW, fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -262,11 +265,16 @@ fun FireLicences(
     sub: String = "Settings",
     textScroll: ScrollState = rememberScrollState(),
     onBack: (() -> Unit)? = null,
+    /** The back button for a finger only unless the app makes it a focus stop, as on its settings pages: then pass its
+     *  focus handling here and [backFocused]. */
+    backFocused: Boolean = false,
+    backModifier: Modifier = Modifier.focusProperties { canFocus = false },
+    /** Whether the list has the focus. Without it (the focus is on the back button) the row of the shown licence is quiet. */
+    listFocused: Boolean = !backFocused,
 ) {
     Column(modifier.fillMaxSize()) {
         FireHeader(side = side, right = { headerRight() }) {
-            // the same header as the settings pages; the back button here stays for a finger only, as before
-            FireScreenTitle("Licences", pal, sub = sub, onBack = onBack, backModifier = Modifier.focusProperties { canFocus = false }, animate = animate)
+            FireScreenTitle("Licences", pal, sub = sub, onBack = onBack, backFocused = backFocused, backModifier = backModifier, animate = animate)
         }
         Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             Column(
@@ -274,7 +282,8 @@ fun FireLicences(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 licences.forEachIndexed { i, l ->
-                    FireSettingRow(l.name, pal, i == focused, rowModifier(i), sub = l.licence, animate = animate) { FireSettingValue("", pal, i == focused) }
+                    val on = i == focused && listFocused
+                    FireSettingRow(l.name, pal, on, rowModifier(i), sub = l.licence, animate = animate, shown = i == focused) { FireSettingValue("", pal, on) }
                 }
             }
             val l = licences.getOrNull(focused)
