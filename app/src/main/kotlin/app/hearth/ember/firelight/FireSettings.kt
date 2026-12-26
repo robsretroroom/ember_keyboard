@@ -118,6 +118,7 @@ fun FireSettingGroup(label: String, pal: FirePal) {
  * FireSettingBar). [ember]: a lit ember (on, ready, connected), a coal (off, not allowed, missing), or none. Dense focus.
  * The right part reads [focused] to turn dark on the cream.
  * [locked]: a row that can't be changed here ("Set in Hearth"): greyed, still a focus stop, and A does nothing.
+ * [shown]: the row whose content stands beside the list while the focus is elsewhere: a quiet fill, as the open tab's.
  */
 @Composable
 fun FireSettingRow(
@@ -130,6 +131,7 @@ fun FireSettingRow(
     animate: Boolean = true,
     locked: Boolean = false,
     onTap: (() -> Unit)? = null,
+    shown: Boolean = false,
     right: @Composable RowScope.() -> Unit = {},
 ) {
     val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
@@ -140,7 +142,7 @@ fun FireSettingRow(
             .heightIn(min = 64.dp)
             .fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, pal, animate)
             .clip(shape)
-            .fireFocusFill(focused, pal, shape, animate)
+            .fireFocusFill(focused, pal, shape, animate, if (shown) Modifier.background(pal.text.copy(alpha = 0.14f), shape) else Modifier)
             .fireTap(title, if (locked) ({}) else onTap)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -266,6 +268,8 @@ fun FireLicences(
      *  focus handling here and [backFocused]. */
     backFocused: Boolean = false,
     backModifier: Modifier = Modifier.focusProperties { canFocus = false },
+    /** Whether the list has the focus. Without it (the focus is on the back button) the row of the shown licence is quiet. */
+    listFocused: Boolean = !backFocused,
 ) {
     Column(modifier.fillMaxSize()) {
         FireHeader(side = side, right = { headerRight() }) {
@@ -277,7 +281,8 @@ fun FireLicences(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 licences.forEachIndexed { i, l ->
-                    FireSettingRow(l.name, pal, i == focused, rowModifier(i), sub = l.licence, animate = animate) { FireSettingValue("", pal, i == focused) }
+                    val on = i == focused && listFocused
+                    FireSettingRow(l.name, pal, on, rowModifier(i), sub = l.licence, animate = animate, shown = i == focused) { FireSettingValue("", pal, on) }
                 }
             }
             val l = licences.getOrNull(focused)

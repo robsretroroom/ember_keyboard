@@ -114,7 +114,8 @@ fun FireSettingsHome(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val columns = if (maxWidth >= FireSettingsHomeSpec.WIDE) 3 else 2
             Column(
-                Modifier.fillMaxSize().verticalScroll(gridState ?: rememberScrollState()).padding(horizontal = 28.dp).padding(top = FireSpec.EDGE, bottom = FireSpec.EDGE),
+                // above a bar without a band the cards fade out, as every list there (the guide, "Screen layout", 3)
+                Modifier.fillMaxSize().then(if (LocalFireBand.current) Modifier else Modifier.fireBarFade()).verticalScroll(gridState ?: rememberScrollState()).padding(horizontal = 28.dp).padding(top = FireSpec.EDGE, bottom = FireSpec.EDGE),
                 verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
                 cards.chunked(columns).forEachIndexed { r, row ->

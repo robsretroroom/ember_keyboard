@@ -120,7 +120,10 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 | Light and AMOLED of every board | the same layout with `firePal(FireMode.Light)` or `firePal(FireMode.Amoled)`; nothing else changes |
 
 **Active tab.** The active tab is cream only while focus is on the tabs (`FireTabs(focused = true)`). When focus is
-on the content below, it is a quiet grey pill (`focused = false`). The same goes for Wildfire's Normal/Private.
+on the content below, it is a quiet grey pill (`focused = false`). The same goes for Wildfire's Normal/Private, and for
+a list whose chosen row shows its content beside it: with the focus elsewhere that row is the quiet pill
+(`FireSettingRow(shown = true)`; `FireLicences` does it itself while its back button has the focus). Two things
+never look focused at once.
 
 **More tabs than fit.** A tab bar in the header has a widest size held sideways (Hearth: 384, five entries) and never
 pushes the other buttons away. The rest scrolls inside it: by finger, with L1/R1 and with the D-pad. The names fade out
@@ -240,7 +243,9 @@ Every screen, in every app:
    stops on a hint**: it has the button itself. The same goes for the L1/R1 keys beside tabs.
    **A hint is only there while its button does something.** While a button is greyed or a row is locked, its hint leaves
    the bar: no "A Select" on a locked row, no "Undo" while there is nothing to undo. It is back as soon as the button
-   works again.
+   works again. The same goes for an empty list, an empty search field (no Delete, Space or Clear), and a line or card that
+   is only read. The word says what the button does there ("Pick up", then "Drop"). When two buttons do the same, one hint
+   is enough; the other button keeps working.
    Hint keys are 40 (`FireSpec.HINT_KEY`, letter 14), a comfortable finger target; 28 (`HINT_KEY_COMPACT`, letter 12)
    only inside Ember's keyboard and for the L1/R1 keys beside tabs.
    **With or without the band.** Hearth's bar has no band, line or glow on any screen, and neither has Cauldron's in
