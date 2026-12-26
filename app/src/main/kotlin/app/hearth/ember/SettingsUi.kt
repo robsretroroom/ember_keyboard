@@ -89,17 +89,34 @@ fun EmberApp(a: SettingsActivity) {
     SideEffect { a.colorBars(look.pal) }
     // Firelight: the palette, the type and the warm room behind every screen (Ember has no artwork, and never uses glass's blur)
     ProvideFire(look.pal) {
-        FireBackdrop(LocalFire.current) {
-            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                val step = a.step
-                if (step != null) key(step) { SetupScreen(a, step) } else SettingsScreen(a)
-                if (a.licences) LicencesPopup(a)
+        CompositionLocalProvider(LocalTapSound provides a::tapSound, LocalBackButtons provides a.backButtons) {
+            FireBackdrop(LocalFire.current) {
+                Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    val step = a.step
+                    if (step != null) key(step) { SetupScreen(a, step) } else SettingsScreen(a)
+                    if (a.licences) LicencesPopup(a)
+                }
             }
         }
     }
 }
 
 // ---------------------------------------------------------------- building blocks
+
+/** Plays a tap's sound ([SettingsActivity.tapSound]); silent when a button was pressed, which makes its own sound. */
+val LocalTapSound = androidx.compose.runtime.staticCompositionLocalOf<(FireSound) -> Unit> { {} }
+
+/** See [SettingsActivity.backButtons]. */
+val LocalBackButtons = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableIntState?> { null }
+
+/** Counts an element in [count] while [here] is true. */
+@Composable
+private fun CountWhile(count: androidx.compose.runtime.MutableIntState?, here: Boolean) {
+    if (count != null) androidx.compose.runtime.DisposableEffect(count, here) {
+        if (here) count.intValue += 1
+        onDispose { if (here) count.intValue -= 1 }
+    }
+}
 
 /**
  * When this element or anything inside it gets the controller focus, scroll it fully into view with a margin,
@@ -144,12 +161,15 @@ fun FocusBox(
     kind: FireFocusKind = FireFocusKind.Dense,
     radius: Dp = 12.dp,
     end: ListEnd = ListEnd.None,
+    /** What a tap on it sounds like; null where a tap does nothing. */
+    tapSound: FireSound? = FireSound.Select,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val p = LocalPal.current
     val fp = LocalFire.current
     val animate = LocalAnim.current
+    val tapped = LocalTapSound.current
     val share = fireFocusShare(focused && !plain, animate)
     // the ends of a list scroll it all the way (the kit's FireScrollEnds), in place of only bringing the row into view
     val scroll = LocalPageScroll.current
@@ -161,7 +181,7 @@ fun FocusBox(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .then(if (plain) Modifier else Modifier.fireItem(focused, kind, radius, if (bg == Color.Transparent) FireSurface.None else FireSurface.Solid, animate))
-            .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { tapSound?.let(tapped); onClick() }),
     ) {
         CompositionLocalProvider(LocalItemFocused provides focused, LocalPal provides p.onFocus(fp, share)) { content() }
     }
@@ -175,8 +195,10 @@ fun FocusBox(
 @Composable
 fun EmberTitle(title: String, sub: String?, canFocus: Boolean = true, onBack: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val tapped = LocalTapSound.current
+    CountWhile(LocalBackButtons.current, focused)
     FireScreenTitle(
-        title, LocalFire.current, sub = sub, onBack = onBack, backFocused = focused, animate = LocalAnim.current,
+        title, LocalFire.current, sub = sub, onBack = { tapped(FireSound.Back); onBack() }, backFocused = focused, animate = LocalAnim.current,
         backModifier = Modifier
             .focusProperties { this.canFocus = canFocus }
             .onFocusChanged { focused = it.isFocused }
@@ -191,14 +213,16 @@ fun EmberTitle(title: String, sub: String?, canFocus: Boolean = true, onBack: ()
     )
 }
 
-/** A button: the kit's pill ([FireButton]); [primary] is the page's main action. Ember's FocusBox keeps its focus and click. */
+/** A button: the kit's pill ([FireButton]); [primary] is the page's main action, [back] one that leads back (it sounds like B). Ember's FocusBox keeps its focus and click. */
 @Composable
-fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, canFocus: Boolean = true, onClick: () -> Unit) {
+fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, canFocus: Boolean = true, back: Boolean = false, onClick: () -> Unit) {
     FocusBox(
         // a button for a finger alone (the setup's Back: B does it on the controller) never takes the controller's focus
         onClick, Modifier.focusProperties { this.canFocus = canFocus }.alpha(if (enabled) 1f else 0.5f), RoundedCornerShape(50),
         enabled = enabled, focusRequester = focusRequester, reveal = false, onFocus = onFocus, plain = true,
+        tapSound = if (back) FireSound.Back else FireSound.Select,
     ) {
+        CountWhile(LocalBackButtons.current, back && LocalItemFocused.current)
         FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
     }
 }
@@ -224,12 +248,7 @@ val LocalDeadRows = androidx.compose.runtime.staticCompositionLocalOf<androidx.c
 /** Inside a row's FocusBox: counts the row in [LocalDeadRows] while it has the focus and is [dead]. Focus itself is not touched. */
 @Composable
 private fun DeadRow(dead: Boolean) {
-    val rows = LocalDeadRows.current ?: return
-    val here = dead && LocalItemFocused.current
-    androidx.compose.runtime.DisposableEffect(rows, here) {
-        if (here) rows.intValue += 1
-        onDispose { if (here) rows.intValue -= 1 }
-    }
+    CountWhile(LocalDeadRows.current, dead && LocalItemFocused.current)
 }
 
 /** One setting as the kit draws it ([FireSettingRow]), in Ember's FocusBox. [acts] false: A does nothing here (plain information). */
@@ -243,6 +262,7 @@ private fun SettingRow(
     FocusBox(
         { if (!locked) onClick() }, Modifier.fillMaxWidth(), focusRequester = focusRequester,
         onFocus = { about?.invoke(title, aboutText ?: desc); onFocus() }, plain = true, end = end,
+        tapSound = if (locked || !acts) null else FireSound.Select,
     ) {
         val focused = LocalItemFocused.current
         DeadRow(locked || !acts)
@@ -314,6 +334,7 @@ val settingsCards: List<FireCardSpec> = EmberSettingsCards + emberSharedCards
 @Composable
 private fun rememberBack(canFocus: Boolean, onBack: () -> Unit): Pair<Boolean, Modifier> {
     var focused by remember { mutableStateOf(false) }
+    CountWhile(LocalBackButtons.current, focused)
     return focused to Modifier
         .focusProperties { this.canFocus = canFocus }
         .onFocusChanged { focused = it.isFocused }
@@ -330,8 +351,8 @@ private fun rememberBack(canFocus: Boolean, onBack: () -> Unit): Pair<Boolean, M
 /** The hints of the settings, with the controller's real letters; each also works as a tap. [confirm] null: A does nothing right now, so it has no hint. */
 private fun settingsHints(a: SettingsActivity, confirm: String?, pages: () -> Unit): List<FireHint> = listOfNotNull(
     confirm?.let { FireHint(a.look.letter(Pad.CONFIRM), it, 0) },
-    FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.onBackPressedDispatcher.onBackPressed() },
-    FireHint("L1/R1", "Page", 4, pages),
+    FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() },
+    FireHint("L1/R1", "Page", 4) { a.tapSound(FireSound.Tab); pages() },
 )
 
 /**
@@ -355,7 +376,7 @@ private fun SettingsScreen(a: SettingsActivity) {
         when {
             a.detail -> key(page) { SettingsPage(a, page, side, wide, backFocused, backModifier) }
             !ours && !a.settingsAnyway -> Column(Modifier.fillMaxSize()) {
-                FireHeader(side = side) { FireScreenTitle("Settings", fp, onBack = { a.onBackPressedDispatcher.onBackPressed() }, backFocused = backFocused, backModifier = backModifier, animate = animate) }
+                FireHeader(side = side) { FireScreenTitle("Settings", fp, onBack = { a.tapBack() }, backFocused = backFocused, backModifier = backModifier, animate = animate) }
                 Box(Modifier.weight(1f).fillMaxWidth()) { NotYourKeyboard(a) }
                 FireBottomBar(fp, settingsHints(a, "Select", pages).take(2), side = side)
             }
@@ -390,8 +411,8 @@ private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, b
                 }
                 .focusable()
         },
-        onCard = open,
-        onBack = { a.onBackPressedDispatcher.onBackPressed() }, backFocused = backFocused, backModifier = backModifier,
+        onCard = { a.tapSound(FireSound.Select); open(it) },
+        onBack = { a.tapBack() }, backFocused = backFocused, backModifier = backModifier,
         shared = emberSharedCards,
     )
 }
@@ -412,10 +433,10 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
         hints = settingsHints(a, if (a.deadRows.intValue == 0) "Select" else null) { go(1) },
         tabModifier = { t ->
             val target = if (t < own) t else t - 1
-            Modifier.pointerInput(target) { detectTapGestures { a.parkFocus(); a.tab = target } }
+            Modifier.pointerInput(target) { detectTapGestures { a.tapSound(FireSound.Tab); a.parkFocus(); a.tab = target } }
         },
-        onBack = { a.onBackPressedDispatcher.onBackPressed() }, backFocused = backFocused, backModifier = backModifier,
-        listState = scroll, onL1 = { go(-1) }, onR1 = { go(1) },
+        onBack = { a.tapBack() }, backFocused = backFocused, backModifier = backModifier,
+        listState = scroll, onL1 = { a.tapSound(FireSound.Tab); go(-1) }, onR1 = { a.tapSound(FireSound.Tab); go(1) },
         about = if (wide) ({
             val now = about
             FireAboutPanel(now?.first ?: settingsCards[page].title, now?.second ?: settingsCards[page].sub, fp, Modifier.width(244.dp))
@@ -592,7 +613,7 @@ private fun Swatch(c: Color, selected: Boolean, locked: Boolean, onFocus: () -> 
         val l = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
         Color(l, l, l)
     } else c
-    FocusBox({ if (!locked) onClick() }, Modifier.size(34.dp), RoundedCornerShape(50), bg = Color.Transparent, reveal = true, onFocus = onFocus, radius = 17.dp, plain = true) {
+    FocusBox({ if (!locked) onClick() }, Modifier.size(34.dp), RoundedCornerShape(50), bg = Color.Transparent, reveal = true, onFocus = onFocus, radius = 17.dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
         val focused = LocalItemFocused.current
         DeadRow(locked)
         Box(Modifier.fillMaxSize().fireFocus(focused, FireFocusKind.Dense, 17.dp, fp, LocalAnim.current), contentAlignment = Alignment.Center) {

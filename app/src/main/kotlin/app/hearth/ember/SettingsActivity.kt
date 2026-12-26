@@ -82,6 +82,23 @@ class SettingsActivity : ComponentActivity() {
     /** 1 while the focused settings row is one A does nothing on (locked by Hearth, or plain information), see LocalDeadRows. */
     val deadRows = mutableIntStateOf(0)
 
+    /** 1 while the focused button leads back (Back, Cancel, Close, Skip tour, the header's arrow): A on it plays Back. */
+    val backButtons = mutableIntStateOf(0)
+
+    /** The last thing used was a finger, not a button: only then a tap makes its own sound (a button already made one). */
+    private var byTouch = false
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        byTouch = true
+        return super.dispatchTouchEvent(event)
+    }
+
+    /** The sound of a tap, the same as the button's for that action. Call it before the action. */
+    fun tapSound(s: FireSound) { if (byTouch) sound(s) }
+
+    /** Back by a finger: the hint or the header's arrow. */
+    fun tapBack() { tapSound(FireSound.Back); onBackPressedDispatcher.onBackPressed() }
+
     val imeId: String get() = ComponentName(this, EmberIme::class.java).flattenToShortString()
 
     fun enabled(): Boolean = (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).enabledInputMethodList.any { it.id == imeId }
@@ -177,7 +194,7 @@ class SettingsActivity : ComponentActivity() {
 
     /**
      * Firelight's menu sounds (the kit's table): Move when the focus moves, Edge where it can't go further, Tab for L1
-     * and R1, Select for A, Back for B. Only presses make sounds; focus that jumps by itself is silent. Off with "Menu
+     * and R1, Select for A, Back for B; a tap sounds like the button that does the same. Focus that jumps by itself is silent. Off with "Menu
      * sounds"; as loud as Android's media volume, or as Hearth's Sound volume with "Follow Hearth's Sound volume".
      */
     fun sound(s: FireSound) {
@@ -319,6 +336,7 @@ class SettingsActivity : ComponentActivity() {
     private var confirmDown = 0
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        byTouch = false
         val code = event.keyCode
         val right = look.confirmRight
         val confirm = if (right) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
@@ -347,8 +365,8 @@ class SettingsActivity : ComponentActivity() {
         }
         // the confirm button acts like the centre of the D-pad, which every focused control understands
         if (code == confirm) {
-            // silent on a row where it does nothing
-            if (press && deadRows.intValue == 0) sound(FireSound.Select)
+            // silent on a row where it does nothing; a button that leads back sounds like B
+            if (press && deadRows.intValue == 0) sound(if (backButtons.intValue > 0) FireSound.Back else FireSound.Select)
             return super.dispatchKeyEvent(
                 KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source),
             )
@@ -362,7 +380,7 @@ class SettingsActivity : ComponentActivity() {
             // Start closes the settings from anywhere and skips the tour
             KeyEvent.KEYCODE_BUTTON_START -> {
                 if (event.action == KeyEvent.ACTION_UP) when (now) {
-                    null -> finish()
+                    null -> { sound(FireSound.Back); finish() }
                     SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> { sound(FireSound.Back); skipTour() }
                     SetupStep.TRY -> { sound(FireSound.Select); next() }
                     else -> {}
@@ -402,7 +420,7 @@ class SettingsActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_UP -> if (down) licencesScroll?.invoke(-1, event.repeatCount > 0)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) licencesScroll?.invoke(1, event.repeatCount > 0)
             confirm, back, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
-                if (event.action == KeyEvent.ACTION_UP) licences = false
+                if (event.action == KeyEvent.ACTION_UP) { sound(FireSound.Back); licences = false }
             else -> {
                 // Android's own Back, the volume keys and so on keep working
                 val ours = KeyEvent.isGamepadButton(event.keyCode) || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||

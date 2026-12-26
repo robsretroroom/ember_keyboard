@@ -180,19 +180,19 @@ private fun settingsPart(step: SetupStep): String = when (step) {
  */
 @Composable
 private fun BackButton(a: SettingsActivity, focusable: Boolean = true) {
-    if (a.canGoBack) Pill("Back", canFocus = focusable) { a.onBackPressedDispatcher.onBackPressed() }
+    if (a.canGoBack) Pill("Back", canFocus = focusable, back = true) { a.onBackPressedDispatcher.onBackPressed() }
 }
 
 /** The hints of a step, as Hearth's setup: A Select and B Back; the tour adds Start Skip tour. Each also works as a tap. */
 private fun setupHints(a: SettingsActivity, step: SetupStep): List<FireHint> {
     val ok = a.look.letter(Pad.CONFIRM)
-    val back = FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.onBackPressedDispatcher.onBackPressed() }
+    val back = FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() }
     return when (step) {
         // here A and B are both answers: pressing one is the answer
         SetupStep.CONFIRM -> if (a.confirmAnswered) listOf(FireHint(ok, "Select", 0), back) else listOf(FireHint("A/B", "Press the one you use", 0))
         // the first step asks for the confirm button, unless Hearth's button layout gives it
         SetupStep.WELCOME -> if (a.confirmKnown) listOf(FireHint(ok, "Select", 0)) else listOf(FireHint("A/B", "Press the one you use to confirm", 0))
-        in TOUR -> listOf(FireHint(ok, "Next", 0), back, FireHint("Start", "Skip tour", 0) { a.skipTour() })
+        in TOUR -> listOf(FireHint(ok, "Next", 0), back, FireHint("Start", "Skip tour", 0) { a.tapSound(FireSound.Back); a.skipTour() })
         else -> listOf(FireHint(ok, "Select", 0), back)
     }
 }
@@ -276,7 +276,7 @@ private fun OptionCard(
 ) {
     FocusBox(
         { if (canFocus) onClick() }, modifier.focusProperties { this.canFocus = canFocus }, RoundedCornerShape(FireSpec.CARD_RADIUS),
-        focusRequester = focusRequester, plain = true,
+        focusRequester = focusRequester, plain = true, tapSound = if (canFocus) FireSound.Select else null,
     ) {
         FireOptionCard(title, sub, LocalFire.current, LocalItemFocused.current, Modifier.fillMaxWidth(), LocalAnim.current, task = task, quiet = quiet)
     }
@@ -332,7 +332,7 @@ private fun ConfirmButton(a: SettingsActivity) {
         Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of the four on the right. Ember sets the rest from it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
             BackButton(a, focusable = false)
             // for touch alone
-            Pill(if (a.fromSettings) "Cancel" else "I only use touch") { a.onlyTouch() }
+            Pill(if (a.fromSettings) "Cancel" else "I only use touch", back = a.fromSettings) { a.onlyTouch() }
         }
     } else {
         // the answer is shown and the step waits for Next; the confirm button now selects and the other goes back
@@ -400,7 +400,7 @@ private val shortcutTour = TourPage(
 
 @Composable
 private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester) {
-    Pill("Skip tour") { a.skipTour() }
+    Pill("Skip tour", back = true) { a.skipTour() }
     Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
 }
 
