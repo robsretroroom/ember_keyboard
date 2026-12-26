@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0-rc5
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- A new logo: a bed of coals with the family's flame, in the app, on the app icon and as a themed icon. In the setup its flame grows step by step.
+- Android's start screen has Firelight's background and the new logo, in the theme you use in Ember (Android 12 and newer; before that only the background colour).
+- Fixed: a direction or button you still held while Ember opened could stay stuck in the app underneath, which then moved on by itself. The app now hears when you let go, and Ember no longer moves or deletes because of it.
+- "Menu sounds" is now called "Interface sounds". Your choice is kept. Taps make the same sounds as the buttons, and buttons that lead back play the Back sound.
+- "A Select" is only in the hint bar, and A only makes a sound, where A does something. The locked Confirm button row says why it is locked and where to change it.
+- Try it keeps clear of the hint bar, also when opened from the settings, and the tour's labels keep clear of the edge.
+- The rows in the settings are lower, as in Hearth, so more of them fit.
+
 ## 0.3.0-rc4
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
