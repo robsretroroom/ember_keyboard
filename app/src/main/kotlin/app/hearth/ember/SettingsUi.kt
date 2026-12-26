@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -215,11 +216,28 @@ fun RowText(title: String, desc: String?, modifier: Modifier = Modifier) {
 /** Where a settings page shows what the focused row does ("About this setting"); null where there is no room for it. */
 val LocalAbout = androidx.compose.runtime.staticCompositionLocalOf<((String, String?) -> Unit)?> { null }
 
-/** One setting as the kit draws it ([FireSettingRow]), in Ember's FocusBox. */
+/**
+ * How many rows with the focus A does nothing on (0 or 1). While there is one, "A Select" is not in the hint bar: a hint
+ * is only there while its button does something (docs/FIRELIGHT.md, "Screen layout").
+ */
+val LocalDeadRows = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableIntState?> { null }
+
+/** Inside a row's FocusBox: counts the row in [LocalDeadRows] while it has the focus and is [dead]. Focus itself is not touched. */
+@Composable
+private fun DeadRow(dead: Boolean) {
+    val rows = LocalDeadRows.current ?: return
+    val here = dead && LocalItemFocused.current
+    androidx.compose.runtime.DisposableEffect(rows, here) {
+        if (here) rows.intValue += 1
+        onDispose { if (here) rows.intValue -= 1 }
+    }
+}
+
+/** One setting as the kit draws it ([FireSettingRow]), in Ember's FocusBox. [acts] false: A does nothing here (plain information). */
 @Composable
 private fun SettingRow(
     title: String, desc: String?, onClick: () -> Unit, focusRequester: FocusRequester?, onFocus: () -> Unit, locked: Boolean = false,
-    end: ListEnd = ListEnd.None, ember: Boolean? = null, aboutText: String? = null, right: @Composable RowScope.(Boolean) -> Unit = {},
+    end: ListEnd = ListEnd.None, ember: Boolean? = null, aboutText: String? = null, acts: Boolean = true, right: @Composable RowScope.(Boolean) -> Unit = {},
 ) {
     val about = LocalAbout.current
     // a locked row ("Set in Hearth") stays a focus stop, greyed, and A does nothing there
@@ -228,6 +246,7 @@ private fun SettingRow(
         onFocus = { about?.invoke(title, aboutText ?: desc); onFocus() }, plain = true, end = end,
     ) {
         val focused = LocalItemFocused.current
+        DeadRow(locked || !acts)
         FireSettingRow(title, LocalFire.current, focused, sub = desc?.takeIf { it.isNotEmpty() }, ember = ember, animate = LocalAnim.current, locked = locked) { right(focused) }
     }
 }
@@ -245,7 +264,7 @@ fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = nu
 /** A row of plain information. It can still be focused, so the controller reaches every part of a list. */
 @Composable
 fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None) {
-    SettingRow(title, desc, {}, focusRequester, onFocus, end = end) { }
+    SettingRow(title, desc, {}, focusRequester, onFocus, end = end, acts = false) { }
 }
 
 /** A row with a choice of a few options; each option is its own focus stop, as before. The chosen one is lit; focus is Dense. */
@@ -309,9 +328,9 @@ private fun rememberBack(canFocus: Boolean, onBack: () -> Unit): Pair<Boolean, M
         .focusable()
 }
 
-/** The hints of the settings, with the controller's real letters; each also works as a tap. */
-private fun settingsHints(a: SettingsActivity, confirm: String, pages: () -> Unit): List<FireHint> = listOf(
-    FireHint(a.look.letter(Pad.CONFIRM), confirm, 0),
+/** The hints of the settings, with the controller's real letters; each also works as a tap. [confirm] null: A does nothing right now, so it has no hint. */
+private fun settingsHints(a: SettingsActivity, confirm: String?, pages: () -> Unit): List<FireHint> = listOfNotNull(
+    confirm?.let { FireHint(a.look.letter(Pad.CONFIRM), it, 0) },
     FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.onBackPressedDispatcher.onBackPressed() },
     FireHint("L1/R1", "Page", 4, pages),
 )
@@ -387,11 +406,12 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
     var about by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val go = { d: Int -> a.parkFocus(); a.tab = (page + d + settingsCards.size) % settingsCards.size }
     val scroll = remember { ScrollState(0) }
+    val deadRows = remember { mutableIntStateOf(0) }
     val own = EmberSettingsCards.size
     FireSettingsPage(
         FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp,
         side = side, animate = LocalAnim.current,
-        hints = settingsHints(a, "Select") { go(1) },
+        hints = settingsHints(a, if (deadRows.intValue == 0) "Select" else null) { go(1) },
         tabModifier = { t ->
             val target = if (t < own) t else t - 1
             Modifier.pointerInput(target) { detectTapGestures { a.parkFocus(); a.tab = target } }
@@ -403,7 +423,7 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
             FireAboutPanel(now?.first ?: settingsCards[page].title, now?.second ?: settingsCards[page].sub, fp, Modifier.width(244.dp))
         }) else null,
     ) {
-        CompositionLocalProvider(LocalAbout provides if (wide) ({ t, d -> about = t to d }) else null, LocalPageScroll provides scroll) {
+        CompositionLocalProvider(LocalAbout provides if (wide) ({ t, d -> about = t to d }) else null, LocalPageScroll provides scroll, LocalDeadRows provides deadRows) {
             when (page) {
                 0 -> TypingTab(a, first)
                 1 -> TryTab(a, first)
@@ -576,6 +596,7 @@ private fun Swatch(c: Color, selected: Boolean, locked: Boolean, onFocus: () -> 
     } else c
     FocusBox({ if (!locked) onClick() }, Modifier.size(34.dp), RoundedCornerShape(50), bg = Color.Transparent, reveal = true, onFocus = onFocus, radius = 17.dp, plain = true) {
         val focused = LocalItemFocused.current
+        DeadRow(locked)
         Box(Modifier.fillMaxSize().fireFocus(focused, FireFocusKind.Dense, 17.dp, fp, LocalAnim.current), contentAlignment = Alignment.Center) {
             Box(
                 Modifier.alpha(if (locked) FireSpec.LOCKED_ALPHA else 1f).size(if (selected) 26.dp else 22.dp).clip(RoundedCornerShape(50)).background(shown)

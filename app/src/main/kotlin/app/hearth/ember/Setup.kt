@@ -249,14 +249,14 @@ private fun TurnOn(a: SettingsActivity) {
     val text = if (!enabled) "Android asks once. Ember has no internet access, so nothing you type leaves your device."
     else if (!selected) "One more step: make Ember your keyboard." else "Ember is on and is your keyboard."
     // the two tasks as option cards with an ember each (a coal until done); root is another way, not a task, so it has no ember.
-    // The step can't be skipped: it goes on by itself once both are done (Next shows then too).
+    // The step can't be skipped and doesn't go on by itself: once both are done, Next shows and takes the focus.
     Frame(a, SetupStep.TURN_ON, "Turn the keyboard on", text, content = {
         Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             OptionCard("Turn on Ember", if (enabled) "Done" else "Android\u2019s keyboard list", Modifier.weight(1f), FireSetupTask(enabled, !enabled), if (!enabled) first else null, canFocus = !enabled) { a.openKeyboardSettings() }
             OptionCard("Make it your keyboard", if (selected) "Done" else "Pick Ember in Android\u2019s list", Modifier.weight(1f), FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
         }
         if (!enabled) Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-            OptionCard("Use root instead", "Without Android\u2019s list", Modifier.weight(1f), dim = true) { a.useRoot() }
+            OptionCard("Use root instead", "Without Android\u2019s list", Modifier.weight(1f), quiet = true) { a.useRoot() }
             Spacer(Modifier.weight(1f))
         }
     }) {
@@ -267,24 +267,22 @@ private fun TurnOn(a: SettingsActivity) {
 
 /**
  * A setup choice or task: the kit's [FireOptionCard] (Grow focus) in Ember's focus handling. [task]: an ember before the
- * title (lit when done or chosen); [dim]: another way rather than the next step, drawn quieter.
+ * title (lit when done or chosen); [quiet]: another way beside the tasks, dimmed and without an ember.
  */
 @Composable
 private fun OptionCard(
     title: String, sub: String, modifier: Modifier = Modifier, task: FireSetupTask? = null, focusRequester: FocusRequester? = null,
-    canFocus: Boolean = true, dim: Boolean = false, onClick: () -> Unit,
+    canFocus: Boolean = true, quiet: Boolean = false, onClick: () -> Unit,
 ) {
     FocusBox(
         { if (canFocus) onClick() }, modifier.focusProperties { this.canFocus = canFocus }, RoundedCornerShape(FireSpec.CARD_RADIUS),
         focusRequester = focusRequester, plain = true,
     ) {
-        val focused = LocalItemFocused.current
-        // a dim card is quieter until it has the focus (the kit's option card has no ember-less quiet look)
-        FireOptionCard(title, sub, LocalFire.current, focused, Modifier.fillMaxWidth().alpha(if (dim && !focused) 0.62f else 1f), LocalAnim.current, task = task)
+        FireOptionCard(title, sub, LocalFire.current, LocalItemFocused.current, Modifier.fillMaxWidth(), LocalAnim.current, task = task, quiet = quiet)
     }
 }
 
-/** The letter layout, as option cards two to a row. Choosing one answers the question and goes on; Next keeps the one in use. */
+/** The letter layout, as option cards two to a row. Choosing one only lights its ember; Next goes on. */
 @Composable
 private fun ChooseLayout(a: SettingsActivity) {
     val fp = LocalFire.current

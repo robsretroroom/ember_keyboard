@@ -171,8 +171,9 @@ class FirelightShotsTest {
      * Ember's own settings screen in a state. [prefs] is set before the screen opens (the setup counts as done unless it
      * says otherwise); [state] is the screen's saved state, so it opens straight in that state, as after a turn of the
      * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "licences".
+     * [press]: buttons pressed once it is open.
      */
-    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, state: android.os.Bundle.() -> Unit = {}) {
+    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<Int> = emptyList(), state: android.os.Bundle.() -> Unit = {}) {
         // not called "app": that name would hide the package app.hearth.ember
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
@@ -188,7 +189,44 @@ class FirelightShotsTest {
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             runCatching { rule.waitForIdle() }
         }
+        press.forEach { code ->
+            a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+            a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+            looper.idleFor(java.time.Duration.ofSeconds(2))
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            runCatching { rule.waitForIdle() }
+        }
         a.window.decorView.captureRoboImage("build/screens/$name.png")
+    }
+
+    /**
+     * Draws [shot] as if Hearth were installed and had answered, so the rows it sets are locked ("Set in Hearth"). The
+     * test has no Hearth to ask: its last answer is put in place, and Ember is kept from asking again meanwhile.
+     */
+    private fun withHearth(shot: () -> Unit) {
+        val theme = app.hearth.ember.HearthTheme
+        fun field(name: String) = theme.javaClass.getDeclaredField(name).apply { isAccessible = true }
+        fun set(status: app.hearth.ember.HearthTheme.Status, there: Boolean) {
+            field("status").set(theme, status)
+            field("installed").setBoolean(theme, there)
+            // a question that is still running: refresh() then only notes that it should ask again
+            field("running").setBoolean(theme, there)
+            field("again").setBoolean(theme, false)
+        }
+        // let a question of an earlier test end first, or its answer (no Hearth) would come in between
+        (field("io").get(theme) as java.util.concurrent.ExecutorService).submit { }.get()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        set(app.hearth.ember.HearthTheme.Status.FOUND, true)
+        try { shot() } finally { set(app.hearth.ember.HearthTheme.Status.UNKNOWN, false) }
+    }
+
+    /** Both Hearth switches on, with Hearth's dark theme and its confirm button at the bottom. */
+    private val followHearth: (app.hearth.ember.Prefs) -> Unit = {
+        it.matchHearth = true
+        it.hearthLayout = true
+        it.hearthLook = app.hearth.ember.HearthLook(app.hearth.ember.palette(app.hearth.ember.ThemeMode.DARK, 0), "dark", "Amber").save()
+        it.hearthConfirm = "bottom"
+        it.menuSounds = false
     }
 
     private fun page(n: Int): android.os.Bundle.() -> Unit = { putInt("tab", n); putBoolean("detail", true) }
@@ -249,6 +287,15 @@ class FirelightShotsTest {
     @Test fun realSetTypingHandheld() = realEmber("real_set_typing_handheld", state = page(0))
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetControlsHandheld() = realEmber("real_set_controls_handheld", state = page(4))
+    // a locked row ("Set in Hearth") with the focus: greyed, and no "A Select" in the bar; one row further down it is back
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookLockedHandheld() = withHearth { realEmber("real_set_look_locked_handheld", followHearth, state = page(3)) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetControlsLockedHandheld() = withHearth { realEmber("real_set_controls_locked_handheld", followHearth, state = page(4)) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetControlsAfterLockedHandheld() = withHearth {
+        realEmber("real_set_controls_after_locked_handheld", followHearth, press = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN), state = page(4))
+    }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetupWelcomeHandheld() = realSetup("real_setup_welcome_handheld", app.hearth.ember.SetupStep.WELCOME)
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
