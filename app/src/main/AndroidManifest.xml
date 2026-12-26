@@ -10,8 +10,10 @@
         <package android:name="app.hearth.home.firelight" />
     </queries>
 
+    <!-- no backup: what Ember saves stays on the device, and a new install always starts with the setup (a backup brought "setup done" back) -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_backup"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="${appLabel}"
