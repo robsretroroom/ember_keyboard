@@ -37,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.mutableStateOf
@@ -188,10 +189,10 @@ private fun setupHints(a: SettingsActivity, step: SetupStep): List<FireHint> {
     val back = FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.onBackPressedDispatcher.onBackPressed() }
     return when (step) {
         // here A and B are both answers: pressing one is the answer
-        SetupStep.CONFIRM -> listOf(FireHint("A/B", "Press the one you use", 0))
+        SetupStep.CONFIRM -> if (a.confirmAnswered) listOf(FireHint(ok, "Select", 0), back) else listOf(FireHint("A/B", "Press the one you use", 0))
+        // the first step asks for the confirm button, unless Hearth's button layout gives it
+        SetupStep.WELCOME -> if (a.confirmKnown) listOf(FireHint(ok, "Select", 0)) else listOf(FireHint("A/B", "Press the one you use to confirm", 0))
         in TOUR -> listOf(FireHint(ok, "Next", 0), back, FireHint("Start", "Skip tour", 0) { a.skipTour() })
-        // as Hearth's setup: the first step has only A Select, B Back comes from the second step on
-        SetupStep.WELCOME -> listOf(FireHint(ok, "Select", 0))
         else -> listOf(FireHint(ok, "Select", 0), back)
     }
 }
@@ -225,10 +226,17 @@ internal suspend fun FocusRequester.ask() {
 @Composable
 private fun Welcome(a: SettingsActivity) {
     val first = rememberFirst()
-    Frame(
+    if (a.confirmKnown) Frame(
         a, SetupStep.WELCOME, "Type anywhere with your controller",
         "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try. Ember has no internet access, so nothing you type can leave your device.",
     ) { Pill("Next", primary = true, focusRequester = first) { a.next() } }
+    // Ember doesn't know yet which button confirms: the press that starts the setup tells it (SettingsActivity.startWith).
+    // Next is there for touch alone; the controller's A and B are the answer here, so it takes no focus.
+    else Frame(
+        a, SetupStep.WELCOME, "Type anywhere with your controller",
+        "Ember has no internet access, so nothing you type can leave your device. To begin, press the button you use to confirm.",
+        picture = { HandheldPicture(setOf(Part.FACE), it) },
+    ) { Pill("Next", primary = true, canFocus = false) { a.next() } }
 }
 
 @Composable
@@ -239,7 +247,7 @@ private fun TurnOn(a: SettingsActivity) {
     val first = remember { FocusRequester() }
     LaunchedEffect(enabled, selected) { first.ask() }
     val text = if (!enabled) "Android asks once. Ember has no internet access, so nothing you type leaves your device."
-    else "One more step. The next page opens by itself once Ember is your keyboard."
+    else if (!selected) "One more step: make Ember your keyboard." else "Ember is on and is your keyboard."
     // the two tasks as option cards with an ember each (a coal until done); root is another way, not a task, so it has no ember.
     // The step can't be skipped: it goes on by itself once both are done (Next shows then too).
     Frame(a, SetupStep.TURN_ON, "Turn the keyboard on", text, content = {
@@ -321,11 +329,22 @@ private fun FollowHearth(a: SettingsActivity) {
 
 @Composable
 private fun ConfirmButton(a: SettingsActivity) {
-    // the buttons of this page all mean an answer, so it has no Next: pressing the button is the answer
-    Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of the four on the right. Ember sets the rest from it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
-        BackButton(a, focusable = false)
-        // for touch alone
-        Pill(if (a.fromSettings) "Cancel" else "I only use touch") { a.onlyTouch() }
+    if (!a.confirmAnswered) {
+        // until the answer, the buttons of this page all mean an answer: pressing the button is the answer
+        Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of the four on the right. Ember sets the rest from it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
+            BackButton(a, focusable = false)
+            // for touch alone
+            Pill(if (a.fromSettings) "Cancel" else "I only use touch") { a.onlyTouch() }
+        }
+    } else {
+        // the answer is shown and the step waits for Next; the confirm button now selects and the other goes back
+        val first = rememberFirst()
+        val ok = a.look.letter(Pad.CONFIRM)
+        val back = a.look.letter(Pad.BACK)
+        Frame(a, SetupStep.CONFIRM, "Ember confirms with $ok", "And goes back with $back. To change it, go back and press the other one.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
+            BackButton(a)
+            Pill("Next", primary = true, focusRequester = first) { a.next() }
+        }
     }
 }
 
@@ -339,9 +358,9 @@ private fun ButtonLetter(a: SettingsActivity) {
         content = {
             Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                 for (letter in listOf("A", "B")) {
-                    // choosing one answers the question and goes on, as before; the letter in use has a lit ember
+                    // choosing one lights its ember; Next goes on
                     OptionCard(letter, "The letter on it is $letter", Modifier.weight(1f).semantics { contentDescription = letter }, FireSetupTask(letter == now, next = true), if (letter == now) first else null) {
-                        a.chooseLetter(letter); a.next()
+                        a.chooseLetter(letter)
                     }
                 }
             }
@@ -594,14 +613,18 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         }
     }
     val lit = remember { Lit() }
-    val text = "Press Select to open the edit tools. Select, copy, cut, paste, undo, jump by word, or move to the next field of a form (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back."
+    val text = "Copy, cut, paste, undo, jump by word or to the next field (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back."
+    val density = LocalDensity.current
+    var cardH by remember { mutableIntStateOf(0) }
     BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
         // a screen with room has the tour card beside the field; a handheld's short screen the card in one row, so the keys stay clear
         val roomy = maxHeight >= 560.dp
         kb.keySize = if (roomy) a.prefs.keySize else 0
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
-                sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
+        // on a short screen everything starts 12 under the one-row card, so the card never covers the keys
+        Column(Modifier.fillMaxSize().padding(top = if (roomy) 0.dp else with(density) { cardH.toDp() } + FireSpec.EDGE * 2)) {
+            // the words being edited, where there is room for them (a short screen may have none between the card and the keys)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
+                if (maxHeight >= 46.dp) sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
             }
             Box(Modifier.litItem(lit)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
         }
@@ -610,7 +633,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
             "Fix text with Select", text, 2, 3, fp,
             Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()),
         ) { TourButtons(a, "Try it", first) }
-        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE), text = text) {
+        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, text = text) {
             TourButtons(a, "Try it", first)
         }
     }

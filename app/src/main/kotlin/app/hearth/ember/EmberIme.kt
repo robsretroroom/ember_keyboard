@@ -505,10 +505,9 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val v = view ?: return
         if (prefs.haptics) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (prefs.clickSound) {
-            // Firelight's key sounds, on the media volume (a handheld's volume keys often change only that one), as loud as
-            // Hearth's "Sound volume" while Hearth is there, else 60 %
-            val v = prefs.hearthVolume
-            FireSounds.volume = if (HearthTheme.installed && v >= 0) v / 100f else FireSounds.DEFAULT_VOLUME
+            // Firelight's key sounds, on the media volume (a handheld's volume keys often change only that one): as loud as
+            // Android's media volume, or as Hearth's "Sound volume" with "Follow Hearth's Sound volume"
+            FireSounds.volume = emberVolume(prefs)
             FireSounds.play(
                 when (a) {
                     Act.Delete -> FireSound.KeyDelete

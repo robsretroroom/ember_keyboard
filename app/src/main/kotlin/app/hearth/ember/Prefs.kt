@@ -73,6 +73,12 @@ class Prefs(ctx: Context) {
     var haptics by bool("haptics", true)
     var clickSound by bool("clickSound", false)
 
+    /** Firelight's menu sounds in the settings, setup and tour (moving, choosing, going back). */
+    var menuSounds by bool("menuSounds", true)
+
+    /** Ember's sounds as loud as Hearth's Sound volume (only while Hearth is installed); off: Android's media volume. */
+    var followHearthVolume by bool("followHearthVolume", false)
+
     var setupDone by bool("setupDone", false)
 
     /** The last look Hearth sent (see HearthLook.save) and its confirm button: "bottom", "right" or "". */
@@ -127,4 +133,13 @@ fun resolveLook(prefs: Prefs): Look {
         else -> prefs.confirmRight
     }
     return Look(pal, right, prefs.lettersSwapped)
+}
+
+/**
+ * How loud Ember's sounds are next to the media volume: Android's media volume alone (1), or, with "Follow Hearth's
+ * Sound volume" on and Hearth installed, Hearth's Sound volume.
+ */
+fun emberVolume(prefs: Prefs): Float {
+    val v = prefs.hearthVolume
+    return if (prefs.followHearthVolume && HearthTheme.installed && v >= 0) v / 100f else 1f
 }
