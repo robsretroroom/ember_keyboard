@@ -82,7 +82,7 @@ private fun chars(s: String) = s.map { K(it.toString(), Act.Text(it.toString()))
 /** The letter layouts: English QWERTY, German QWERTZ (ü, ö and ä on keys of their own) and French AZERTY. */
 enum class LetterLayout(val title: String, val sub: String, val rows: List<String>, val half: Boolean) {
     QWERTY("QWERTY", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), true),
-    QWERTZ("QWERTZ", "German, with ü, ö and ä on their own keys", listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnm"), false),
+    QWERTZ("QWERTZ", "German, with ü, ö and ä", listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnm"), false),
     AZERTY("AZERTY", "French", listOf("azertyuiop", "qsdfghjklm", "wxcvbn'"), false);
 
     companion object {

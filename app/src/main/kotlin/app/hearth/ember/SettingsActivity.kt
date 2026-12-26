@@ -16,6 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
+import app.hearth.ember.firelight.FireSounds
+import app.hearth.ember.firelight.FireSound
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** The pages of the setup, in order. HEARTH only comes when Hearth answers. */
 enum class SetupStep { WELCOME, TURN_ON, LAYOUT, HEARTH, CONFIRM, LETTER, TOUR_TYPE, TOUR_SHORTCUTS, TOUR_EDIT, TRY, READY }
@@ -50,6 +54,12 @@ class SettingsActivity : ComponentActivity() {
         window.decorView.postDelayed({ parking = false }, 300)
     }
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), false, false))
+
+    /** The confirm button was asked on the first step (Ember didn't know it yet), so the later confirm step isn't needed. */
+    var confirmAsked by mutableStateOf(false)
+
+    /** The answer on the confirm step: which button was taken, shown until Next. */
+    var confirmAnswered by mutableStateOf(false)
 
     /** The page of the setup, or null for the settings. */
     var step by mutableStateOf<SetupStep?>(null)
@@ -88,9 +98,13 @@ class SettingsActivity : ComponentActivity() {
             detail = savedInstanceState.getBoolean("detail")
             settingsAnyway = savedInstanceState.getBoolean("settingsAnyway")
             licences = savedInstanceState.getBoolean("licences")
+            confirmAsked = savedInstanceState.getBoolean("confirmAsked")
+            confirmAnswered = savedInstanceState.getBoolean("confirmAnswered")
         } else if (!prefs.setupDone) step = SetupStep.WELCOME
         HearthTheme.addListener(hearthChanged)
+        FireSounds.init(this)
         refresh()
+        hideNavigation()
         setContent { EmberApp(this) }
     }
 
@@ -106,6 +120,8 @@ class SettingsActivity : ComponentActivity() {
         outState.putBoolean("settingsAnyway", settingsAnyway)
         // a turn of the screen keeps the Licences pop-up open
         outState.putBoolean("licences", licences)
+        outState.putBoolean("confirmAsked", confirmAsked)
+        outState.putBoolean("confirmAnswered", confirmAnswered)
     }
 
     override fun onResume() {
@@ -139,10 +155,32 @@ class SettingsActivity : ComponentActivity() {
     fun refresh() {
         look = resolveLook(prefs)
         tick++
-        // as soon as Ember is the keyboard, the setup goes on by itself
-        val ready = ready()
-        if (step == SetupStep.TURN_ON && ready && !wasReady) next()
-        wasReady = ready
+        // no step goes on by itself: once Ember is on and is the keyboard, Turn on shows Next
+        wasReady = ready()
+    }
+
+    /**
+     * Android's navigation strip is hidden, as in Hearth (a swipe from the bottom brings it back for a moment); the status
+     * bar stays, so Android keeps showing the time and battery. The bottom bar then sits on the screen's edge, as the guide has it.
+     */
+    private fun hideNavigation() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.navigationBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    // ---------------------------------------------------------------- sounds
+
+    /**
+     * Firelight's menu sounds (the kit's table): Move when the focus moves, Edge where it can't go further, Tab for L1
+     * and R1, Select for A, Back for B. Only presses make sounds; focus that jumps by itself is silent. Off with "Menu
+     * sounds"; as loud as Android's media volume, or as Hearth's Sound volume with "Follow Hearth's Sound volume".
+     */
+    fun sound(s: FireSound) {
+        if (!prefs.menuSounds) return
+        FireSounds.volume = emberVolume(prefs)
+        FireSounds.play(s)
     }
 
     /** The bars of the screen in the colours of the theme, with icons that can be read on them. */
@@ -169,10 +207,10 @@ class SettingsActivity : ComponentActivity() {
         when (step) {
             SetupStep.WELCOME -> if (ready()) afterTurnOn() else go(SetupStep.TURN_ON)
             SetupStep.TURN_ON -> afterTurnOn()
-            SetupStep.LAYOUT -> go(if (HearthTheme.status == HearthTheme.Status.FOUND) SetupStep.HEARTH else SetupStep.CONFIRM)
-            // with Hearth's button layout there is no need to ask which button confirms, only what is printed on it
-            SetupStep.HEARTH -> go(if (prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty()) SetupStep.LETTER else SetupStep.CONFIRM)
-            SetupStep.CONFIRM -> go(SetupStep.LETTER)
+            SetupStep.LAYOUT -> go(if (HearthTheme.status == HearthTheme.Status.FOUND) SetupStep.HEARTH else if (confirmAsked) SetupStep.LETTER else SetupStep.CONFIRM)
+            // with Hearth's button layout, or asked on the first step, there is no need to ask which button confirms, only what is printed on it
+            SetupStep.HEARTH -> go(if ((prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty()) || confirmAsked) SetupStep.LETTER else SetupStep.CONFIRM)
+            SetupStep.CONFIRM -> { confirmAnswered = false; if (fromSettings) openSettings() else go(SetupStep.LETTER) }
             SetupStep.LETTER -> if (fromSettings) openSettings() else go(SetupStep.TOUR_TYPE)
             SetupStep.TOUR_TYPE -> go(SetupStep.TOUR_SHORTCUTS)
             SetupStep.TOUR_SHORTCUTS -> go(SetupStep.TOUR_EDIT)
@@ -185,15 +223,19 @@ class SettingsActivity : ComponentActivity() {
 
     private fun afterTurnOn() = go(SetupStep.LAYOUT)
 
+    /** Chooses the letters; Next goes on. */
     fun chooseLayout(l: LetterLayout) {
         prefs.layout = l.name
         refresh()
-        next()
     }
+
+    /** Ember knows the confirm button on the first step only with Hearth's button layout; otherwise the first step asks for it. */
+    val confirmKnown: Boolean get() = prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty() && HearthTheme.status == HearthTheme.Status.FOUND
 
     val canGoBack: Boolean get() = step != null && (trail.isNotEmpty() || fromSettings)
 
     fun back() {
+        if (step == SetupStep.CONFIRM) confirmAnswered = false
         val before = trail.lastOrNull()
         if (before == null) { if (fromSettings) openSettings(); return }
         trail = trail.dropLast(1)
@@ -220,10 +262,21 @@ class SettingsActivity : ComponentActivity() {
         step = part
     }
 
+    /** The confirm step's answer: taken and shown; Next goes on. */
     private fun chooseConfirm(right: Boolean) {
         prefs.confirmRight = right
         if (fromSettings) prefs.hearthLayout = false
+        confirmAnswered = true
         refresh()
+    }
+
+    /** The first step's press: it sets the confirm button and starts the setup. */
+    private fun startWith(right: Boolean) {
+        prefs.confirmRight = right
+        prefs.hearthLayout = false
+        confirmAsked = true
+        refresh()
+        sound(FireSound.Select)
         next()
     }
 
@@ -270,46 +323,65 @@ class SettingsActivity : ComponentActivity() {
         if (licences) return licencesKey(event, confirm, back)
         val now = step
         val aOrB = code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B
+        val press = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
 
-        if (now == SetupStep.CONFIRM && aOrB) {
-            // the whole press belongs to this page, so it counts when the button is let go
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) confirmDown = code
+        // the first step asks for the confirm button (unless Hearth's button layout gives it): the press that starts the
+        // setup sets A and B, so from the second step on A selects and B goes back everywhere
+        if (now == SetupStep.WELCOME && !confirmKnown && aOrB) {
+            if (press) confirmDown = code
+            if (event.action == KeyEvent.ACTION_UP && confirmDown == code) { confirmDown = 0; startWith(code == KeyEvent.KEYCODE_BUTTON_B) }
+            return true
+        }
+        if (now == SetupStep.CONFIRM && aOrB && !confirmAnswered) {
+            // the whole press belongs to this page, so it counts when the button is let go; then the step waits for Next
+            if (press) confirmDown = code
             if (event.action == KeyEvent.ACTION_UP && confirmDown == code) {
                 confirmDown = 0
                 chooseConfirm(code == KeyEvent.KEYCODE_BUTTON_B)
+                sound(FireSound.Select)
             }
             return true
         }
-        // before Ember knows which button confirms, both do
-        val both = now == SetupStep.WELCOME || now == SetupStep.TURN_ON || now == SetupStep.LAYOUT || now == SetupStep.HEARTH
         // the confirm button acts like the centre of the D-pad, which every focused control understands
-        if (code == confirm || (both && aOrB)) return super.dispatchKeyEvent(
-            KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source),
-        )
+        if (code == confirm) {
+            if (press) sound(FireSound.Select)
+            return super.dispatchKeyEvent(
+                KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source),
+            )
+        }
         when (code) {
             back -> {
+                if (press) sound(FireSound.Back)
                 if (event.action == KeyEvent.ACTION_UP) onBackPressedDispatcher.onBackPressed()
                 return true
             }
-            // Start closes the settings from anywhere, like Done, and skips the tour
+            // Start closes the settings from anywhere and skips the tour
             KeyEvent.KEYCODE_BUTTON_START -> {
                 if (event.action == KeyEvent.ACTION_UP) when (now) {
                     null -> finish()
-                    SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> skipTour()
-                    SetupStep.TRY -> next()
+                    SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> { sound(FireSound.Back); skipTour() }
+                    SetupStep.TRY -> { sound(FireSound.Select); next() }
                     else -> {}
                 }
                 return true
             }
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> {
-                if (now == null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                if (now == null && press) {
                     // on a page they switch pages; on the cards they open the page that was open last
                     val d = if (code == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1
+                    sound(FireSound.Tab)
                     parkFocus()
                     if (detail) tab = (tab + d + PAGES) % PAGES
                     detail = true
                 }
                 return true
+            }
+            // moving: a tick when the focus moves, a soft bump where it can't go further
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+                val moved = super.dispatchKeyEvent(event)
+                sound(if (moved) FireSound.Move else FireSound.Edge)
+                return moved
             }
         }
         return super.dispatchKeyEvent(event)

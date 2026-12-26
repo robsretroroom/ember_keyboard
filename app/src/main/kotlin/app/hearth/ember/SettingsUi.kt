@@ -496,7 +496,12 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester) {
     ToggleRow("Show button hints", "The bar under the keys", pr.showHints) { pr.showHints = it; a.refresh() }
     Group("Sound and feel")
     ToggleRow("Vibrate on each key", null, pr.haptics) { pr.haptics = it; a.refresh() }
-    ToggleRow("Key click sound", "Firelight’s key sounds, as loud as Hearth’s Sound volume (60 % without Hearth)", pr.clickSound, end = ListEnd.Last) { pr.clickSound = it; a.refresh() }
+    ToggleRow("Key click sound", "The typing sounds of the keys", pr.clickSound) { pr.clickSound = it; a.refresh() }
+    // the settings', setup's and tour's sounds (the kit's table); A on the switch plays Select either way
+    val hearthHere = HearthTheme.installed
+    ToggleRow("Menu sounds", "Moving, choosing, going back", pr.menuSounds, end = if (hearthHere) ListEnd.None else ListEnd.Last) { pr.menuSounds = it; a.refresh() }
+    // only while Hearth is installed: as loud as its Sound volume; off, Android's media volume alone
+    if (hearthHere) ToggleRow("Follow Hearth\u2019s Sound volume", "Off: Android\u2019s media volume", pr.followHearthVolume, end = ListEnd.Last) { pr.followHearthVolume = it; a.refresh() }
 }
 
 /** Hearth's two switches: its colours, and its button layout. */
@@ -589,7 +594,13 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester) {
     val layout = LetterLayout.of(pr.layout)
     Choices(
         LetterLayout.entries.map { it.title to it.sub }, layout.ordinal, focusRequester = first, first = true,
-        about = { "The letters as on ${LetterLayout.entries[it].sub} keyboards. Every layout keeps its accents on held letters." },
+        about = {
+            when (LetterLayout.entries[it]) {
+                LetterLayout.QWERTY -> "The letters as on English keyboards."
+                LetterLayout.QWERTZ -> "The letters as on German keyboards, with \u00FC, \u00F6 and \u00E4 on keys of their own."
+                LetterLayout.AZERTY -> "The letters as on French keyboards."
+            } + " Every layout keeps its accents on held letters."
+        },
     ) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
     Group("Layout")
     InfoRow("Keys", "Symbols with R1, emoji with \u263A on the symbols, edit tools with Select. Number fields get a number pad.")
