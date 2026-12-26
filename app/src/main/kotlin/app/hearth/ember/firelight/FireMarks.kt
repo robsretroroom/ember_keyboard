@@ -38,6 +38,12 @@ enum class FireApp { Hearth, Cauldron, Ember, Wildfire, Skewer }
 fun FirePal.markOnFocus(): FirePal = copy(mark = onFocus, markDim = onFocusSub, markCut = focusFill)
 
 /**
+ * The palette for a logo that stands in place of an icon (the "Hearth" card in the other apps' settings, a "Connect
+ * Hearth" row): the whole logo in [ink], the colour the icon would have there, at rest and with the focus. Pass it to [FireMark].
+ */
+fun FirePal.markAsIcon(ink: Color): FirePal = copy(mark = ink, markDim = ink.copy(alpha = ink.alpha * 0.6f))
+
+/**
  * The logo of [app], [size] wide and high. [flame] grows the flame of all five logos in the setup, from 0 (cold) to 1. Ember's two
  * sparks fly off one after the other, Wildfire's three at the end. 1 is the whole logo; setup grows it step by step. [label] is read by screen readers; null when the name stands beside it.
  */

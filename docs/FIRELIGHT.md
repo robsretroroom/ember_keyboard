@@ -33,7 +33,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireFocus.kt` | `Modifier.fireFocus(...)`: the one focus look of all five apps, `Grow` or `Dense`; `fireFocusFill` and `fireInk` fade the fill and the text with it; `fireLongName` scrolls a cut-off name by. |
 | `FireSurfaces.kt` | `fireGlass`, `fireSolid`, `FireBackdrop` (background, artwork, warm light), `FireEmberDot`. |
 | `FireHints.kt` | `FireHintRow`: hints that are measured and dropped by priority, never guessed. |
-| `FireMarks.kt` | `FireMark`: the five logos in one colour, with the flame size for setup. `markOnFocus()` gives the palette for a logo on the cream of focus (a focused card, row or button). |
+| `FireMarks.kt` | `FireMark`: the five logos in one colour, with the flame size for setup. `markAsIcon(ink)` gives the palette for a logo in place of an icon (a "Hearth" card or row), `markOnFocus()` for any other logo on the cream of focus. |
 | `FireType.kt` | Text sizes, `fireTitle`/`fireText`/`fireCaps`, `LocalFireSerif`, `FireFontScale` (caps Android's font size at 1.3; only Ember and Skewer follow it for now, see "Text size"). |
 | `FireIcons.kt` | `FireIcons` (one shared set: Hearth's icons plus those of the quick menus, games and the browser) and `FireIcon`. |
 | `FireButtons.kt` | `FireButton` (Glass, Solid, Quiet, Accent for a dialog's main action, Primary for a page's main action), `FireIconButton`, `FireRow`. |
@@ -271,13 +271,13 @@ Every screen, in every app:
 - **Red** (`FirePal.danger`) is only for switching the device off: the whole row or button red with white text, in every
   theme and accent; focused it stays red, with the ring in the colour of focus. Everything else, also deleting, keeps the
   normal colours.
-- What keeps its own colour: the logos, cover art and pictures, and colours with a meaning of their own (Wildfire's
+- What keeps its own colour: the logos (except one in place of an icon, see below), cover art and pictures, and colours with a meaning of their own (Wildfire's
   Private, a favourite's gold star).
 - A part never writes a warm colour of its own: it takes it from `FirePal`, or, where it needs one the palette does
   not have, passes it through `pal.tint(…)` so it follows the accent.
 - Titles use Fraunces (bundle it in every app and list it under Licences, OFL); all other text the sans.
   Serif titles get a minimum height, never a fixed one.
-- Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Where an app names another app (a "Hearth" card, a "Connect Hearth" row, a "Use Hearth's folders" button), it shows that app's real logo with `FireMark`, on focus with `pal.markOnFocus()`; never a home-made icon that imitates it. All five share the family's
+- Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Where an app names another app (a "Hearth" card, a "Connect Hearth" row, a "Use Hearth's folders" button), it shows that app's real logo with `FireMark`, in the colour the icons beside it have there, at rest and with the focus (`pal.markAsIcon(ink)`; Paul's decision); never a home-made icon that imitates it. A logo that doesn't stand in for an icon (headers, setup, splash, Starting) keeps its own colours, on focus with `pal.markOnFocus()`. All five share the family's
   flame, in `mark`, its heart a real hole (`fireFlame`). Ember's is the bed of coals: three coals and the flame on them in `mark`, two sparks in
   `markDim`. Wildfire's is the treeline: two pines and the flame between them in `mark`, three sparks in `markDim`. Cauldron's pot (rim, body and legs) and the small fire under it (60 % of Hearth's flame) are `mark`, with a
   thin gap between them; the bubbles above it are `markDim`. Skewer's is three pieces (a square, a ball, a
