@@ -541,7 +541,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester) {
     ToggleRow("Key click sound", "The typing sounds of the keys", pr.clickSound) { pr.clickSound = it; a.refresh() }
     // the settings', setup's and tour's sounds (the kit's table); A on the switch plays Select either way
     val hearthHere = HearthTheme.installed
-    ToggleRow("Menu sounds", "Moving, choosing, going back", pr.menuSounds, end = if (hearthHere) ListEnd.None else ListEnd.Last) { pr.menuSounds = it; a.refresh() }
+    ToggleRow("Interface sounds", "Moving, choosing, going back", pr.menuSounds, end = if (hearthHere) ListEnd.None else ListEnd.Last) { pr.menuSounds = it; a.refresh() }
     // only while Hearth is installed: as loud as its Sound volume; off, Android's media volume alone
     if (hearthHere) ToggleRow("Follow Hearth\u2019s Sound volume", "Off: Android\u2019s media volume", pr.followHearthVolume, end = ListEnd.Last) { pr.followHearthVolume = it; a.refresh() }
 }

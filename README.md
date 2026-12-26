@@ -38,7 +38,7 @@ With Clipboard history on (Settings › Typing, off at first), the last three th
 Two switches under Settings › Look and sound:
 
 - **Key click sound** (off at first) gives each key a soft typing sound.
-- **Menu sounds** (on at first) play in Ember's settings, setup and tour when you move, choose, switch pages or go back.
+- **Interface sounds** (on at first) play in Ember's settings, setup and tour when you move, choose, switch pages or go back.
 
 Ember's sounds play at Android's media volume. With Hearth installed, "Follow Hearth's Sound volume" makes them as loud as Hearth's own sounds.
 

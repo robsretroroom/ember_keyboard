@@ -194,7 +194,7 @@ class SettingsActivity : ComponentActivity() {
 
     /**
      * Firelight's menu sounds (the kit's table): Move when the focus moves, Edge where it can't go further, Tab for L1
-     * and R1, Select for A, Back for B; a tap sounds like the button that does the same. Focus that jumps by itself is silent. Off with "Menu
+     * and R1, Select for A, Back for B; a tap sounds like the button that does the same. Focus that jumps by itself is silent. Off with "Interface
      * sounds"; as loud as Android's media volume, or as Hearth's Sound volume with "Follow Hearth's Sound volume".
      */
     fun sound(s: FireSound) {
