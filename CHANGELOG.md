@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0-rc3
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2, 0.3.0-rc1 or 0.3.0-rc2 and keeps your settings.
+
+- Try it in the setup fits above the keyboard on a handheld: while you type, a one-line title, the field with Back and Skip beside it and the four tasks in one row stay visible.
+- The settings have Hearth's header: a round back button (the controller can stop on it), the page's name with "Settings" beside it. Done is gone; B or the back button closes the settings. The hints say "A Select".
+- Letters, Theme, Key size and the letter on your confirm button are lists with one row per choice; the chosen one has a lit ember. With Match Hearth on, the theme rows and the accent colours are greyed and say "Set in Hearth".
+- The setup uses Hearth's frame: Ember's logo gets its two sparks step by step, its choices and tasks are cards with an ember, and the hints are "A Select" and, from the second step on, "B Back". Choices that don't fit scroll under the words.
+- The tour's button badges look like the hint keys. On a larger screen the tour card stands beside what it explains.
+- The licences window stops above the hint bar. The cards' lines fit on one line.
+
 ## 0.3.0-rc2
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
