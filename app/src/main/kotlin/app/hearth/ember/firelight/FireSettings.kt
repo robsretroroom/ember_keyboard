@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 25 of 25: the pages behind the settings cards, and the licences. Same file in all four apps, see
+// Firelight kit, part 25 of 26: the pages behind the settings cards, and the licences. Same file in all five apps, see
 // FireSpec.kt. Header as Hearth's: a back button (a focus stop through the app's backModifier), the page's name in the serif and "Settings" beside it; the
 // clock and battery at the right when the app shows them (headerRight: FireStatus; Ember keeps Android's status bar and
 // shows none). Under it the pages as tabs with L1 and R1 (all of the app's own, a line, then Look and sound, Controls,
@@ -139,17 +139,18 @@ fun FireSettingRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            // as Hearth's own rows: 52, and 54 with a line under the title
+            .heightIn(min = 52.dp)
             .fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, pal, animate)
             .clip(shape)
             .fireFocusFill(focused, pal, shape, animate, if (shown) Modifier.background(pal.text.copy(alpha = 0.14f), shape) else Modifier)
             .fireTap(title, if (locked) ({}) else onTap)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ember != null) FireEmberDot(ember, pal, grey)
-        Column(Modifier.weight(1f).then(grey), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f).then(grey), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             BasicText(title, style = fireText(FireType.ROW, fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) BasicText(sub, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

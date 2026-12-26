@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 12 of 25: loading, messages, empty and error screens. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 12 of 26: loading, messages, empty and error screens. Same file in all five apps, see FireSpec.kt.
 
 object FireMessageSpec {
     /** How long a message stays. One at a time: a new one replaces the old. A message never takes focus. */

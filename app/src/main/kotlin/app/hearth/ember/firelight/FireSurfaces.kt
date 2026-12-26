@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 4 of 25: surfaces, the warm background and embers. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 4 of 26: surfaces, the warm background and embers. Same file in all five apps, see FireSpec.kt.
 
 /**
  * Glass: for tiles, panels and bars over content the app draws itself. Never over the game, a web page or inside the
@@ -35,7 +35,7 @@ fun Modifier.fireSolid(pal: FirePal, shape: Shape): Modifier =
  * below. Nothing in it moves by itself.
  *
  * Always give it the whole screen (it fills its parent), never a part of one: the warm light is placed relative to its
- * own size, so Hearth's and Cauldron's Starting screens line up exactly at the handover only when both cover the full
+ * own size, so Hearth's, Cauldron's and Skewer's Starting screens line up exactly at the handover only when each covers the full
  * screen.
  *
  * [art] is drawn as given. Blur it before, the way Hearth does: Coil's BlurTransformation with the Background blur

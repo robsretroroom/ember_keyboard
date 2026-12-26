@@ -34,7 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 17 of 25: the hint bar at the bottom of every screen and the button badges. Same file in all four
+// Firelight kit, part 17 of 26: the hint bar at the bottom of every screen and the button badges. Same file in all five
 // apps, see FireSpec.kt.
 
 /**

@@ -2,7 +2,7 @@ package app.hearth.ember.firelight
 
 import org.json.JSONObject
 
-// The one Hearth folder: how every app of the suite spells it. Same file in all four apps and checked like the kit, see
+// The one Hearth folder: how every app of the suite spells it. Same file in all five apps and checked like the kit, see
 // FireSpec.kt; the rules are in docs/FIRELIGHT.md, "The Hearth folder". Only names and the format of suite.json, nothing
 // here touches a file, so it works with real paths (Hearth) and with document links (Cauldron).
 //

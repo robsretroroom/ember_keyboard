@@ -15,12 +15,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Firelight kit, part 24 of 25: the Starting screen of the handover from Hearth to Cauldron. Same file in all four
+// Firelight kit, part 24 of 26: the Starting screen of the handover from Hearth to Cauldron or Skewer. Same file in all five
 // apps, see FireSpec.kt. Hearth's and Cauldron's are laid out exactly the same on the same background, so when
 // Cauldron opens nothing moves: only the logo changes, and Cauldron's loading line appears in the free room.
 // Cauldron passes its moving logo as [mark] (Hearth's flame at first, then its pot). [loading] true shows the line with a
 // moving light and no fill level (FireLoadingLine), for when nobody knows how far loading is; [progress] fills it to a
 // known amount instead. Neither: no line (Hearth's side).
+// Skewer opens on Hearth's picture too ([FireApp.Hearth], no line), then its own start screen grows out of it.
 
 @Composable
 fun FireStarting(app: FireApp, title: String, pal: FirePal, modifier: Modifier = Modifier, progress: Float? = null, mark: (@Composable () -> Unit)? = null, loading: Boolean = false, animate: Boolean = true) {
