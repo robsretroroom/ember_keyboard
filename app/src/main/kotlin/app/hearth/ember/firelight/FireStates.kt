@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,16 +25,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 12 of 26: loading, messages, empty and error screens. Same file in all five apps, see FireSpec.kt.
+// Firelight kit, part 12 of 26: loading, downloads, messages, empty and error screens. Same file in all five apps, see FireSpec.kt.
 
 object FireMessageSpec {
     /** How long a message stays. One at a time: a new one replaces the old. A message never takes focus. */
@@ -65,6 +68,37 @@ fun FireLoadingLine(pal: FirePal, modifier: Modifier = Modifier, progress: Float
             moving -> drawRect(pal.accent, topLeft = Offset(w * x, 0f), size = Size(w * 0.4f, h))
             else -> drawRect(pal.accent.copy(alpha = 0.6f), size = Size(w, h))
         }
+    }
+}
+
+/** A download that runs: how far it is, 0 to 1, or null while its size is not known. For [FireSettingRow]. */
+data class FireDownload(val progress: Float?)
+
+/** How far a download is, in words: "52%", without a space; nothing while the size is not known. "100%" only when it is all there. */
+fun fireDownloadPercent(progress: Float?): String = if (progress == null) "" else "${(progress.coerceIn(0f, 1f) * 100f + 0.01f).toInt()}%"
+
+/**
+ * A download that runs, the same in every app: [text] (its name and the line under it) at the left, the percentage at the
+ * right, and under both the bar, 4 high, filled as far as it is. While the size is not known ([progress] null) there is no
+ * number and the bar's light moves across; without animations it stands still. It is the inside of a row: the row brings
+ * its own focus, fill and padding, and an icon or ember in front of it.
+ */
+@Composable
+fun FireDownloading(progress: Float?, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, text: @Composable () -> Unit) {
+    val track = fireInk(focused, pal.onFocusSub.copy(alpha = 0.25f), pal.text.copy(alpha = 0.14f), animate)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { text() }
+            if (progress != null) {
+                BasicText(
+                    fireDownloadPercent(progress), Modifier.widthIn(min = 40.dp),
+                    style = fireText(FireType.BODY, fireInk(focused, pal.onFocusSub, pal.sub, animate), FontWeight.SemiBold).copy(textAlign = TextAlign.End), maxLines = 1,
+                )
+            }
+        }
+        if (progress != null) FireBarTrack(progress, pal, track, height = 4.dp)
+        // as high as the filled one: the height set here wins over the line's own 3
+        else FireLoadingLine(pal, Modifier.height(4.dp).clip(RoundedCornerShape(50)).background(track), animate = animate)
     }
 }
 

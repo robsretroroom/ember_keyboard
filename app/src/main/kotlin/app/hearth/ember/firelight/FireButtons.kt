@@ -31,17 +31,17 @@ import androidx.compose.ui.unit.dp
 // These only draw. They are never focusable themselves: the app puts its own focus handling in [modifier] and tells
 // them whether they are [focused], so each app keeps exactly the focus behaviour it has today.
 
-/** How a button looks when it is not focused. Focused, every button is filled with FirePal.focusFill. */
+/** How a button looks when it is not focused. Focused, every button is filled with FirePal.focusFill, only Danger stays red: nothing else is cream without the focus. */
 enum class FireButtonStyle {
     /** Over the app's own content. */
     Glass,
     /** Over the game, a web page, in the keyboard, in dialogs. */
     Solid,
-    /** The main action of a dialog: Update, Continue, Remove. Orange; focused it keeps the orange and gets a cream ring. */
+    /** The main action of a dialog: Update, Continue, Remove. The accent; focused cream like every button. */
     Accent,
-    /** The main action of the dialog that switches the device off, and nothing else: red, stays red when focused. */
+    /** The main action of the dialog that switches the device off, and nothing else: red, stays red when focused, with a cream ring. */
     Danger,
-    /** The main action of a page: Play, Resume, Next. Cream like focus; focused it gets the ring. */
+    /** The main action of a page: Play, Resume, Next. Looks as Accent. */
     Primary,
     /** A quiet button inside a solid card or a dialog. */
     Quiet,
@@ -74,22 +74,20 @@ fun FireButton(
     val rest = when (style) {
         FireButtonStyle.Glass -> Modifier.fireGlass(pal, shape)
         FireButtonStyle.Solid -> Modifier.fireSolid(pal, shape)
+        FireButtonStyle.Accent, FireButtonStyle.Primary -> Modifier.background(pal.accent, shape)
         else -> Modifier.background(pal.text.copy(alpha = 0.08f), shape).border(1.dp, pal.line, shape)
     }
     val fill = when (style) {
-        FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
         FireButtonStyle.Danger -> Modifier.background(if (focused) pal.dangerFocus else pal.danger, shape)
-        FireButtonStyle.Primary -> Modifier.background(pal.focusFill, shape)
         else -> Modifier.fireFocusFill(focused, pal, shape, animate, rest)
     }
     val fg = when (style) {
-        FireButtonStyle.Accent -> pal.onAccent
         FireButtonStyle.Danger -> pal.onDanger
-        FireButtonStyle.Primary -> pal.onFocus
+        FireButtonStyle.Accent, FireButtonStyle.Primary -> fireInk(focused, pal.onFocus, pal.onAccent, animate)
         else -> fireInk(focused, pal.onFocus, pal.text, animate)
     }
-    // on the orange or red of a main action the ring is cream, so focus shows
-    val ringPal = if (style == FireButtonStyle.Accent || style == FireButtonStyle.Danger) pal.copy(innerRing = pal.focusFill) else pal
+    // on the red, which stays, the ring is cream, so focus shows
+    val ringPal = if (style == FireButtonStyle.Danger) pal.copy(innerRing = pal.focusFill) else pal
     Row(
         modifier
             .fireFocus(focused, FireFocusKind.Dense, height / 2, ringPal, animate)

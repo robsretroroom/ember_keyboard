@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 
 // Firelight kit, part 26 of 26: Skewer's logo and what is made of it: the progress of a build, the sign of a step, and the
 // skewer standing beside a list. Same file in all five apps, see FireSpec.kt; only Skewer uses the parts. The logo itself is
-// FireMark(FireApp.Skewer, ...); its flame is the family's (fireFlameOuter and fireFlameInner in FireMarks.kt).
+// FireMark(FireApp.Skewer, ...); its flame is the family's (fireFlame in FireMarks.kt).
 
 private const val ROD = 12.5f
 
@@ -33,8 +33,7 @@ private fun DrawScope.skewerFlame(pal: FirePal, amount: Float = 1f, flicker: Flo
         scale(1.15f, 1.15f, Offset.Zero)
         scale(amount * (1f - flicker * 0.6f), amount * (1f + flicker), Offset(24f, 37f))
     }) {
-        drawPath(fireFlameOuter, pal.mark)
-        drawPath(fireFlameInner, pal.markCut)
+        drawPath(fireFlame, pal.mark)
     }
 }
 
@@ -124,7 +123,7 @@ fun DrawScope.fireSkewerRail(index: Int, first: Boolean, last: Boolean, lit: Boo
     if (last) withTransform({
         translate(x - 24f * u * 1.15f, bottom + under - 18f * u * 1.15f)
         scale(u * 1.15f, u * 1.15f, Offset.Zero)
-    }) { drawPath(fireFlameOuter, pal.mark); drawPath(fireFlameInner, pal.markCut) }
+    }) { drawPath(fireFlame, pal.mark) }
     val c: Color = if (lit) pal.ember else pal.mark
     val y = size.height / 2
     if (index % 2 == 0) drawRoundRect(c, Offset(0f, y - 5f * u), Size(size.width, 10f * u), CornerRadius(3f * u))

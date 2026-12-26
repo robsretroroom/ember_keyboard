@@ -33,13 +33,13 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireFocus.kt` | `Modifier.fireFocus(...)`: the one focus look of all five apps, `Grow` or `Dense`; `fireFocusFill` and `fireInk` fade the fill and the text with it; `fireLongName` scrolls a cut-off name by. |
 | `FireSurfaces.kt` | `fireGlass`, `fireSolid`, `FireBackdrop` (background, artwork, warm light), `FireEmberDot`. |
 | `FireHints.kt` | `FireHintRow`: hints that are measured and dropped by priority, never guessed. |
-| `FireMarks.kt` | `FireMark`: the five logos in one colour, with the flame size for setup. `markOnFocus()` gives the palette for a logo on the cream of focus (a focused card, row or button). |
+| `FireMarks.kt` | `FireMark`: the five logos in one colour, with the flame size for setup. `markAsIcon(ink)` gives the palette for a logo in place of an icon (a "Hearth" card or row), `markOnFocus()` for any other logo on the cream of focus. |
 | `FireType.kt` | Text sizes, `fireTitle`/`fireText`/`fireCaps`, `LocalFireSerif`, `FireFontScale` (caps Android's font size at 1.3; only Ember and Skewer follow it for now, see "Text size"). |
 | `FireIcons.kt` | `FireIcons` (one shared set: Hearth's icons plus those of the quick menus, games and the browser) and `FireIcon`. |
-| `FireButtons.kt` | `FireButton` (Glass, Solid, Quiet, Accent for a dialog's main action, Primary for a page's main action), `FireIconButton`, `FireRow`. |
+| `FireButtons.kt` | `FireButton` (Glass, Solid, Quiet, Accent for a dialog's main action, Primary for a page's main action, both in the accent), `FireIconButton`, `FireRow`. |
 | `FireKeys.kt` | Hearth's key rows and sizes, `FireKey`. |
 | `FireDialog.kt` | `FireScrim`, `FireDialogCard`. |
-| `FireStates.kt` | `FireLoadingLine`, `FireMessage`, `FireKeyMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
+| `FireStates.kt` | `FireLoadingLine`, `FireDownloading` with `FireDownload` and `fireDownloadPercent` (a download that runs), `FireMessage`, `FireKeyMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
 | `FireMenus.kt` | `FireMenuPanel` (Start menu) with `FireMenuScrim` behind it, `FirePopupMenu` (the small menu next to an item). |
 | `FireSetup.kt` | `FireSetupFrame`, `FireOptionCard`, `fireSetupFlame`. |
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
@@ -271,19 +271,21 @@ Every screen, in every app:
 - **Red** (`FirePal.danger`) is only for switching the device off: the whole row or button red with white text, in every
   theme and accent; focused it stays red, with the ring in the colour of focus. Everything else, also deleting, keeps the
   normal colours.
-- What keeps its own colour: the logos, cover art and pictures, and colours with a meaning of their own (Wildfire's
+- What keeps its own colour: the logos (except one in place of an icon, see below), cover art and pictures, and colours with a meaning of their own (Wildfire's
   Private, a favourite's gold star).
 - A part never writes a warm colour of its own: it takes it from `FirePal`, or, where it needs one the palette does
   not have, passes it through `pal.tint(…)` so it follows the accent.
 - Titles use Fraunces (bundle it in every app and list it under Licences, OFL); all other text the sans.
   Serif titles get a minimum height, never a fixed one.
-- Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Where an app names another app (a "Hearth" card, a "Connect Hearth" row, a "Use Hearth's folders" button), it shows that app's real logo with `FireMark`, on focus with `pal.markOnFocus()`; never a home-made icon that imitates it. All five share the family's
-  flame, its heart in `markCut`. Ember's is the bed of coals: three coals and the flame on them in `mark`, two sparks in
-  `markDim`. Wildfire's is the treeline: two pines and the flame between them in `mark`, three sparks in `markDim`. The thin
-  gap between the flame and the coals or pines is a real hole, never painted, so glass, artwork and cards show through. Cauldron's pot (rim, body and legs) and the small fire under it (60 % of Hearth's flame) are `mark`, with a
-  thin gap in `markCut` between them; the bubbles above it are `markDim`. Skewer's is three pieces (a square, a ball, a
+- Logos are `FireMark`, white on Dark and AMOLED, dark brown on Light. Where an app names another app (a "Hearth" card, a "Connect Hearth" row, a "Use Hearth's folders" button), it shows that app's real logo with `FireMark`, in the colour the icons beside it have there, at rest and with the focus (`pal.markAsIcon(ink)`; Paul's decision); never a home-made icon that imitates it. A logo that doesn't stand in for an icon (headers, setup, splash, Starting) keeps its own colours, on focus with `pal.markOnFocus()`. All five share the family's
+  flame, in `mark`, its heart a real hole (`fireFlame`). Ember's is the bed of coals: three coals and the flame on them in `mark`, two sparks in
+  `markDim`. Wildfire's is the treeline: two pines and the flame between them in `mark`, three sparks in `markDim`. Cauldron's pot (rim, body and legs) and the small fire under it (60 % of Hearth's flame) are `mark`, with a
+  thin gap between them; the bubbles above it are `markDim`. Skewer's is three pieces (a square, a ball, a
   square) in `mark` on a skewer in `markDim`, tilted over the family's flame. Each app's own animated logo (splash, setup,
-  handover) keeps its code and timing but takes `FirePal.mark`, `markCut` and `markDim`.
+  handover) keeps its code and timing but takes `FirePal.mark` and `markDim`, and `fireFlame` for the flame.
+- **Every gap in a logo is a real hole, never painted:** the heart of the flame, the gap between the flame and the coals,
+  the pines or the pot. So glass, artwork and cards show through, whatever their colour. This holds for the apps' own
+  animated logos and for the app icons too.
 
 ## Surfaces
 
@@ -306,6 +308,11 @@ The same everywhere, through `Modifier.fireFocus`:
 - **Dense** for keys, list rows, tabs, menu rows, text fields and buttons in a row: a 2 ring inside, nothing outside,
   no growing.
 - The focused item is filled with `focusFill` (cream; dark brown on Light) and drawn above its neighbours.
+- **Only the item with the focus is cream** (dark brown on Light), so it is seen at once (Paul's decision). A main button (Play,
+  Resume, Next, Update, Continue; Play and Pause on a music card) is in the accent without the focus, with `onAccent` for its
+  text, and turns cream with the dark text and the accent ring when it gets it, on pages and in dialogs alike. The one
+  exception is the red button that switches the device off: it stays red and gets a cream ring. The light
+  keys of the hint bar (A, B) are signs, not items that take the focus, and stay as they are.
 - **Losing focus is soft:** fill, text and outline of the item that lost focus fade together (`FOCUS_OUT_MS`, 180); its
   outline is at a third of its strength at once (`FOCUS_OUT_RING`), so no bare outline is left behind. The new item is
   focused as fast as before. Fill with `fireFocusFill`, colour text and icons with `fireInk`, never with a plain
@@ -597,7 +604,16 @@ Decided for every app. Mockups: the canvas section "The parts every app shares".
   something (Ember's accents, selecting text on a web page) it keeps that meaning. Where an app shows a menu, it uses
   the shared look: a small solid card next to the item, list rows, focus on the first row.
 - **Find bar (Wildfire):** a solid bar under the header, the same field as search, "3 of 12", up and down, Close.
-- **Downloads (Wildfire):** list rows with the loading line in each row; a lit ember when done; a message when one
+- **A download looks the same in every app** (`FireDownloading`; on a settings row `FireSettingRow(download = …)`): the name
+  and the line under it at the left, the percentage at the right ("52%", without a space), and under both a bar 4 high that
+  fills in the accent. An icon or ember stands in front of all of it. While the size is not known there is no number and the
+  bar's light moves across; without animations it stands still. "Downloading" alone, without a bar, is never enough.
+  - *The app's own update:* "Version 0.3.0 is available", under it "Downloading from GitHub". The number never stands in the name.
+  - *Emulators and cores:* the name, under it "Downloading".
+  - *Files a person downloads:* under the name the size too, "6.2 MB of 12 MB", or "6.2 MB so far" while the whole size is not known.
+  - *Not downloads,* and so not drawn like this: jobs that are counted ("12 of 340", with the loading line under the header),
+    the start of a game, the loading of a web page, and Skewer's builds.
+- **Downloads (Wildfire):** list rows, each running one drawn as above; a lit ember when done; a message when one
   finishes.
 - **Permissions:** first our own dialog says why (Not now, Continue), then Android asks. When the answer is no, the
   setting shows a coal and "Allow in Android settings".

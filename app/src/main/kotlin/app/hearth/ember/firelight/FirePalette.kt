@@ -53,7 +53,7 @@ data class FirePal(
     /** The button badge of a hint (A, B, Start). */
     val hintKey: Color,
     val onHintKey: Color,
-    /** Logos: the shape, the cut-out inside it (inner flame) and the quieter parts (mountains, pot legs). */
+    /** Logos: the shape, the colour their holes were painted in before kit 29 (no longer used by the kit, the holes are real) and the quieter parts (bubbles, sparks, Skewer's rod). */
     val mark: Color,
     val markCut: Color,
     val markDim: Color,
