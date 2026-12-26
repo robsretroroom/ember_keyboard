@@ -317,9 +317,12 @@ class FirelightShotsTest {
     // Android's status bar stays, so a handheld has about 24 less than its screen
     @Config(qualifiers = "w830dp-h443dp-land-mdpi")
     @Test fun realSetupTryStatusBarHandheld() = realSetup("real_setup_try_status_bar_handheld", app.hearth.ember.SetupStep.TRY)
-    // opened from the settings: their header takes the room of the step line and more
+    // opened from the settings: their header in place of the step line and the title, without and with the status bar
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realTryFromSettingsHandheld() = realEmber("real_try_from_settings_handheld") {
+    @Test fun realTryFromSettingsHandheld() = tryFromSettings("real_try_from_settings_handheld")
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun realTryFromSettingsStatusBarHandheld() = tryFromSettings("real_try_from_settings_status_bar_handheld")
+    private fun tryFromSettings(name: String) = realEmber(name) {
         putInt("step", app.hearth.ember.SetupStep.TRY.ordinal)
         putBoolean("fromSettings", true)
     }

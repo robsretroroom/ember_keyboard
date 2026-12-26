@@ -683,9 +683,9 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         val typing = maxHeight < 360.dp
         val panel = !typing && !a.fromSettings && maxWidth >= 600.dp
         // On a handheld the whole step just fits: Back and Skip keep 16 above the bar (the guide: at least 12). The gaps
-        // tighten a little more where Android's status bar or the settings' header takes some of the height.
+        // tighten a little more where Android's status bar takes some of the height.
         val roomy = maxHeight >= 500.dp
-        val squeeze = if (roomy) 0f else ((467f - (maxHeight.value - if (a.fromSettings) 32f else 0f)) / 24f).coerceIn(0f, 1f)
+        val squeeze = if (roomy) 0f else ((467f - maxHeight.value) / 24f).coerceIn(0f, 1f)
         val buttons: @Composable RowScope.() -> Unit = {
             BackButton(a)
             Pill(tryLabel(a, done.size == tasks.size), primary = true) { a.next() }
@@ -705,7 +705,8 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                         BasicText("Try it yourself", style = fireTitle(18.sp, fp.text), maxLines = 1)
                     } else {
                         if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${SETUP_STEPS.size}", style = fireCaps(fp.accent))
-                        BasicText("Try it yourself", style = fireTitle(28.sp, fp.text), maxLines = 2)
+                        // from the settings the header already says "Try it"
+                        if (!a.fromSettings) BasicText("Try it yourself", style = fireTitle(28.sp, fp.text), maxLines = 2)
                         BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = if (roomy) 10.dp else (2f - 2f * squeeze).dp), style = fireText(16.sp, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
