@@ -35,7 +35,7 @@ class EmberImeHeldTest {
         ime.onWindowShown()
     }
 
-    private fun wait(ms: Long) = Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    private fun pass(ms: Long) = Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     private fun place() = kb.row to kb.col
 
     /** Sends a motion event; true: Ember kept it, false: the app gets it too. */
@@ -53,46 +53,46 @@ class EmberImeHeldTest {
 
     @Test fun releaseOfAnOldPressReachesTheApp() {
         val at = place()
-        wait(1000)
+        pass(1000)
         assertFalse("the app must hear that the D-pad was let go", motion(hatY = 0f))
-        wait(1000)
+        pass(1000)
         assertEquals(at, place())
     }
 
     @Test fun aPressInEmberMovesOnceAndStaysWithEmber() {
         val at = place()
-        wait(1000)
+        pass(1000)
         assertTrue("the press is Ember's alone", motion(hatY = 1f))
         assertNotEquals(at, place())
         val moved = place()
-        wait(100)
+        pass(100)
         motion(hatY = 0f)
-        wait(2000)
+        pass(2000)
         assertEquals("nothing moves after it was let go", moved, place())
     }
 
     @Test fun holdingRepeatsUntilItIsLetGo() {
-        wait(1000)
+        pass(1000)
         val seen = mutableSetOf(place())
         for (x in listOf(false, true)) {
             seen.clear()
             if (x) motion(x = 1f) else motion(hatY = 1f)
-            repeat(20) { wait(50); seen += place() }
+            repeat(20) { pass(50); seen += place() }
             assertTrue("holding goes on moving: $seen", seen.size > 2)
             motion()
             val end = place()
-            wait(2000)
+            pass(2000)
             assertEquals(end, place())
         }
     }
 
     @Test fun aDirectionStillHeldWhenEmberOpensDoesNotMoveIt() {
         val at = place()
-        wait(100)
+        pass(100)
         assertTrue(motion(hatY = 1f))
-        wait(2000)
+        pass(2000)
         motion(hatY = 1f, x = 0.1f)
-        wait(1000)
+        pass(1000)
         assertEquals(at, place())
         assertFalse(motion(hatY = 0f))
         // let go once: the next press is a new one, however soon
@@ -104,10 +104,10 @@ class EmberImeHeldTest {
     @Test fun androidsRepeatsGiveAnOldDirectionAway() {
         val at = place()
         val before = SystemClock.uptimeMillis() - 500
-        wait(1000)
+        pass(1000)
         assertTrue(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, before, 8, KeyEvent.FLAG_FALLBACK))
         motion(hatY = 1f)
-        wait(1000)
+        pass(1000)
         assertEquals(at, place())
         assertFalse(motion(hatY = 0f))
         // a last repeat that was still on its way does not block the next press
@@ -134,13 +134,13 @@ class EmberImeHeldTest {
 
     /** Opening again asks anew: what was let go last time doesn't count. */
     @Test fun everyOpeningStartsAfresh() {
-        wait(1000)
+        pass(1000)
         motion(hatY = 1f); motion()
         ime.onWindowShown()
         val at = place()
-        wait(50)
+        pass(50)
         motion(hatY = 1f)
-        wait(1000)
+        pass(1000)
         assertEquals(at, place())
         motion()
     }
