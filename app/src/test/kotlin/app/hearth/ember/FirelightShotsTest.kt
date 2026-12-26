@@ -173,7 +173,7 @@ class FirelightShotsTest {
      * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "licences".
      * [press]: buttons pressed once it is open.
      */
-    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<Int> = emptyList(), state: android.os.Bundle.() -> Unit = {}) {
+    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), state: android.os.Bundle.() -> Unit = {}) {
         // not called "app": that name would hide the package app.hearth.ember
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
@@ -189,9 +189,9 @@ class FirelightShotsTest {
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             runCatching { rule.waitForIdle() }
         }
-        press.forEach { code ->
-            a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
-            a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+        press.forEach { key ->
+            a.dispatchKeyEvent(key)
+            a.dispatchKeyEvent(android.view.KeyEvent.changeAction(key, android.view.KeyEvent.ACTION_UP))
             looper.idleFor(java.time.Duration.ofSeconds(2))
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             runCatching { rule.waitForIdle() }
@@ -219,6 +219,8 @@ class FirelightShotsTest {
         set(app.hearth.ember.HearthTheme.Status.FOUND, true)
         try { shot() } finally { set(app.hearth.ember.HearthTheme.Status.UNKNOWN, false) }
     }
+
+    private fun key(code: Int, meta: Int = 0) = android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_DOWN, code, 0, meta)
 
     /** Both Hearth switches on, with Hearth's dark theme and its confirm button at the bottom. */
     private val followHearth: (app.hearth.ember.Prefs) -> Unit = {
@@ -252,7 +254,7 @@ class FirelightShotsTest {
     @Test fun realLicences() = realEmber("real_licences") { page(5)(this); putBoolean("licences", true) }
 
     // the setup, step by step (a first start: the setup is not done yet), with Welcome behind each step
-    private fun realSetup(name: String, step: app.hearth.ember.SetupStep) = realEmber(name, prefs = { it.setupDone = false }) {
+    private fun realSetup(name: String, step: app.hearth.ember.SetupStep, press: List<android.view.KeyEvent> = emptyList()) = realEmber(name, prefs = { it.setupDone = false }, press = press) {
         putInt("step", step.ordinal)
         if (step != app.hearth.ember.SetupStep.WELCOME) putIntArray("trail", intArrayOf(app.hearth.ember.SetupStep.WELCOME.ordinal))
     }
@@ -294,7 +296,7 @@ class FirelightShotsTest {
     @Test fun realSetControlsLockedHandheld() = withHearth { realEmber("real_set_controls_locked_handheld", followHearth, state = page(4)) }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetControlsAfterLockedHandheld() = withHearth {
-        realEmber("real_set_controls_after_locked_handheld", followHearth, press = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN), state = page(4))
+        realEmber("real_set_controls_after_locked_handheld", followHearth, press = listOf(key(android.view.KeyEvent.KEYCODE_DPAD_DOWN)), state = page(4))
     }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetupWelcomeHandheld() = realSetup("real_setup_welcome_handheld", app.hearth.ember.SetupStep.WELCOME)
@@ -306,6 +308,21 @@ class FirelightShotsTest {
     @Test fun realSetupConfirmHandheld() = realSetup("real_setup_confirm_handheld", app.hearth.ember.SetupStep.CONFIRM)
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetupTryHandheld() = realSetup("real_setup_try_handheld", app.hearth.ember.SetupStep.TRY)
+    // all four tasks done (a capital, a space, a deletion): "Next" in place of "Skip", with the same room above the bar
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupTryDoneHandheld() = realSetup(
+        "real_setup_try_done_handheld", app.hearth.ember.SetupStep.TRY,
+        listOf(key(android.view.KeyEvent.KEYCODE_H, android.view.KeyEvent.META_SHIFT_ON or android.view.KeyEvent.META_SHIFT_LEFT_ON), key(android.view.KeyEvent.KEYCODE_SPACE), key(android.view.KeyEvent.KEYCODE_DEL)),
+    )
+    // Android's status bar stays, so a handheld has about 24 less than its screen
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun realSetupTryStatusBarHandheld() = realSetup("real_setup_try_status_bar_handheld", app.hearth.ember.SetupStep.TRY)
+    // opened from the settings: their header takes the room of the step line and more
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realTryFromSettingsHandheld() = realEmber("real_try_from_settings_handheld") {
+        putInt("step", app.hearth.ember.SetupStep.TRY.ordinal)
+        putBoolean("fromSettings", true)
+    }
     // the G2 with Ember open: about 160 of the window stay above the keys (adjustResize)
     @Config(qualifiers = "w830dp-h160dp-land-mdpi")
     @Test fun realSetupTryTypingHandheld() = realSetup("real_setup_try_typing_handheld", app.hearth.ember.SetupStep.TRY)

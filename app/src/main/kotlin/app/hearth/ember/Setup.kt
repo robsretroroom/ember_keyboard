@@ -517,7 +517,8 @@ private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: Strin
     Callout(s, show, false, rows[0], ok, "Type the key", "Hold for ä, é and more")
     Callout(s, show, false, rows[1], del, "Delete", "Hold to keep deleting")
     Callout(s, show, false, rows[2], space, "Space")
-    Callout(s, show, false, rows[3], close, "Close the keyboard")
+    // short, so it stays clear of the panel's edge on the G2
+    Callout(s, show, false, rows[3], close, "Close keyboard")
 }
 
 @Composable
@@ -681,6 +682,10 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         // the keyboard is open: too little room for the whole step (the G2 keeps 140 to 160 above Ember's keys)
         val typing = maxHeight < 360.dp
         val panel = !typing && !a.fromSettings && maxWidth >= 600.dp
+        // On a handheld the whole step just fits: Back and Skip keep 16 above the bar (the guide: at least 12). The gaps
+        // tighten a little more where Android's status bar or the settings' header takes some of the height.
+        val roomy = maxHeight >= 500.dp
+        val squeeze = if (roomy) 0f else ((467f - (maxHeight.value - if (a.fromSettings) 32f else 0f)) / 32f).coerceIn(0f, 1f)
         val buttons: @Composable RowScope.() -> Unit = {
             BackButton(a)
             Pill(tryLabel(a, done.size == tasks.size), primary = true) { a.next() }
@@ -691,8 +696,9 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                 if (panel) EmberSetupPanel(fp, SETUP_STEPS, index, flame)
                 Column(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
-                        .padding(horizontal = if (typing) 20.dp else if (panel) 40.dp else 28.dp, vertical = if (typing) 10.dp else 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else 10.dp, if (typing) Alignment.Top else Alignment.CenterVertically),
+                        .padding(horizontal = if (typing) 20.dp else if (panel) 40.dp else 28.dp)
+                        .padding(top = if (typing) 10.dp else (14f - 8f * squeeze).dp, bottom = if (typing) 10.dp else if (roomy) 14.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
                 ) {
                     if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${SETUP_STEPS.size}", style = fireCaps(fp.accent))
@@ -700,7 +706,7 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                     } else {
                         if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${SETUP_STEPS.size}", style = fireCaps(fp.accent))
                         BasicText("Try it yourself", style = fireTitle(28.sp, fp.text), maxLines = 2)
-                        BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = 10.dp), style = fireText(16.sp, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
+                        BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = if (roomy) 10.dp else (2f - 2f * squeeze).dp), style = fireText(16.sp, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.weight(1f)) { TryField(text, change, field, l.letter(Pad.CONFIRM)) { a.next() } }
@@ -714,7 +720,7 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                             row.forEach { i -> FireOptionCard(tasks[i].second, tasks[i].third, fp, false, Modifier.weight(1f), LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
                         }
                     }
-                    if (!typing) Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+                    if (!typing) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
                 }
             }
             if (!typing) FireBottomBar(fp, setupHints(a, SetupStep.TRY))
