@@ -14,10 +14,12 @@ data class Pal(
     val line: Color,
 )
 
-val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
+// The accent is saved by its position in these lists: a new one only ever goes at the end.
+val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey", "Flare")
 val accentColors = listOf(
     Color(0xFFFFB454), Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
     Color(0xFFFFA24D), Color(0xFFF2D14B), Color(0xFFA6E05A), Color(0xFF4DD6E8), Color(0xFFC8CDD6),
+    Color(0xFFFF4D1C), // the kit knows this one by its colour and makes the surfaces grey
 )
 
 fun palette(mode: ThemeMode, accent: Int): Pal {

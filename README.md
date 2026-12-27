@@ -68,10 +68,11 @@ Hearth tells Ember directly, so there is no folder to pick and no extra permissi
 
 ## Firelight
 
-This app uses Firelight, the design shared by Hearth, Cauldron, Ember and Wildfire. How every screen should look and
-behave is written down in [docs/FIRELIGHT.md](docs/FIRELIGHT.md); the shared building blocks (sizes, colours, focus,
-surfaces, hints and logos) are the Firelight kit in `app/src/main/kotlin/app/hearth/ember/firelight`. Both are the same in all four apps. Change them in
-Hearth first, then copy them unchanged to the others: the build checks this and fails when a copy differs.
+This app uses Firelight, the design shared by Hearth, Cauldron, Ember, Wildfire and Skewer. How every screen should look
+and behave, and the shared building blocks (sizes, colours, focus, surfaces, hints, sounds and logos), are in their own
+repo: [firelight_kit](https://github.com/robsretroroom/firelight_kit). Here it is the submodule `firelight_kit`, at the version
+Ember uses. After cloning Ember, fetch it with `git submodule update --init firelight_kit`: the build needs it, and GitHub's
+ZIP files do not contain it. Ember's own Firelight parts are in `app/src/main/kotlin/app/hearth/ember/firelight/ember`.
 
 ## Licence
 

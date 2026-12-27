@@ -333,4 +333,72 @@ class FirelightShotsTest {
     @Test fun realSetupReadyHandheld() = realSetup("real_setup_ready_handheld", app.hearth.ember.SetupStep.READY)
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realTourShortcutsHandheld() = realSetup("real_tour_shortcuts_handheld", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
+
+    // the accent Flare: only the accent is colourful, everything else is grey (Light: off-white). No brown may be left.
+    private val flare = app.hearth.ember.accentNames.indexOf("Flare")
+    private fun flareApp(name: String, theme: app.hearth.ember.ThemeMode, setupDone: Boolean = true, state: android.os.Bundle.() -> Unit) =
+        realEmber("flare_${theme.name.lowercase()}_$name", prefs = { it.theme = theme; it.accent = flare; it.setupDone = setupDone }, state = state)
+    private fun flareKeys(name: String, theme: app.hearth.ember.ThemeMode, state: app.hearth.ember.Kb.() -> Unit) {
+        val look = app.hearth.ember.Look(app.hearth.ember.palette(theme, flare), confirmRight = false, lettersSwapped = false)
+        rule.setContent {
+            EmberFireType {
+                FireBackdrop(look.pal.fire()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        app.hearth.ember.KeyboardView(app.hearth.ember.Kb().apply { this.look = look; state() }, onKey = { _, _ -> }, onHint = {})
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screens/flare_${theme.name.lowercase()}_$name.png")
+    }
+    private fun flareHome(theme: app.hearth.ember.ThemeMode) = flareApp("settings_home", theme) { putBoolean("settingsAnyway", true) }
+    private fun flareLook(theme: app.hearth.ember.ThemeMode) = flareApp("set_look", theme, state = page(3))
+    private fun flareTry(theme: app.hearth.ember.ThemeMode) = flareApp("setup_try", theme, setupDone = false) { putInt("step", app.hearth.ember.SetupStep.TRY.ordinal) }
+    private fun flareTour(theme: app.hearth.ember.ThemeMode) = flareApp("tour_type", theme, setupDone = false) { putInt("step", app.hearth.ember.SetupStep.TOUR_TYPE.ordinal) }
+    private fun flareLetters(theme: app.hearth.ember.ThemeMode) = flareKeys("letters", theme) {
+        row = 1; col = 3; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null)
+    }
+    private fun flareClipboard(theme: app.hearth.ember.ThemeMode) = flareKeys("clipboard", theme) {
+        layer = app.hearth.ember.Layer.EDIT
+        clips = listOf("alex@example.com  ·  2 min", "7E09C2:63  ·  58 min")
+        row = 1; col = 8
+    }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareHomeDark() = flareHome(app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareLookDark() = flareLook(app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareTryDark() = flareTry(app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareTourDark() = flareTour(app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareLettersDark() = flareLetters(app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareClipboardDark() = flareClipboard(app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareHomeLight() = flareHome(app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareLookLight() = flareLook(app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareTryLight() = flareTry(app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareTourLight() = flareTour(app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareLettersLight() = flareLetters(app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareClipboardLight() = flareClipboard(app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareHomeAmoled() = flareHome(app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareLookAmoled() = flareLook(app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareTryAmoled() = flareTry(app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareTourAmoled() = flareTour(app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareLettersAmoled() = flareLetters(app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareClipboardAmoled() = flareClipboard(app.hearth.ember.ThemeMode.AMOLED)
 }
