@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0-rc8
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- A new app icon: a bigger logo on a deep red tile
+- Phones without a controller get touch buttons in place of the button hints
+- Run the setup again from the settings, under System
+
+More changes:
+
+- New under Controls: "Controller" (Auto, On, Off) decides whether a narrow screen shows button hints or touch buttons. On a wide screen the hints always stay.
+- On a narrow screen without a controller, the row under the keys has the settings and "Close", the tour has "Back", and the setup asks nothing about buttons.
+- On a narrow screen, the clipboard's entries stand in a row above the edit tools. The X on an entry removes it.
+- A tap on the letter you held closes its accents without typing.
+- On an entry of the clipboard, the hint bar has room for its words again on a handheld.
+- Settings that are set in Hearth show a small lock and are easier to read. The settings' tabs slide on from where they were.
+- New names, the same in all the apps: "Button layout", "Vibration", "Accent colour" and "Show the tour".
+- The shared design is at https://github.com/robsretroroom/firelight_kit/tree/1d50e37. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc7
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
