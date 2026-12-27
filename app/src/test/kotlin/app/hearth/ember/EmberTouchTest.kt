@@ -44,11 +44,13 @@ class EmberTouchTest {
     private fun edit(vararg c: String) = Kb().apply { narrow = true; layer = Layer.EDIT; clips = c.toList() }
 
     @Test fun theXRemovesAndNeverPastes() {
+        // the entry with the focus: its key is lifted, the X must still be on top
+        val kb = edit("one", "two", "three").apply { row = 0; col = 1 }
         val pasted = mutableListOf<Int>()
         val removed = mutableListOf<Int>()
         rule.setContent {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                KeyboardView(edit("one", "two", "three"), onKey = { _, c -> pasted += c }, onHint = {}, onRemoveClip = { removed += it })
+                KeyboardView(kb, onKey = { _, c -> pasted += c }, onHint = {}, onRemoveClip = { removed += it })
             }
         }
         rule.onNodeWithContentDescription("Remove two").performTouchInput { click() }

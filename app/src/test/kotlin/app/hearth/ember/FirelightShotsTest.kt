@@ -405,7 +405,7 @@ class FirelightShotsTest {
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetSystemHandheld() = realEmber("real_set_system_handheld", state = page(5))
 
-    // a phone held upright without a controller: no hints, touch buttons in their place, and nothing has the focus
+    // a phone held upright without a controller: no hints, touch buttons in their place
     private fun phone(name: String, setupDone: Boolean = true, state: android.os.Bundle.() -> Unit) =
         realEmber("phone_$name", prefs = { it.setupDone = setupDone }, touch = true, state = state)
     private fun phoneStep(name: String, step: app.hearth.ember.SetupStep) = phone(name, setupDone = false) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }

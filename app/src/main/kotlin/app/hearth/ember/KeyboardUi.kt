@@ -34,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
@@ -237,7 +238,8 @@ private fun ClipKey(k: K, focused: Boolean, height: Dp, modifier: Modifier, onPa
     val fp = LocalFire.current
     Box(modifier) {
         FireKeyCap(k, focused, height, Modifier.fillMaxWidth(), endRoom = 38.dp, onClick = onPaste)
-        Box(Modifier.align(Alignment.CenterEnd).width(44.dp).height(height).tap(onRemove), contentAlignment = Alignment.Center) {
+        // the kit lifts the focused key above its neighbours: the X stays above it, or a tap on it would paste
+        Box(Modifier.zIndex(2f).align(Alignment.CenterEnd).width(44.dp).height(height).tap(onRemove), contentAlignment = Alignment.Center) {
             FireIcon(FireIcons.close, if (focused) fp.onFocusSub else fp.sub, size = 14.dp, stroke = 2.6f, label = "Remove ${k.label}")
         }
     }

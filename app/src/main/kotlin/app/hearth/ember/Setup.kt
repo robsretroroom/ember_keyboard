@@ -473,7 +473,7 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
                     Column(Modifier.weight(0.46f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { Items(page.items) }
                 }
             } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Column(Modifier.litItem(lit)) {
+                Column(Modifier.litItem(lit).padding(12.dp)) {
                     HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
                     Spacer(Modifier.height(16.dp))
                     Items(page.items)
