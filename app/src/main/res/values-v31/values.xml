@@ -6,14 +6,14 @@
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowSplashScreenBackground">@color/bg</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_logo</item>
     </style>
     <style name="EmberAmoled" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg_amoled</item>
         <item name="android:statusBarColor">@color/bg_amoled</item>
         <item name="android:navigationBarColor">@color/bg_amoled</item>
         <item name="android:windowSplashScreenBackground">@color/bg_amoled</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_logo</item>
     </style>
     <style name="EmberLight" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg_light</item>
