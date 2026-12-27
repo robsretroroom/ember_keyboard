@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-rc7
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- A new accent colour, Flare: a glowing red-orange. With it only the accent is colourful; everything around it is grey, off-white on Light and black on AMOLED. It is the last one in the row under Look and sound. Your own accent stays as it is.
+- The Light theme's line now says "Light background".
+- Firelight, the design Ember shares with its sister apps, now has its own repository. GitHub's source ZIP of this release does not contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/58b6d5c
+
 ## 0.3.0-rc6
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
