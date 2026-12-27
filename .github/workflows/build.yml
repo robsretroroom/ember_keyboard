@@ -15,9 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The Firelight kit is shared by Hearth, Cauldron, Ember and Wildfire: this app's copy must match Hearth's.
-      - name: Check the Firelight kit
-        run: bash tools/check-firelight.sh app/src/main/kotlin/app/hearth/ember/firelight
+      # The Firelight kit, from its own repo, at the version this app links to.
+      - name: Fetch the Firelight kit
+        run: git submodule update --init firelight_kit
 
       - uses: actions/setup-java@v5
         with:
@@ -129,6 +129,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The Firelight kit, from its own repo, at the version this app links to.
+      - name: Fetch the Firelight kit
+        run: git submodule update --init firelight_kit
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -175,7 +179,7 @@ jobs:
         run: for f in app/build/screens/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done; grep -h -A3 "<failure" app/build/test-results/*/*.xml 2>/dev/null | head -60 || true
 
       # Every picture compared with its saved reference in docs/firelight-pictures: what changed, what is new, what is gone.
-      # A changed picture that was not meant to change means something else moved along. See docs/FIRELIGHT.md.
+      # A changed picture that was not meant to change means something else moved along. See firelight_kit/FIRELIGHT.md.
       - name: Compare the Firelight pictures
         continue-on-error: true
         run: python3 tools/firelight-pictures.py compare app/build/screens docs/firelight-pictures
