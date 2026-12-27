@@ -72,7 +72,7 @@ fun LicencesPopup(a: SettingsActivity) {
         // Firelight's dialog for long texts: 640 wide, the text scrolling inside. Overlays stop above the hint bar (the guide's
         // first rule): from 12 under the screen's top to 12 above the bar
         app.hearth.ember.firelight.FireDialogCard(
-            "Licences", fp, Modifier.align(Alignment.Center).padding(top = app.hearth.ember.firelight.FireSpec.EDGE, bottom = app.hearth.ember.firelight.FireSpec.HEADER + app.hearth.ember.firelight.FireSpec.EDGE).fillMaxHeight(),
+            "Licences", fp, Modifier.align(Alignment.Center).padding(top = app.hearth.ember.firelight.FireSpec.EDGE, bottom = (if (LocalHintsShown.current) app.hearth.ember.firelight.FireSpec.BAR else 0.dp) + app.hearth.ember.firelight.FireSpec.EDGE).fillMaxHeight(),
             maxWidth = app.hearth.ember.firelight.FireDialogSpec.WIDE, buttonsTop = 16.dp,
             content = {
                 // the space between two paragraphs is one empty line of the text

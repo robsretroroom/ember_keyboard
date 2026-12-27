@@ -3,7 +3,12 @@ package app.hearth.ember
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
+import androidx.compose.ui.unit.dp
+import app.hearth.ember.firelight.FireController
 import app.hearth.ember.firelight.FireSound
+import app.hearth.ember.firelight.FireSpec
+import app.hearth.ember.firelight.fireControllerInUse
+import app.hearth.ember.firelight.fireShowsHints
 import app.hearth.ember.firelight.FireSounds
 import android.os.Handler
 import android.os.Looper
@@ -62,6 +67,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = Prefs(this)
         FireSounds.init(this, FireSound.Key)
+        FireController.start(this)
         HearthTheme.addListener(hearthChanged)
         (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).addPrimaryClipChangedListener(clipListener)
         // which emoji this device can draw: asked once, away from the screen's thread (an older Android draws fewer)
@@ -98,11 +104,30 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val now = SystemClock.elapsedRealtime()
         if (!prefs.clipHistory) copied.clear()
         copied.removeAll { now - it.second > CLIP_KEPT_MS }
+        val rowsBefore = kb.clipRows
         kb.clips = if (!prefs.clipHistory) null else copied.map { (text, at) ->
             val min = ((now - at) / 60_000).toInt()
             text.replace('\n', ' ').trim().take(40) + "  \u00B7  " + if (min < 1) "now" else "$min min"
         }
+        // on a narrow screen the entries' row above the tools comes or goes: the focus stays on its key
+        if (kb.layer == Layer.EDIT) kb.row = (kb.row + kb.clipRows - rowsBefore).coerceAtLeast(0)
         kb.clampFocus()
+    }
+
+    /** Takes one entry out of the history. One that has just run out of its hour is gone already. */
+    private fun removeClip(i: Int) {
+        if (i in copied.indices) copied.removeAt(i)
+        updateClips()
+    }
+
+    /** A key was tapped. While a letter's accents show, a tap on that letter only closes them. */
+    internal fun tapKey(r: Int, c: Int) {
+        val close = kb.accents != null && r == kb.row && c == kb.col
+        kb.accents = null
+        if (close) return
+        kb.row = r
+        kb.col = c
+        kb.focused()?.act?.let(::perform)
     }
 
     private fun pasteClip(i: Int) {
@@ -137,7 +162,16 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     private val hearthChanged: () -> Unit = { kb.look = resolveLook(prefs) }
 
+    /** Whether the bar under the keys (hints or touch buttons) is settled: until the keyboard closes or the screen turns, so its height never changes while someone types. */
+    private var barSettled = false
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        barSettled = false
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
+        barSettled = false
         super.onConfigurationChanged(newConfig)
         // Android may have switched between light and dark
         if (isInputViewShown && (prefs.matchHearth || prefs.hearthLayout)) HearthTheme.refresh(this, prefs)
@@ -157,10 +191,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             setContent {
                 KeyboardView(
                     kb,
-                    onKey = { r, c -> kb.accents = null; kb.row = r; kb.col = c; kb.focused()?.act?.let(::perform) },
+                    onKey = ::tapKey,
                     onHint = ::pad,
                     onHold = { r, c -> kb.row = r; kb.col = c; openAccents() },
                     onAccent = { i -> kb.accentIndex = i; typeAccent() },
+                    onRemoveClip = ::removeClip,
                 )
             }
         }
@@ -183,6 +218,12 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         kb.keySize = prefs.keySize
         kb.layout = LetterLayout.of(prefs.layout)
         kb.showHints = prefs.showHints
+        val width = resources.configuration.screenWidthDp.dp
+        if (!barSettled) {
+            barSettled = true
+            kb.narrow = width < FireSpec.NARROW
+            kb.touch = !fireShowsHints(width, fireControllerInUse(prefs.controllerMode))
+        }
         kb.wrapRows = prefs.wrapRows
         kb.accents = null
         readField(info)
@@ -283,6 +324,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        FireController.onKey(event)
         if (!isInputViewShown) return super.onKeyDown(keyCode, event)
         val p = mapPad(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2) sawTriggerKeys = true
@@ -384,8 +426,9 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val clip = kb.focused()?.act as? Act.Clip
         if (clip != null && (p == Pad.X || p == Pad.BACK)) {
             // an entry that has just run out of its hour is gone already: then there is nothing to remove
-            if (p == Pad.X) { if (clip.index in copied.indices) copied.removeAt(clip.index); updateClips() }
-            // back to the tools, on the last one of the row
+            if (p == Pad.X) { removeClip(clip.index) }
+            // back to the tools: below the entries, or on the last one of the row
+            else if (kb.clipRows > 0) { kb.row = 2; kb.col = 2 }
             else kb.col = kb.rows()[kb.row].indexOfLast { it.act != null && it.act !is Act.Clip }.coerceAtLeast(0)
             return
         }
@@ -408,6 +451,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.SELECT -> perform(Act.EditTools)
             Pad.START -> perform(Act.Enter)
             Pad.SETTINGS -> perform(Act.Settings)
+            Pad.CLOSE -> requestHideSelf(0)
         }
     }
 
@@ -593,7 +637,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Act.EditTools -> {
                 updateClips()
                 kb.layer = if (kb.layer == Layer.EDIT) Layer.LETTERS else Layer.EDIT
-                if (kb.layer == Layer.EDIT) { kb.row = 1; kb.col = 2 } else kb.selecting = false
+                if (kb.layer == Layer.EDIT) { kb.row = 1 + kb.clipRows; kb.col = 2 } else kb.selecting = false
                 kb.clampFocus()
             }
             Act.CursorLeft -> key(KeyEvent.KEYCODE_DPAD_LEFT, selectMeta())

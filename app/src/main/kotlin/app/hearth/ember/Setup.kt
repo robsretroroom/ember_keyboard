@@ -101,7 +101,9 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
     BackHandler(enabled = a.canGoBack) { a.back() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
-        val side = if (wide) 28.dp else 20.dp
+        val hints = LocalHintsShown.current
+        // without the hints the tour's card holds three buttons: it takes more of a narrow screen
+        val side = if (wide) 28.dp else if (hints) 20.dp else FireSpec.EDGE
         val tall = maxHeight >= 330.dp
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -120,7 +122,7 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
                 }
             }
             // the steps' frames draw their own bar (the kit's FireSetupFrame); the tour's pages have it here
-            if (step in TOUR) FireBottomBar(LocalFire.current, setupHints(a, step))
+            if (step in TOUR && hints) FireBottomBar(LocalFire.current, setupHints(a, step))
         }
     }
 }
@@ -149,12 +151,12 @@ private fun Frame(
         // the settings' header: back to the settings (not on the confirm step, where A and B are answers)
         FireHeader(side = 28.dp) { EmberTitle(settingsPart(step), "Settings", canFocus = step != SetupStep.CONFIRM) { a.onBackPressedDispatcher.onBackPressed() } }
         EmberSetupFrame(fp, emptyList(), 0, title, Modifier.weight(1f), text = text, picture = picture, panel = false, content = content, buttons = buttons)
-        FireBottomBar(fp, setupHints(a, step))
+        if (LocalHintsShown.current) FireBottomBar(fp, setupHints(a, step))
     } else BoxWithConstraints(Modifier.fillMaxSize()) {
         val index = setupIndex(step)
         val flame by animateFloatAsState(fireSetupFlame(index, SETUP_STEPS.size), tween(if (LocalAnim.current) 500 else 0), label = "setupFlame")
         FireSetupFrame(
-            FireApp.Ember, fp, SETUP_STEPS, index, title, text = text, compact = maxWidth < 600.dp, flame = flame, hints = setupHints(a, step),
+            FireApp.Ember, fp, SETUP_STEPS, index, title, Modifier.withoutBar(!LocalHintsShown.current), text = text, compact = maxWidth < 600.dp, flame = flame, hints = setupHints(a, step),
             content = {
                 // as Hearth does: the step's choices scroll when they don't fit, and the words above them stay
                 // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)
@@ -226,7 +228,8 @@ internal suspend fun FocusRequester.ask() {
 @Composable
 private fun Welcome(a: SettingsActivity) {
     val first = rememberFirst()
-    if (a.confirmKnown) Frame(
+    // on a narrow screen without a controller there is no button to ask for: the ordinary first step
+    if (a.confirmKnown || !LocalHintsShown.current) Frame(
         a, SetupStep.WELCOME, "Type anywhere with your controller",
         "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try. Ember has no internet access, so nothing you type can leave your device.",
     ) { Pill("Next", primary = true, focusRequester = first) { a.next() } }
@@ -398,8 +401,21 @@ private val shortcutTour = TourPage(
     ),
 ) { s, pitch, show -> ShortcutCallouts(s, pitch, show) }
 
+/**
+ * The tour's buttons. Where the hints are hidden there is no B to see, so Back is a button too: Back, Skip tour, and Next at
+ * the far right (the guide's order). [fill]: the row has the whole width of its card.
+ */
 @Composable
-private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester) {
+private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester, fill: Boolean = false) {
+    if (!LocalHintsShown.current) {
+        Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackButton(a)
+            Pill("Skip tour", back = true) { a.skipTour() }
+            if (fill) Spacer(Modifier.weight(1f))
+            Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
+        }
+        return
+    }
     Pill("Skip tour", back = true) { a.skipTour() }
     Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
 }
@@ -457,7 +473,7 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
                     Column(Modifier.weight(0.46f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { Items(page.items) }
                 }
             } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Column(Modifier.litItem(lit)) {
+                Column(Modifier.litItem(lit).padding(12.dp)) {
                     HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
                     Spacer(Modifier.height(16.dp))
                     Items(page.items)
@@ -466,7 +482,7 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
         }
         FireTourVeil(fp, lit.rect, 18.dp)
         if (roomy) FireTourCard(title, text, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
-            TourButtons(a, "Next", first)
+            TourButtons(a, "Next", first, fill = true)
         } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
             TourButtons(a, "Next", first)
         }
@@ -619,6 +635,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         // a screen with room has the tour card beside the field; a handheld's short screen the card in one row, so the keys stay clear
         val roomy = maxHeight >= 560.dp
         kb.keySize = if (roomy) a.prefs.keySize else 0
+        kb.narrow = maxWidth < FireSpec.NARROW
         // on a short screen everything starts 12 under the one-row card, so the card never covers the keys
         Column(Modifier.fillMaxSize().padding(top = if (roomy) 0.dp else with(density) { cardH.toDp() } + FireSpec.EDGE * 2)) {
             // the words being edited, where there is room for them (a short screen may have none between the card and the keys)
@@ -631,7 +648,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         if (roomy) FireTourCard(
             "Fix text with Select", text, 2, 3, fp,
             Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()),
-        ) { TourButtons(a, "Try it", first) }
+        ) { TourButtons(a, "Try it", first, fill = true) }
         else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, text = text) {
             TourButtons(a, "Try it", first)
         }
@@ -724,7 +741,7 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                     if (!typing) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
                 }
             }
-            if (!typing) FireBottomBar(fp, setupHints(a, SetupStep.TRY))
+            if (!typing && LocalHintsShown.current) FireBottomBar(fp, setupHints(a, SetupStep.TRY))
         }
     }
 }
@@ -795,6 +812,6 @@ private fun Ready(a: SettingsActivity) {
         "Open any text field and Ember appears. The Ember icon on the keyboard opens the settings; the tour is there again under Try it.",
     ) {
         Pill("Open settings") { a.openSettings() }
-        Pill("Done", primary = true, focusRequester = first) { a.finish() }
+        Pill("Done", primary = true, focusRequester = first) { a.next() }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
+import app.hearth.ember.firelight.FireControllerMode
 
 enum class ThemeMode { LIGHT, DARK, AMOLED }
 
@@ -60,6 +61,11 @@ class Prefs(ctx: Context) {
     /** The letters printed on the buttons are not the ones Android reports: A says B, X says Y, and the other way round. */
     var lettersSwapped by bool("lettersSwapped", false)
     var holdXRepeat by bool("holdXRepeat", true)
+    /** "Controller": Auto, On or Off, by its place. Decides whether a narrow screen shows button hints or touch buttons. */
+    private var controllerIndex by int("controllerMode", 0)
+    var controllerMode: FireControllerMode
+        get() = FireControllerMode.entries.getOrElse(controllerIndex) { FireControllerMode.Auto }
+        set(v) { controllerIndex = v.ordinal }
     var stickMoves by bool("stickMoves", true)
     var triggersCursor by bool("triggersCursor", true)
     /** Holding the D-pad or the stick moves faster the longer it is held. */
