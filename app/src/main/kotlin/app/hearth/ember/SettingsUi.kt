@@ -63,6 +63,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -89,7 +92,9 @@ fun EmberApp(a: SettingsActivity) {
     SideEffect { a.colorBars(look.pal) }
     // Firelight: the palette, the type and the warm room behind every screen (Ember has no artwork, and never uses glass's blur)
     ProvideFire(look.pal) {
-        CompositionLocalProvider(LocalTapSound provides a::tapSound, LocalBackButtons provides a.backButtons) {
+        // tick: the setting "Controller" may have changed; a controller that is noticed or gone tells Compose itself
+        val hints = a.tick.let { fireShowsHints(LocalConfiguration.current.screenWidthDp.dp, fireControllerInUse(a.prefs.controllerMode)) }
+        CompositionLocalProvider(LocalTapSound provides a::tapSound, LocalBackButtons provides a.backButtons, LocalHintsShown provides hints) {
             FireBackdrop(LocalFire.current) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val step = a.step
@@ -102,6 +107,16 @@ fun EmberApp(a: SettingsActivity) {
 }
 
 // ---------------------------------------------------------------- building blocks
+
+/** Whether the button hints show, see [SettingsActivity.hintsShown]. Without them the screens have no hint bar and no L1 and R1 keys. */
+val LocalHintsShown = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/** The kit's screens always end in the hint bar: with [hidden] it lies below the screen's edge and its room goes to the content. */
+fun Modifier.withoutBar(hidden: Boolean): Modifier = if (!hidden) this else clipToBounds().layout { m, c ->
+    val h = c.maxHeight + FireSpec.BAR.roundToPx()
+    val placed = m.measure(c.copy(minHeight = h, maxHeight = h))
+    layout(placed.width, c.maxHeight) { placed.place(0, 0) }
+}
 
 /** Plays a tap's sound ([SettingsActivity.tapSound]); silent when a button was pressed, which makes its own sound. */
 val LocalTapSound = androidx.compose.runtime.staticCompositionLocalOf<(FireSound) -> Unit> { {} }
@@ -381,7 +396,7 @@ private fun SettingsScreen(a: SettingsActivity) {
             !ours && !a.settingsAnyway -> Column(Modifier.fillMaxSize()) {
                 FireHeader(side = side) { FireScreenTitle("Settings", fp, onBack = { a.tapBack() }, backFocused = backFocused, backModifier = backModifier, animate = animate) }
                 Box(Modifier.weight(1f).fillMaxWidth()) { NotYourKeyboard(a) }
-                FireBottomBar(fp, settingsHints(a, "Select", pages).take(2), side = side)
+                if (LocalHintsShown.current) FireBottomBar(fp, settingsHints(a, "Select", pages).take(2), side = side)
             }
             else -> SettingsHome(a, page, backFocused, backModifier, settingsHints(a, "Open", pages))
         }
@@ -400,7 +415,7 @@ private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, b
     var focusedCard by remember { mutableStateOf(-1) }
     val open = { i: Int -> a.parkFocus(); a.tab = i; a.detail = true }
     FireSettingsHome(
-        FireApp.Ember, "Ember", EmberSettingsCards, fp, focusedCard,
+        FireApp.Ember, "Ember", EmberSettingsCards, fp, focusedCard, Modifier.withoutBar(!LocalHintsShown.current),
         animate = LocalAnim.current, hints = hints,
         cardModifier = { i ->
             Modifier
@@ -431,7 +446,7 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
     val scroll = remember { ScrollState(0) }
     val own = EmberSettingsCards.size
     FireSettingsPage(
-        FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp,
+        FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp, Modifier.withoutBar(!LocalHintsShown.current),
         side = side, animate = LocalAnim.current,
         hints = settingsHints(a, if (a.deadRows.intValue == 0) "Select" else null) { go(1) },
         tabModifier = { t ->
@@ -439,7 +454,7 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
             Modifier.pointerInput(target) { detectTapGestures { a.tapSound(FireSound.Tab); a.parkFocus(); a.tab = target } }
         },
         onBack = { a.tapBack() }, backFocused = backFocused, backModifier = backModifier,
-        listState = scroll, onL1 = { a.tapSound(FireSound.Tab); go(-1) }, onR1 = { a.tapSound(FireSound.Tab); go(1) },
+        listState = scroll, keys = LocalHintsShown.current, onL1 = { a.tapSound(FireSound.Tab); go(-1) }, onR1 = { a.tapSound(FireSound.Tab); go(1) },
         about = if (wide) ({
             val now = about
             FireAboutPanel(now?.first ?: settingsCards[page].title, now?.second ?: settingsCards[page].sub, fp, Modifier.width(244.dp))
@@ -483,7 +498,7 @@ private fun NotYourKeyboard(a: SettingsActivity) {
 
 /** A group's name above its rows, in small capitals. */
 @Composable
-private fun Group(label: String) = FireSettingGroup(label, LocalFire.current)
+private fun Group(label: String, lock: Boolean = false) = FireSettingGroup(label, LocalFire.current, lock)
 
 /** A row of keys at the chosen size and in the colours of the theme; it only shows, so no key has the focus look. */
 @Composable
@@ -537,7 +552,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester) {
     Group("Keys")
     ToggleRow("Show button hints", "The bar under the keys", pr.showHints) { pr.showHints = it; a.refresh() }
     Group("Sound and feel")
-    ToggleRow("Vibrate on each key", null, pr.haptics) { pr.haptics = it; a.refresh() }
+    ToggleRow("Vibration", "On each key", pr.haptics) { pr.haptics = it; a.refresh() }
     ToggleRow("Key click sound", "The typing sounds of the keys", pr.clickSound) { pr.clickSound = it; a.refresh() }
     // the settings', setup's and tour's sounds (the kit's table); A on the switch plays Select either way
     val hearthHere = HearthTheme.installed
@@ -579,49 +594,46 @@ private fun HearthTab(a: SettingsActivity, first: FocusRequester) {
 private fun TryTab(a: SettingsActivity, first: FocusRequester) {
     Group("Try it")
     ActionRow("Try Ember", "A field to type in. Nothing typed there is kept", first, end = ListEnd.First) { a.openFromSettings(SetupStep.TRY) }
-    ActionRow("Take the tour", "The buttons and the edit tools, with a field to try them", end = ListEnd.Last) { a.openFromSettings(SetupStep.TOUR_TYPE) }
+    ActionRow("Show the tour", TOUR_LINE, end = ListEnd.Last) { a.openFromSettings(SetupStep.TOUR_TYPE) }
 }
 
 private const val SET_BY_HEARTH = "Set in Hearth"
+private const val TOUR_LINE = "The buttons and the edit tools, with a field to try them"
 
 /**
  * The accent as Hearth's Look and sound has it: a heading with the colour's name, then the round swatches, the chosen one
- * ringed; each swatch is its own focus stop. [locked] (set in Hearth): the swatches greyed, still focus stops, A does nothing.
+ * ringed; each swatch is its own focus stop. [locked] (set in Hearth): a lock beside the heading, the swatches faded as the kit's
+ * locked rows, still focus stops, A does nothing.
  */
 @Composable
 private fun AccentRow(selected: Int, name: String, locked: Boolean, onSelect: (Int) -> Unit) {
     val about = LocalAbout.current
     val text = if (locked) "Set in Hearth: Match Hearth is on, so Ember takes Hearth\u2019s accent. Turn Match Hearth off under Hearth to choose here."
-    else "The colour of the glow, the embers and the main buttons."
-    Group(if (locked) "Accent \u00B7 $SET_BY_HEARTH" else "Accent \u00B7 $name")
+    else "Tints the glow of the focused item, the embers and the main buttons. The whole look follows it."
+    Group(if (locked) "Accent colour \u00B7 $SET_BY_HEARTH" else "Accent colour \u00B7 $name", lock = locked)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) {
         // twelve colours in one row (12 x 34 and 11 gaps of 3), or in two rows of six where the screen is too narrow
         val perRow = if (maxWidth >= 441.dp) accentColors.size else 6
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             accentColors.indices.chunked(perRow).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    row.forEach { i -> Swatch(accentColors[i], i == selected, locked, { about?.invoke("Accent", text) }) { onSelect(i) } }
+                    row.forEach { i -> Swatch(accentColors[i], i == selected, locked, { about?.invoke("Accent colour", text) }) { onSelect(i) } }
                 }
             }
         }
     }
 }
 
-/** One accent colour, as the kit's swatches: round, the chosen one ringed. Each is its own focus stop, with Dense focus; [locked] greys it and A does nothing. */
+/** One accent colour, as the kit's swatches: round, the chosen one ringed. Each is its own focus stop, with Dense focus; [locked] fades it while it has no focus, and A does nothing. */
 @Composable
 private fun Swatch(c: Color, selected: Boolean, locked: Boolean, onFocus: () -> Unit, onClick: () -> Unit) {
     val fp = LocalFire.current
-    // greyed: the colour's own lightness without its hue, faded as the kit's locked rows
-    val shown = if (locked) {
-        val l = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
-        Color(l, l, l)
-    } else c
     FocusBox({ if (!locked) onClick() }, Modifier.size(34.dp), RoundedCornerShape(50), bg = Color.Transparent, reveal = true, onFocus = onFocus, radius = 17.dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
         val focused = LocalItemFocused.current
         DeadRow(locked)
         Box(Modifier.fillMaxSize().fireFocus(focused, FireFocusKind.Dense, 17.dp, fp, LocalAnim.current), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.alpha(if (locked) FireSpec.LOCKED_ALPHA else 1f).size(if (selected) 26.dp else 22.dp).clip(RoundedCornerShape(50)).background(shown)
+                Modifier.alpha(if (locked && !focused) FireSpec.LOCKED_ALPHA else 1f).size(if (selected) 26.dp else 22.dp).clip(RoundedCornerShape(50)).background(c)
                     .then(if (selected) Modifier.border(2.dp, fp.text, RoundedCornerShape(50)) else Modifier),
             )
         }
@@ -672,10 +684,17 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester) {
     val silent = status == HearthTheme.Status.FOUND && pr.hearthConfirm.isEmpty()
     val locked = follow && !missing && !silent
     Group("Buttons")
-    ActionRow(
-        "Confirm button", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", first, locked = locked, end = ListEnd.First,
-        about = if (locked) "Set in Hearth: \u201CUse Hearth\u2019s button layout\u201D is on, so Ember takes Hearth\u2019s button. Turn it off under Hearth to choose here." else null,
-    ) { a.openFromSettings(SetupStep.CONFIRM) }
+    // the value names the printed letter, as the hints do; no arrow on the locked row, where A opens nothing
+    SettingRow(
+        "Button layout", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", { a.openFromSettings(SetupStep.CONFIRM) }, first, {}, locked = locked, end = ListEnd.First,
+        aboutText = if (locked) "Set in Hearth: \u201CUse Hearth\u2019s button layout\u201D is on, so Ember takes Hearth\u2019s button. Turn it off under Hearth to choose here." else null,
+    ) { focused -> FireSettingValue("${l.letter(Pad.CONFIRM)} confirms", LocalFire.current, focused, opens = !locked, animate = LocalAnim.current) }
+    // A goes on to the next of the three
+    SettingRow(
+        "Controller", "Shows button hints or touch buttons",
+        { pr.controllerMode = FireControllerMode.entries[(pr.controllerMode.ordinal + 1) % FireControllerMode.entries.size]; a.refresh() }, null, {},
+        aboutText = "Shows button hints or touch buttons on a narrow screen. On a wide screen the hints always stay.",
+    ) { focused -> FireSettingValue(pr.controllerMode.name, LocalFire.current, focused, opens = false, animate = LocalAnim.current) }
     Group("Letter on your confirm button")
     Choices(
         listOf("A" to "For the hints and the tour", "B" to null), if (l.letter(Pad.CONFIRM) == "A") 0 else 1,
@@ -699,8 +718,11 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester) {
 private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
+    Group("Help")
+    ActionRow("Show the tour", TOUR_LINE, first, end = ListEnd.First) { a.openFromSettings(SetupStep.TOUR_TYPE) }
+    ActionRow("Run the setup again", "Your settings stay as they are") { a.runSetupAgain() }
     Group("About")
-    InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", first, end = ListEnd.First)
+    InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard")
     val licences = remember { FocusRequester() }
     ActionRow("Licences", "The full licence text and notices", licences) { a.licences = true }
     // when the pop-up closes, the focus goes back to its row

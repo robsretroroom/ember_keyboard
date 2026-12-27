@@ -173,13 +173,13 @@ class FirelightShotsTest {
      * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "licences".
      * [press]: buttons pressed once it is open.
      */
-    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), state: android.os.Bundle.() -> Unit = {}) {
+    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), touch: Boolean = false, state: android.os.Bundle.() -> Unit = {}) {
         // not called "app": that name would hide the package app.hearth.ember
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
         val saved = android.os.Bundle().apply { putInt("step", -1); state() }
         // drawn as with a controller (not in touch mode), so the focused item shows: Compose's clickables take focus only then
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(touch)
         val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java)
             .create(saved).start().postCreate(saved).resume().visible().get()
         // what is measured after the first frame (the tour's lit element) changes state: let Compose apply it and draw again
@@ -401,4 +401,39 @@ class FirelightShotsTest {
     @Test fun flareLettersAmoled() = flareLetters(app.hearth.ember.ThemeMode.AMOLED)
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun flareClipboardAmoled() = flareClipboard(app.hearth.ember.ThemeMode.AMOLED)
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetSystemHandheld() = realEmber("real_set_system_handheld", state = page(5))
+
+    // a phone held upright without a controller: no hints, touch buttons in their place, and nothing has the focus
+    private fun phone(name: String, setupDone: Boolean = true, state: android.os.Bundle.() -> Unit) =
+        realEmber("phone_$name", prefs = { it.setupDone = setupDone }, touch = true, state = state)
+    private fun phoneStep(name: String, step: app.hearth.ember.SetupStep) = phone(name, setupDone = false) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+    private fun phoneKeys(name: String, touch: Boolean, state: app.hearth.ember.Kb.() -> Unit) = board(name) { _ ->
+        val kb = app.hearth.ember.Kb().apply { narrow = true; this.touch = touch; state() }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+    }
+    private val phoneClips = listOf("alex@example.com  \u00B7  2 min", "https://retroachievements.org/game/1234  \u00B7  12 min", "7E09C2:63  \u00B7  58 min")
+
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneLetters() = phoneKeys("phone_letters", touch = true) { row = -1 }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneClipboard() = phoneKeys("phone_clipboard", touch = true) { layer = app.hearth.ember.Layer.EDIT; clips = phoneClips; row = -1 }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneClipboardController() = phoneKeys("phone_clipboard_controller", touch = false) { layer = app.hearth.ember.Layer.EDIT; clips = phoneClips; row = 0; col = 1 }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneHome() = phone("settings_home") { putBoolean("settingsAnyway", true) }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneControls() = phone("set_controls", state = page(4))
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSystem() = phone("set_system", state = page(5))
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneLook() = phone("set_look", state = page(3))
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneWelcome() = phone("setup_welcome", setupDone = false) { putInt("step", app.hearth.ember.SetupStep.WELCOME.ordinal) }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneTour() = phoneStep("tour_shortcuts", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
+    // the narrowest usual phone, and the longest of the three buttons ("Try it")
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun phoneTourEdit() = phoneStep("tour_edit", app.hearth.ember.SetupStep.TOUR_EDIT)
 }

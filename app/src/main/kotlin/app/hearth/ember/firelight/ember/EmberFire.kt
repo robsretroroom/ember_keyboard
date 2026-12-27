@@ -116,6 +116,10 @@ fun FireEmberKey(
     animate: Boolean = true,
     /** Ember's own icon for the key (Shift, Delete, Enter), drawn in the colour given, before the label. */
     icon: (@Composable (Color) -> Unit)? = null,
+    /** On a narrow screen's edit tools: a smaller label, in two lines where it needs them. */
+    small: Boolean = false,
+    /** Room kept at the right for a button of its own (an entry's X): the label then starts at the left and ends in "…". */
+    endRoom: Dp = 0.dp,
 ) {
     if (key.kind == EmberKeyKind.Gap) { Spacer(modifier.height(height)); return }
     val shape = RoundedCornerShape(12.dp)
@@ -143,7 +147,17 @@ fun FireEmberKey(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             icon?.invoke(fg)
-            if (key.label.isNotEmpty()) BasicText(
+            if (endRoom > 0.dp) BasicText(
+                key.label, Modifier.fillMaxWidth().padding(start = 10.dp, end = endRoom),
+                style = fireText(12.5f.sp, fg, FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            else if (small && key.label.isNotEmpty()) BasicText(
+                key.label,
+                // one key wide holds "Select" only this small
+                style = fireText(if (key.weight <= 1f) 10.sp else 12.5f.sp, fg, FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 15.sp),
+                maxLines = 2,
+            )
+            else if (key.label.isNotEmpty()) BasicText(
                 key.label,
                 style = fireText(if (letter && key.label.length <= 2) 19.sp else 15.sp, fg, when { key.kind == EmberKeyKind.Enter -> FontWeight.Bold; focused || !letter -> FontWeight.SemiBold; else -> FontWeight.Medium }),
                 maxLines = 1,

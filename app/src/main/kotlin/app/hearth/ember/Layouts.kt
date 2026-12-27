@@ -109,6 +109,10 @@ class Kb {
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = false))
     var keySize by mutableIntStateOf(1)
     var showHints by mutableStateOf(true)
+    /** The screen is narrow (a phone held upright): the clipboard's entries stand in a row above the edit tools, and long labels are icons. */
+    var narrow by mutableStateOf(false)
+    /** Narrow and without a controller: the slim row with touch buttons in place of the hints. Decided when the keyboard opens. */
+    var touch by mutableStateOf(false)
     var layout by mutableStateOf(LetterLayout.QWERTY)
     /** A phone number field: the number pad offers + and * instead of , and . */
     var phone by mutableStateOf(false)
@@ -120,6 +124,9 @@ class Kb {
      * history is off. Only in memory, see EmberIme.
      */
     var clips by mutableStateOf<List<String>?>(null)
+
+    /** How many rows stand above the edit tools: 1 for the clipboard's entries on a narrow screen, while there are any. */
+    val clipRows: Int get() = if (narrow && !clips.isNullOrEmpty()) 1 else 0
 
     /** The emoji panel's groups (Recent first, when there are any), each with the emoji this device can draw; the open group; the first row in view. */
     var emojiGroups by mutableStateOf<List<Pair<String, List<String>>>>(emptyList())
@@ -183,7 +190,8 @@ class Kb {
         )
     }
 
-    private fun enterKey() = K(enter.label, Act.Enter, 2f, enter.icon, KStyle.Accent)
+    // a narrow screen has no room for the word beside the icon
+    private fun enterKey() = K(if (narrow) "" else enter.label, Act.Enter, 2f, enter.icon, KStyle.Accent, enter.label)
     private fun editKey() = K("", Act.EditTools, 1f, Ic.Edit, KStyle.Mod, "Edit tools")
     private fun arrows() = listOf(
         K("", Act.CursorLeft, 1f, Ic.Left, KStyle.Mod, "Cursor left"),
@@ -233,13 +241,18 @@ class Kb {
     private fun edit(): List<List<K>> {
         val t = 2.2f
         // with the history on, its entries stand at the right of the first three rows: right from the tools goes into them
-        val c = clips
+        // (on a narrow screen they have a row of their own above the tools instead)
+        val c = if (narrow) null else clips
+        val entries = clips.orEmpty()
+        val top = if (clipRows == 0) emptyList() else listOf(List(3) { i ->
+            entries.getOrNull(i)?.let { K(it.substringBeforeLast("  \u00B7  "), Act.Clip(i), 1f, null, KStyle.Normal, "Paste: $it") } ?: gap(1f)
+        })
         fun clip(i: Int): List<K> = when {
             c == null -> emptyList()
             i < c.size -> listOf(gap(0.3f), K(c[i], Act.Clip(i), 3.4f, null, KStyle.Normal, "Paste: ${c[i]}"))
             else -> listOf(gap(0.3f), gap(3.4f))
         }
-        return listOf(
+        return top + listOf(
             listOf(gap(1f), K("", Act.CursorUp, 1f, Ic.Up, KStyle.Mod, "Cursor up"), gap(1f), gap(0.3f),
                 K("Copy", Act.Copy, t, Ic.Copy), K("Cut", Act.Cut, t, Ic.Cut), K("Paste", Act.Paste, t, Ic.Paste)) + clip(0),
             listOf(K("", Act.CursorLeft, 1f, Ic.Left, KStyle.Mod, "Cursor left"),
@@ -248,7 +261,7 @@ class Kb {
                 K("Select all", Act.SelectAll, t), K("Word ‹", Act.WordLeft, t), K("Word ›", Act.WordRight, t)) + clip(1),
             listOf(gap(1f), K("", Act.CursorDown, 1f, Ic.Down, KStyle.Mod, "Cursor down"), gap(1f), gap(0.3f),
                 K("Undo", Act.Undo, t, Ic.Undo), K("Redo", Act.Redo, t, Ic.Redo), K("Line start / end", Act.LineEnds, t)) + clip(2),
-            listOf(K("ABC", Act.Letters, 1.5f, null, KStyle.Mod), K("Settings", Act.Settings, 1.8f, Ic.Settings, KStyle.Mod),
+            listOf(K("ABC", Act.Letters, 1.5f, null, KStyle.Mod), K(if (narrow) "" else "Settings", Act.Settings, if (narrow) 1.2f else 1.8f, Ic.Settings, KStyle.Mod, "Settings"),
                 // in a form these reach the other fields; the space bar stays on the letters
                 K("‹ Field", Act.FieldBack, 1.6f, null, KStyle.Mod), K("Field ›", Act.FieldNext, 1.6f, null, KStyle.Mod),
                 K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"), enterKey()),

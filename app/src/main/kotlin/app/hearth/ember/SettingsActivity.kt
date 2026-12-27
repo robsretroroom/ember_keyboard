@@ -16,7 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.unit.dp
+import app.hearth.ember.firelight.FireController
 import app.hearth.ember.firelight.FireSounds
+import app.hearth.ember.firelight.fireControllerInUse
+import app.hearth.ember.firelight.fireShowsHints
 import app.hearth.ember.firelight.ember.fire
 import app.hearth.ember.firelight.FireSound
 import androidx.core.view.WindowInsetsControllerCompat
@@ -68,6 +72,8 @@ class SettingsActivity : ComponentActivity() {
     /** The tour or the confirm button was opened from the settings, and ends there. */
     var fromSettings by mutableStateOf(false)
         private set
+    /** "Run the setup again" was chosen in the settings: the setup ends there, and Back on its first step leads there. */
+    private var again by mutableStateOf(false)
     private var trail by mutableStateOf<List<SetupStep>>(emptyList())
     /** The tilt of the tour's handheld on the page before, so the next page can tilt it on from there. */
     var tourPitch: Float? = null
@@ -100,6 +106,9 @@ class SettingsActivity : ComponentActivity() {
     /** Back by a finger: the hint or the header's arrow. */
     fun tapBack() { tapSound(FireSound.Back); onBackPressedDispatcher.onBackPressed() }
 
+    /** Whether the button hints show (the guide, "When hints show"): not on a narrow screen without a controller, where touch buttons do their work. */
+    val hintsShown: Boolean get() = fireShowsHints(resources.configuration.screenWidthDp.dp, fireControllerInUse(prefs.controllerMode))
+
     val imeId: String get() = ComponentName(this, EmberIme::class.java).flattenToShortString()
 
     fun enabled(): Boolean = (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).enabledInputMethodList.any { it.id == imeId }
@@ -121,9 +130,11 @@ class SettingsActivity : ComponentActivity() {
             licences = savedInstanceState.getBoolean("licences")
             confirmAsked = savedInstanceState.getBoolean("confirmAsked")
             confirmAnswered = savedInstanceState.getBoolean("confirmAnswered")
+            again = savedInstanceState.getBoolean("again")
         } else if (!prefs.setupDone) step = SetupStep.WELCOME
         HearthTheme.addListener(hearthChanged)
         FireSounds.init(this)
+        FireController.start(this)
         refresh()
         hideNavigation()
         setContent { EmberApp(this) }
@@ -143,6 +154,7 @@ class SettingsActivity : ComponentActivity() {
         outState.putBoolean("licences", licences)
         outState.putBoolean("confirmAsked", confirmAsked)
         outState.putBoolean("confirmAnswered", confirmAnswered)
+        outState.putBoolean("again", again)
     }
 
     override fun onResume() {
@@ -251,19 +263,22 @@ class SettingsActivity : ComponentActivity() {
         when (step) {
             SetupStep.WELCOME -> if (ready()) afterTurnOn() else go(SetupStep.TURN_ON)
             SetupStep.TURN_ON -> afterTurnOn()
-            SetupStep.LAYOUT -> go(if (HearthTheme.status == HearthTheme.Status.FOUND) SetupStep.HEARTH else if (confirmAsked) SetupStep.LETTER else SetupStep.CONFIRM)
+            SetupStep.LAYOUT -> go(if (HearthTheme.status == HearthTheme.Status.FOUND) SetupStep.HEARTH else buttonStep(confirmAsked))
             // with Hearth's button layout, or asked on the first step, there is no need to ask which button confirms, only what is printed on it
-            SetupStep.HEARTH -> go(if ((prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty()) || confirmAsked) SetupStep.LETTER else SetupStep.CONFIRM)
+            SetupStep.HEARTH -> go(buttonStep((prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty()) || confirmAsked))
             SetupStep.CONFIRM -> { confirmAnswered = false; if (fromSettings) openSettings() else go(SetupStep.LETTER) }
             SetupStep.LETTER -> if (fromSettings) openSettings() else go(SetupStep.TOUR_TYPE)
             SetupStep.TOUR_TYPE -> go(SetupStep.TOUR_SHORTCUTS)
             SetupStep.TOUR_SHORTCUTS -> go(SetupStep.TOUR_EDIT)
             SetupStep.TOUR_EDIT -> go(SetupStep.TRY)
             SetupStep.TRY -> if (fromSettings) openSettings() else go(SetupStep.READY)
-            SetupStep.READY -> finish()
+            SetupStep.READY -> if (again) openSettings() else finish()
             null -> {}
         }
     }
+
+    /** The step about the buttons that comes next; on a narrow screen without a controller there is nothing to ask about them. */
+    private fun buttonStep(known: Boolean) = if (!hintsShown) SetupStep.TOUR_TYPE else if (known) SetupStep.LETTER else SetupStep.CONFIRM
 
     private fun afterTurnOn() = go(SetupStep.LAYOUT)
 
@@ -276,12 +291,12 @@ class SettingsActivity : ComponentActivity() {
     /** Ember knows the confirm button on the first step only with Hearth's button layout; otherwise the first step asks for it. */
     val confirmKnown: Boolean get() = prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty() && HearthTheme.status == HearthTheme.Status.FOUND
 
-    val canGoBack: Boolean get() = step != null && (trail.isNotEmpty() || fromSettings)
+    val canGoBack: Boolean get() = step != null && (trail.isNotEmpty() || fromSettings || again)
 
     fun back() {
         if (step == SetupStep.CONFIRM) confirmAnswered = false
         val before = trail.lastOrNull()
-        if (before == null) { if (fromSettings) openSettings(); return }
+        if (before == null) { if (fromSettings || again) openSettings(); return }
         trail = trail.dropLast(1)
         step = before
     }
@@ -295,6 +310,7 @@ class SettingsActivity : ComponentActivity() {
     fun openSettings() {
         trail = emptyList()
         fromSettings = false
+        again = false
         step = null
         refresh()
     }
@@ -304,6 +320,17 @@ class SettingsActivity : ComponentActivity() {
         tourPitch = null
         fromSettings = true
         step = part
+    }
+
+    /** The whole setup once more, from the settings. Every setting stays as it is; the choices show what is set now. */
+    fun runSetupAgain() {
+        trail = emptyList()
+        tourPitch = null
+        fromSettings = false
+        confirmAsked = false
+        confirmAnswered = false
+        again = true
+        step = SetupStep.WELCOME
     }
 
     /** The confirm step's answer: taken and shown; Next goes on. */
@@ -361,6 +388,8 @@ class SettingsActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         byTouch = false
+        val hintsBefore = hintsShown
+        FireController.onKey(event)
         val code = event.keyCode
         val right = look.confirmRight
         val confirm = if (right) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
@@ -372,7 +401,9 @@ class SettingsActivity : ComponentActivity() {
 
         // the first step asks for the confirm button (unless Hearth's button layout gives it): the press that starts the
         // setup sets A and B, so from the second step on A selects and B goes back everywhere
-        if (now == SetupStep.WELCOME && !confirmKnown && aOrB) {
+        // the press that shows Ember there is a controller only brings up the question: nobody was asked for the button yet
+        if (now == SetupStep.WELCOME && !confirmKnown && aOrB && !hintsBefore && hintsShown) { confirmDown = 0; return true }
+        if (now == SetupStep.WELCOME && !confirmKnown && hintsShown && aOrB) {
             if (press) confirmDown = code
             if (event.action == KeyEvent.ACTION_UP && confirmDown == code) { confirmDown = 0; startWith(code == KeyEvent.KEYCODE_BUTTON_B) }
             return true
