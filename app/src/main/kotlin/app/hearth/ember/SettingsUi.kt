@@ -519,7 +519,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester) {
         else -> if (hearth.pal.dark) 1 else 0
     }
     Choices(
-        listOf("Light" to "Warm light background", "Dark" to "The default", "AMOLED" to "True black"), theme, locked = locked, focusRequester = first, first = true,
+        listOf("Light" to "Light background", "Dark" to "The default", "AMOLED" to "True black"), theme, locked = locked, focusRequester = first, first = true,
         about = { if (locked) "Set in Hearth: Match Hearth is on, so Ember takes Hearth\u2019s theme. Turn Match Hearth off under Hearth to choose here." else null },
     ) {
         pr.themeIndex = it
@@ -595,8 +595,8 @@ private fun AccentRow(selected: Int, name: String, locked: Boolean, onSelect: (I
     else "The colour of the glow, the embers and the main buttons."
     Group(if (locked) "Accent \u00B7 $SET_BY_HEARTH" else "Accent \u00B7 $name")
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) {
-        // eleven colours in one row, or in two where the screen is too narrow
-        val perRow = if (maxWidth >= 404.dp) accentColors.size else 6
+        // twelve colours in one row (12 x 34 and 11 gaps of 3), or in two rows of six where the screen is too narrow
+        val perRow = if (maxWidth >= 441.dp) accentColors.size else 6
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             accentColors.indices.chunked(perRow).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
