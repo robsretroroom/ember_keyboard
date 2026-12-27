@@ -23,9 +23,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What a finger does where the hints are hidden: the clipboard's X, closing the accents, and the setup without a controller. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-port-mdpi")
 class EmberTouchTest {
     @get:Rule(order = 0)
