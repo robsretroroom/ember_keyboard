@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0-rc9
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The accent Flare is now a fire orange, and the app icon one flat deep red
+- The setup is shorter to follow: Hearth comes first, and each step says where you are
+- A new install starts with the letters for your device's language
+
+More changes:
+
+- The logo in the setup grows with every step.
+- "Which letters do you type with?" starts with QWERTZ on a German device and AZERTY on a French one. Whoever has finished the setup keeps their letters.
+- "Hearth is on this device" has two rows with a switch: "Match Hearth" and "Use Hearth's button layout".
+- With "Use Hearth's button layout" on, the letter printed on the button comes from Hearth too, when Hearth sends it.
+- Under Controls, "Controller" stands first and opens a list. "Letter on your confirm button" is now "Letter on the button".
+- With Android's animations off, the licences and the emoji groups jump to their place instead of gliding.
+- The shared design is at https://github.com/robsretroroom/firelight_kit/tree/2ec6caa. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc8
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
