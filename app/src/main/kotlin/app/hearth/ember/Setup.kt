@@ -154,9 +154,8 @@ private fun Frame(
         if (LocalHintsShown.current) FireBottomBar(fp, setupHints(a, step))
     } else BoxWithConstraints(Modifier.fillMaxSize()) {
         val index = setupIndex(step)
-        val flame by animateFloatAsState(fireSetupFlame(index, SETUP_STEPS.size), tween(if (LocalAnim.current) 500 else 0), label = "setupFlame")
         FireSetupFrame(
-            FireApp.Ember, fp, SETUP_STEPS, index, title, Modifier.withoutBar(!LocalHintsShown.current), text = text, compact = maxWidth < 600.dp, flame = flame, hints = setupHints(a, step),
+            FireApp.Ember, fp, SETUP_STEPS, index, title, text = text, compact = maxWidth < 600.dp, animate = LocalAnim.current, bar = LocalHintsShown.current, hints = setupHints(a, step),
             content = {
                 // as Hearth does: the step's choices scroll when they don't fit, and the words above them stay
                 // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)

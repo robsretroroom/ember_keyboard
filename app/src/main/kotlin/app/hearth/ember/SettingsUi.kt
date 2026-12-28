@@ -415,7 +415,7 @@ private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, b
     var focusedCard by remember { mutableStateOf(-1) }
     val open = { i: Int -> a.parkFocus(); a.tab = i; a.detail = true }
     FireSettingsHome(
-        FireApp.Ember, "Ember", EmberSettingsCards, fp, focusedCard, Modifier.withoutBar(!LocalHintsShown.current),
+        FireApp.Ember, "Ember", EmberSettingsCards, fp, focusedCard, bar = LocalHintsShown.current,
         animate = LocalAnim.current, hints = hints,
         cardModifier = { i ->
             Modifier
@@ -446,7 +446,7 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
     val scroll = remember { ScrollState(0) }
     val own = EmberSettingsCards.size
     FireSettingsPage(
-        FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp, Modifier.withoutBar(!LocalHintsShown.current),
+        FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp, bar = LocalHintsShown.current,
         side = side, animate = LocalAnim.current,
         hints = settingsHints(a, if (a.deadRows.intValue == 0) "Select" else null) { go(1) },
         tabModifier = { t ->
