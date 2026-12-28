@@ -59,9 +59,10 @@ fun LicencesPopup(a: SettingsActivity) {
     val close = remember { FocusRequester() }
     BackHandler { a.licences = false }
     LaunchedEffect(a.licencesPress) { runCatching { close.requestFocus() } }
-    DisposableEffect(step) {
+    val animate = app.hearth.ember.firelight.ember.LocalAnim.current
+    DisposableEffect(step, animate) {
         a.licencesScroll = { dir, held ->
-            scope.launch { if (held) list.scrollBy(dir * step / 2) else list.animateScrollBy(dir * step) }
+            scope.launch { if (held) list.scrollBy(dir * step / 2) else if (animate) list.animateScrollBy(dir * step) else list.scrollBy(dir * step) }
         }
         onDispose { a.licencesScroll = null }
     }

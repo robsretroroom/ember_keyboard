@@ -86,6 +86,8 @@ enum class LetterLayout(val title: String, val sub: String, val rows: List<Strin
     AZERTY("AZERTY", "French", listOf("azertyuiop", "qsdfghjklm", "wxcvbn'"), false);
 
     companion object {
+        /** The layout for a device's [language] ("de", "fr", ...), used until somebody chooses one. */
+        fun forLanguage(language: String): LetterLayout = when (language) { "de" -> QWERTZ; "fr" -> AZERTY; else -> QWERTY }
         fun of(name: String): LetterLayout = entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: QWERTY
     }
 }

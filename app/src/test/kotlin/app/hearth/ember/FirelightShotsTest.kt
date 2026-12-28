@@ -293,10 +293,10 @@ class FirelightShotsTest {
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetLookLockedHandheld() = withHearth { realEmber("real_set_look_locked_handheld", followHearth, state = page(3)) }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realSetControlsLockedHandheld() = withHearth { realEmber("real_set_controls_locked_handheld", followHearth, state = page(4)) }
+    @Test fun realSetControlsLockedHandheld() = withHearth { realEmber("real_set_controls_locked_handheld", followHearth, press = listOf(key(android.view.KeyEvent.KEYCODE_DPAD_DOWN)), state = page(4)) }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetControlsAfterLockedHandheld() = withHearth {
-        realEmber("real_set_controls_after_locked_handheld", followHearth, press = listOf(key(android.view.KeyEvent.KEYCODE_DPAD_DOWN)), state = page(4))
+        realEmber("real_set_controls_after_locked_handheld", followHearth, press = List(2) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(4))
     }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetupWelcomeHandheld() = realSetup("real_setup_welcome_handheld", app.hearth.ember.SetupStep.WELCOME)
@@ -436,4 +436,21 @@ class FirelightShotsTest {
     // the narrowest usual phone, and the longest of the three buttons ("Try it")
     @Config(qualifiers = "w360dp-h780dp-port-mdpi")
     @Test fun phoneTourEdit() = phoneStep("tour_edit", app.hearth.ember.SetupStep.TOUR_EDIT)
+
+    // Hearth sends the letter too: both are locked
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetControlsLetterLockedHandheld() = withHearth {
+        realEmber("real_set_controls_letter_locked_handheld", { followHearth(it); it.hearthLetter = "B" }, press = List(2) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(4))
+    }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetControllerListHandheld() = realEmber("real_set_controller_list_handheld", press = listOf(key(android.view.KeyEvent.KEYCODE_BUTTON_A)), state = page(4))
+    // "Your keys" after the press on the first step, on a German device, and the page of Hearth on a phone
+    @Config(qualifiers = "de-w830dp-h467dp-land-mdpi")
+    @Test fun realSetupLayoutGermanHandheld() = realEmber("real_setup_layout_german_handheld", prefs = { it.setupDone = false; it.layout = "" }) {
+        putInt("step", app.hearth.ember.SetupStep.LAYOUT.ordinal); putIntArray("trail", intArrayOf(0)); putBoolean("confirmAsked", true)
+    }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetupHearth() = phoneStep("setup_hearth", app.hearth.ember.SetupStep.HEARTH)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneControllerList() = phone("controller_list") { page(4)(this); putInt("controllerList", 0) }
 }

@@ -97,9 +97,10 @@ object HearthTheme {
                 status = if (answer != null) Status.FOUND else Status.MISSING
                 installed = there
                 if (answer != null) {
-                    prefs.hearthLook = answer.first.save()
-                    prefs.hearthConfirm = answer.second
-                    prefs.hearthVolume = answer.third ?: -1
+                    prefs.hearthLook = answer.look.save()
+                    prefs.hearthConfirm = answer.confirm
+                    prefs.hearthLetter = answer.letter
+                    prefs.hearthVolume = answer.volume ?: -1
                     observe(app, prefs)
                 }
                 listeners.toList().forEach { it() }
@@ -124,8 +125,11 @@ object HearthTheme {
         }
     }
 
-    /** Hearth's look, its confirm button and its sound volume (0 to 100, null from an older Hearth), or null when there is no usable answer. */
-    private fun ask(app: Context, dark: Boolean): Triple<HearthLook, String, Int?>? {
+    /** Hearth's look, its confirm button, the letter on it ("" when Hearth doesn't say) and its sound volume (0 to 100, null from an older Hearth). */
+    private class Answer(val look: HearthLook, val confirm: String, val letter: String, val volume: Int?)
+
+    /** Hearth's answer, or null when there is no usable one. */
+    private fun ask(app: Context, dark: Boolean): Answer? {
         val cancel = CancellationSignal()
         val stop = Runnable { cancel.cancel() }
         main.postDelayed(stop, 3000)
@@ -139,7 +143,7 @@ object HearthTheme {
         }
     }
 
-    private fun read(c: Cursor): Triple<HearthLook, String, Int?>? {
+    private fun read(c: Cursor): Answer? {
         fun text(name: String): String? = c.getColumnIndex(name).takeIf { it >= 0 }?.let { c.getString(it) }
         fun color(name: String): Color = readColor(requireNotNull(text(name)))
         if ((text("format")?.toIntOrNull() ?: 0) < 1) return null
@@ -152,7 +156,9 @@ object HearthTheme {
         val confirm = text("confirm").orEmpty().takeIf { it == "bottom" || it == "right" }.orEmpty()
         // Hearth's "Sound volume", which Ember's key sounds follow (the column came with Hearth 0.3.0)
         val volume = text("soundVolume")?.toIntOrNull()?.coerceIn(0, 100)
-        return Triple(look, confirm, volume)
+        // what is printed on that button (the column came with Hearth's kit 32; empty while nobody answered there)
+        val letter = text("confirmLetter").orEmpty().takeIf { it == "A" || it == "B" }.orEmpty()
+        return Answer(look, confirm, letter, volume)
     }
 
     private fun isInstalled(app: Context): Boolean = try {

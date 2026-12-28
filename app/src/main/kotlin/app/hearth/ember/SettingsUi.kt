@@ -64,8 +64,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -100,6 +98,7 @@ fun EmberApp(a: SettingsActivity) {
                     val step = a.step
                     if (step != null) key(step) { SetupScreen(a, step) } else SettingsScreen(a)
                     if (a.licences) LicencesPopup(a)
+                    if (a.controllerList >= 0) ControllerList(a)
                 }
             }
         }
@@ -110,13 +109,6 @@ fun EmberApp(a: SettingsActivity) {
 
 /** Whether the button hints show, see [SettingsActivity.hintsShown]. Without them the screens have no hint bar and no L1 and R1 keys. */
 val LocalHintsShown = androidx.compose.runtime.staticCompositionLocalOf { true }
-
-/** The kit's screens always end in the hint bar: with [hidden] it lies below the screen's edge and its room goes to the content. */
-fun Modifier.withoutBar(hidden: Boolean): Modifier = if (!hidden) this else clipToBounds().layout { m, c ->
-    val h = c.maxHeight + FireSpec.BAR.roundToPx()
-    val placed = m.measure(c.copy(minHeight = h, maxHeight = h))
-    layout(placed.width, c.maxHeight) { placed.place(0, 0) }
-}
 
 /** Plays a tap's sound ([SettingsActivity.tapSound]); silent when a button was pressed, which makes its own sound. */
 val LocalTapSound = androidx.compose.runtime.staticCompositionLocalOf<(FireSound) -> Unit> { {} }
@@ -415,7 +407,7 @@ private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, b
     var focusedCard by remember { mutableStateOf(-1) }
     val open = { i: Int -> a.parkFocus(); a.tab = i; a.detail = true }
     FireSettingsHome(
-        FireApp.Ember, "Ember", EmberSettingsCards, fp, focusedCard, Modifier.withoutBar(!LocalHintsShown.current),
+        FireApp.Ember, "Ember", EmberSettingsCards, fp, focusedCard, bar = LocalHintsShown.current,
         animate = LocalAnim.current, hints = hints,
         cardModifier = { i ->
             Modifier
@@ -446,7 +438,7 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
     val scroll = remember { ScrollState(0) }
     val own = EmberSettingsCards.size
     FireSettingsPage(
-        FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp, Modifier.withoutBar(!LocalHintsShown.current),
+        FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp, bar = LocalHintsShown.current,
         side = side, animate = LocalAnim.current,
         hints = settingsHints(a, if (a.deadRows.intValue == 0) "Select" else null) { go(1) },
         tabModifier = { t ->
@@ -646,7 +638,7 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester) {
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
     val pr = a.prefs
     Group("Letters")
-    val layout = LetterLayout.of(pr.layout)
+    val layout = pr.letters
     Choices(
         LetterLayout.entries.map { it.title to it.sub }, layout.ordinal, focusRequester = first, first = true,
         about = {
@@ -683,22 +675,25 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester) {
     // an answer without a confirm button leaves Ember's own choice in charge
     val silent = status == HearthTheme.Status.FOUND && pr.hearthConfirm.isEmpty()
     val locked = follow && !missing && !silent
+    // Hearth's letter counts only with its confirm button; without one (nobody answered there, an older Hearth) the rows stay free
+    val letterLocked = locked && pr.hearthSetsLetter
     Group("Buttons")
+    SettingRow(
+        "Controller", "Shows button hints or touch buttons", { a.openControllerList() }, first, {}, end = ListEnd.First,
+        aboutText = "Shows button hints or touch buttons on a narrow screen. On a wide screen the hints always stay.",
+    ) { focused -> FireSettingValue(pr.controllerMode.name, LocalFire.current, focused, animate = LocalAnim.current) }
     // the value names the printed letter, as the hints do; no arrow on the locked row, where A opens nothing
     SettingRow(
-        "Button layout", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", { a.openFromSettings(SetupStep.CONFIRM) }, first, {}, locked = locked, end = ListEnd.First,
+        "Button layout", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", { a.openFromSettings(SetupStep.CONFIRM) }, null, {}, locked = locked,
         aboutText = if (locked) "Set in Hearth: \u201CUse Hearth\u2019s button layout\u201D is on, so Ember takes Hearth\u2019s button. Turn it off under Hearth to choose here." else null,
     ) { focused -> FireSettingValue("${l.letter(Pad.CONFIRM)} confirms", LocalFire.current, focused, opens = !locked, animate = LocalAnim.current) }
-    // A goes on to the next of the three
-    SettingRow(
-        "Controller", "Shows button hints or touch buttons",
-        { pr.controllerMode = FireControllerMode.entries[(pr.controllerMode.ordinal + 1) % FireControllerMode.entries.size]; a.refresh() }, null, {},
-        aboutText = "Shows button hints or touch buttons on a narrow screen. On a wide screen the hints always stay.",
-    ) { focused -> FireSettingValue(pr.controllerMode.name, LocalFire.current, focused, opens = false, animate = LocalAnim.current) }
-    Group("Letter on your confirm button")
+    Group("Letter on the button")
     Choices(
-        listOf("A" to "For the hints and the tour", "B" to null), if (l.letter(Pad.CONFIRM) == "A") 0 else 1,
-        about = { "The letter printed on the button you confirm with, so the hints and the tour show what is on your controller." },
+        listOf("A" to "For the hints and the tour", "B" to null), if (l.letter(Pad.CONFIRM) == "A") 0 else 1, locked = letterLocked,
+        about = {
+            if (letterLocked) "Set in Hearth: \u201CUse Hearth\u2019s button layout\u201D is on, so the letter comes from Hearth too. Turn it off under Hearth to choose here."
+            else "The letter printed on the button you confirm with, so the hints and the tour show what is on your controller."
+        },
     ) { a.chooseLetter(if (it == 0) "A" else "B") }
     Group("Deleting")
     ToggleRow("Hold ${l.letter(Pad.X)} to keep deleting", null, pr.holdXRepeat) { pr.holdXRepeat = it; a.refresh() }
@@ -737,4 +732,39 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
     )
     Group("Android")
     ActionRow("Android keyboard list", "Turn keyboards on or off", end = ListEnd.Last) { a.openKeyboardSettings() }
+}
+
+/**
+ * The list behind "Controller": the kit's dialog with a row for each choice, the one in use with a lit ember. The buttons
+ * arrive through SettingsActivity.controllerKey, as with the licences, so the focus behind it stays on its row.
+ */
+@Composable
+private fun ControllerList(a: SettingsActivity) {
+    val fp = LocalFire.current
+    val anim = LocalAnim.current
+    val now = a.prefs.controllerMode
+    val cancel = FireControllerMode.entries.size
+    androidx.activity.compose.BackHandler { a.closeControllerList(cancel) }
+    Box(Modifier.fillMaxSize()) {
+        // the dimmed layer keeps touches away from the settings behind it
+        FireScrim(fp, Modifier.pointerInput(Unit) { detectTapGestures { } })
+        FireDialogCard(
+            "Controller", fp, Modifier.align(Alignment.Center).padding(bottom = if (LocalHintsShown.current) FireSpec.BAR else 0.dp),
+            content = {
+                FireControllerMode.entries.forEachIndexed { i, mode ->
+                    FireSettingRow(
+                        mode.name, fp, a.controllerList == i, ember = mode == now, animate = anim,
+                        sub = when (mode) {
+                            FireControllerMode.Auto -> "Button hints while a controller is in use"
+                            FireControllerMode.On -> "Always button hints"
+                            FireControllerMode.Off -> "Touch buttons on a narrow screen"
+                        },
+                        onTap = { a.tapSound(FireSound.Select); a.closeControllerList(i) },
+                    )
+                }
+            },
+        ) {
+            FireButton("Cancel", fp, a.controllerList == cancel, animate = anim, height = 42.dp, onTap = { a.tapSound(FireSound.Back); a.closeControllerList(cancel) })
+        }
+    }
 }

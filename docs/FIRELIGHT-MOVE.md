@@ -48,7 +48,7 @@ draw it, in the order to move them. It belongs to Ember only; docs/FIRELIGHT.md 
 
 - Ember has no splash and no quick menu.
 - On a narrow screen (under 640) without a controller there are no hints (`LocalHintsShown`, on the keyboard `Kb.touch`): the
-  kit's hint bar lies below the edge (`withoutBar`), the tour has a Back button, the setup asks nothing about buttons, and the
+  kit's hint bar is left out (`bar = false`), the tour has a Back button, the setup asks nothing about buttons, and the
   keyboard has `SlimRow` (settings, Close). On every narrow screen the clipboard's entries stand in a row above the edit tools (`ClipKey`).
 - `Handheld.kt` draws the handheld for setup: keep it, only its colours come from `LocalFire`.
 - A tour step lights the **whole** element it names: measure the outermost element (`onGloballyPositioned` of the

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import app.hearth.ember.firelight.FireController
+import app.hearth.ember.firelight.FireControllerMode
 import app.hearth.ember.firelight.FireSounds
 import app.hearth.ember.firelight.fireControllerInUse
 import app.hearth.ember.firelight.fireShowsHints
@@ -79,6 +80,9 @@ class SettingsActivity : ComponentActivity() {
     var tourPitch: Float? = null
     private var wasReady = false
 
+    /** The list of "Controller" is open: the row with the focus (3 is Cancel), or -1. It then takes every button, see controllerKey. */
+    var controllerList by mutableIntStateOf(-1)
+
     /** The Licences pop-up is open. It then takes every button, see licencesKey. */
     var licences by mutableStateOf(false)
     /** Scrolls the open pop-up: -1 up or 1 down, and whether the button is being held. */
@@ -128,6 +132,7 @@ class SettingsActivity : ComponentActivity() {
             detail = savedInstanceState.getBoolean("detail")
             settingsAnyway = savedInstanceState.getBoolean("settingsAnyway")
             licences = savedInstanceState.getBoolean("licences")
+            controllerList = savedInstanceState.getInt("controllerList", -1)
             confirmAsked = savedInstanceState.getBoolean("confirmAsked")
             confirmAnswered = savedInstanceState.getBoolean("confirmAnswered")
             again = savedInstanceState.getBoolean("again")
@@ -152,6 +157,7 @@ class SettingsActivity : ComponentActivity() {
         outState.putBoolean("settingsAnyway", settingsAnyway)
         // a turn of the screen keeps the Licences pop-up open
         outState.putBoolean("licences", licences)
+        outState.putInt("controllerList", controllerList)
         outState.putBoolean("confirmAsked", confirmAsked)
         outState.putBoolean("confirmAnswered", confirmAnswered)
         outState.putBoolean("again", again)
@@ -255,19 +261,22 @@ class SettingsActivity : ComponentActivity() {
     private fun go(to: SetupStep) {
         // back never stops at "Turn on" again once that is done
         step?.let { if (it != SetupStep.TURN_ON || !ready()) trail = trail + it }
-        if (to == SetupStep.READY) prefs.setupDone = true
+        if (to == SetupStep.READY) {
+            // the letters shown in the setup are now chosen, also when nobody tapped one
+            prefs.layout = prefs.letters.name
+            prefs.setupDone = true
+        }
         step = to
     }
 
     fun next() {
         when (step) {
-            SetupStep.WELCOME -> if (ready()) afterTurnOn() else go(SetupStep.TURN_ON)
-            SetupStep.TURN_ON -> afterTurnOn()
-            SetupStep.LAYOUT -> go(if (HearthTheme.status == HearthTheme.Status.FOUND) SetupStep.HEARTH else buttonStep(confirmAsked))
-            // with Hearth's button layout, or asked on the first step, there is no need to ask which button confirms, only what is printed on it
-            SetupStep.HEARTH -> go(buttonStep((prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty()) || confirmAsked))
-            SetupStep.CONFIRM -> { confirmAnswered = false; if (fromSettings) openSettings() else go(SetupStep.LETTER) }
-            SetupStep.LETTER -> if (fromSettings) openSettings() else go(SetupStep.TOUR_TYPE)
+            SetupStep.WELCOME -> if (hearthHere) go(SetupStep.HEARTH) else afterWelcome()
+            SetupStep.HEARTH -> afterWelcome()
+            SetupStep.TURN_ON -> go(keyPages().first())
+            SetupStep.CONFIRM -> { confirmAnswered = false; if (fromSettings) openSettings() else go(keyPages().let { it[it.indexOf(SetupStep.CONFIRM) + 1] }) }
+            SetupStep.LETTER -> if (fromSettings) openSettings() else go(SetupStep.LAYOUT)
+            SetupStep.LAYOUT -> go(SetupStep.TOUR_TYPE)
             SetupStep.TOUR_TYPE -> go(SetupStep.TOUR_SHORTCUTS)
             SetupStep.TOUR_SHORTCUTS -> go(SetupStep.TOUR_EDIT)
             SetupStep.TOUR_EDIT -> go(SetupStep.TRY)
@@ -277,10 +286,30 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    /** The step about the buttons that comes next; on a narrow screen without a controller there is nothing to ask about them. */
-    private fun buttonStep(known: Boolean) = if (!hintsShown) SetupStep.TOUR_TYPE else if (known) SetupStep.LETTER else SetupStep.CONFIRM
+    private val hearthHere: Boolean get() = HearthTheme.status == HearthTheme.Status.FOUND
 
-    private fun afterTurnOn() = go(SetupStep.LAYOUT)
+    private fun afterWelcome() = go(if (ready()) keyPages().first() else SetupStep.TURN_ON)
+
+    /**
+     * The pages of "Your keys": the confirm button only when nobody was asked on the first step (Next was tapped there) and
+     * Hearth doesn't say, the letter on it unless Hearth sends it, and the letters to type with. On a narrow screen without
+     * a controller there is nothing to ask about buttons.
+     */
+    private fun keyPages(): List<SetupStep> = buildList {
+        if (hintsShown) {
+            if (!confirmAsked && !prefs.hearthSetsConfirm) add(SetupStep.CONFIRM)
+            if (!prefs.hearthSetsLetter) add(SetupStep.LETTER)
+        }
+        add(SetupStep.LAYOUT)
+    }
+
+    /** Where [s] is among the pages of its step, and how many there are: "STEP 1 OF 5 · 2 OF 2". */
+    fun pageOf(s: SetupStep): Pair<Int, Int> = when (s) {
+        SetupStep.WELCOME -> 0 to if (hearthHere) 2 else 1
+        SetupStep.HEARTH -> 1 to 2
+        SetupStep.CONFIRM, SetupStep.LETTER, SetupStep.LAYOUT -> keyPages().let { it.indexOf(s).coerceAtLeast(0) to it.size }
+        else -> 0 to 1
+    }
 
     /** Chooses the letters; Next goes on. */
     fun chooseLayout(l: LetterLayout) {
@@ -289,7 +318,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     /** Ember knows the confirm button on the first step only with Hearth's button layout; otherwise the first step asks for it. */
-    val confirmKnown: Boolean get() = prefs.hearthLayout && prefs.hearthConfirm.isNotEmpty() && HearthTheme.status == HearthTheme.Status.FOUND
+    val confirmKnown: Boolean get() = prefs.hearthSetsConfirm && hearthHere
 
     val canGoBack: Boolean get() = step != null && (trail.isNotEmpty() || fromSettings || again)
 
@@ -304,8 +333,8 @@ class SettingsActivity : ComponentActivity() {
     // skipping leaves out the practice field as well: from the settings it goes back there, in the setup on to the last page
     fun skipTour() = if (fromSettings) openSettings() else go(SetupStep.READY)
 
-    /** For the setup without a controller. */
-    fun onlyTouch() = if (fromSettings) openSettings() else go(SetupStep.TOUR_TYPE)
+    /** For the setup without a controller: no question about buttons, straight on to the letters. */
+    fun onlyTouch() = if (fromSettings) openSettings() else go(SetupStep.LAYOUT)
 
     fun openSettings() {
         trail = emptyList()
@@ -395,6 +424,7 @@ class SettingsActivity : ComponentActivity() {
         val confirm = if (right) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         val back = if (right) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
         if (licences) return licencesKey(event, confirm, back)
+        if (controllerList >= 0) return controllerKey(event, confirm, back)
         val now = step
         val aOrB = code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B
         val press = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
@@ -462,6 +492,41 @@ class SettingsActivity : ComponentActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Opens the list of "Controller", on the choice in use. */
+    fun openControllerList() { controllerList = prefs.controllerMode.ordinal }
+
+    /** Closes the list; [choice] is the row chosen in it, 3 (Cancel) changes nothing. */
+    fun closeControllerList(choice: Int) {
+        FireControllerMode.entries.getOrNull(choice)?.let { prefs.controllerMode = it }
+        controllerList = -1
+        refresh()
+    }
+
+    /**
+     * The buttons while the list of "Controller" is open: up and down move in it, confirm chooses, back closes it. As with
+     * the licences the rest do nothing, and closing waits for the release, so no part of the press reaches the settings.
+     */
+    private fun controllerKey(event: KeyEvent, confirm: Int, back: Int): Boolean {
+        val up = event.action == KeyEvent.ACTION_UP
+        val cancel = FireControllerMode.entries.size
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!up) {
+                val to = controllerList + if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+                if (to in 0..cancel) { controllerList = to; sound(FireSound.Move) } else sound(FireSound.Edge)
+            }
+            confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                if (up) { sound(if (controllerList == cancel) FireSound.Back else FireSound.Select); closeControllerList(controllerList) }
+            back -> if (up) { sound(FireSound.Back); closeControllerList(cancel) }
+            else -> {
+                // Android's own Back, the volume keys and so on keep working
+                val ours = KeyEvent.isGamepadButton(event.keyCode) || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                    event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || event.keyCode == KeyEvent.KEYCODE_TAB
+                if (!ours) return super.dispatchKeyEvent(event)
+            }
+        }
+        return true
     }
 
     /**
