@@ -94,7 +94,10 @@ jobs:
       # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
       - name: Draw the Firelight pictures
         continue-on-error: true
-        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --tests "*.Kit32Test" --stacktrace
+        timeout-minutes: 4
+        run: |
+          echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "started", "passed", "failed" } } }' > $RUNNER_TEMP/log.gradle
+          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --tests "*.Kit32Test" --stacktrace
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
