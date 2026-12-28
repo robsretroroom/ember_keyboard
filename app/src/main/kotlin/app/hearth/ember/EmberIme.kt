@@ -216,7 +216,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         if (prefs.matchHearth || prefs.hearthLayout) HearthTheme.show(this, this, prefs)
         kb.triggersCursor = prefs.triggersCursor
         kb.keySize = prefs.keySize
-        kb.layout = LetterLayout.of(prefs.layout)
+        kb.layout = prefs.letters
         kb.showHints = prefs.showHints
         val width = resources.configuration.screenWidthDp.dp
         if (!barSettled) {

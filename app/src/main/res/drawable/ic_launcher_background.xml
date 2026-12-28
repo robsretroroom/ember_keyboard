@@ -1,25 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Firelight launcher icon background: Ember's deep red tile, darker at the top, with the amber light from below that every app has. -->
+<!-- Firelight launcher icon background: Ember's deep red, one flat colour whatever accent is chosen. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="54" android:startY="0" android:endX="54" android:endY="108">
-                <item android:offset="0" android:color="#FF3F0010"/>
-                <item android:offset="0.15" android:color="#FF3F0010"/>
-                <item android:offset="0.55" android:color="#FFA30A24"/>
-                <item android:offset="1" android:color="#FFA30A24"/>
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="radial" android:centerX="54" android:centerY="97" android:gradientRadius="46">
-                <item android:offset="0" android:color="#F2FFB057"/>
-                <item android:offset="0.45" android:color="#96EF7A2C"/>
-                <item android:offset="1" android:color="#00E0702E"/>
-            </gradient>
-        </aapt:attr>
-    </path>
+    <path android:fillColor="#FFA30A24" android:pathData="M0,0h108v108h-108z"/>
 </vector>

@@ -282,13 +282,17 @@ fun FireKeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier
 private fun EmojiTabs(kb: Kb, keys: Boolean) {
     val fp = LocalFire.current
     val scroll = rememberScrollState()
+    val animate = app.hearth.ember.firelight.ember.LocalAnim.current
     LaunchedEffect(kb.emojiGroup, scroll.maxValue) {
-        if (scroll.maxValue in 1 until Int.MAX_VALUE && kb.emojiGroups.size > 1) scroll.animateScrollTo(scroll.maxValue * kb.emojiGroup / (kb.emojiGroups.size - 1))
+        if (scroll.maxValue in 1 until Int.MAX_VALUE && kb.emojiGroups.size > 1) {
+            val to = scroll.maxValue * kb.emojiGroup / (kb.emojiGroups.size - 1)
+            if (animate) scroll.animateScrollTo(to) else scroll.scrollTo(to)
+        }
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (keys) FireHintKey("L2", fp, dim = true, onTap = { kb.emojiTab(kb.emojiGroup - 1) }, size = FireSpec.HINT_KEY_COMPACT)
         Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
-            FireTabs(kb.emojiGroups.map { FireTab(it.first) }, kb.emojiGroup, fp, focused = false, keys = false, tabModifier = { i ->
+            FireTabs(kb.emojiGroups.map { FireTab(it.first) }, kb.emojiGroup, fp, focused = false, keys = false, animate = animate, tabModifier = { i ->
                 Modifier.pointerInput(i) { detectTapGestures { kb.emojiTab(i) } }
             })
         }

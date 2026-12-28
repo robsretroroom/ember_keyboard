@@ -19,7 +19,7 @@ val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Oran
 val accentColors = listOf(
     Color(0xFFFFB454), Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
     Color(0xFFFFA24D), Color(0xFFF2D14B), Color(0xFFA6E05A), Color(0xFF4DD6E8), Color(0xFFC8CDD6),
-    Color(0xFFFF4D1C), // the kit knows this one by its colour and makes the surfaces grey
+    app.hearth.ember.firelight.FireFlare, // the kit knows this one by its colour and makes the surfaces grey
 )
 
 fun palette(mode: ThemeMode, accent: Int): Pal {

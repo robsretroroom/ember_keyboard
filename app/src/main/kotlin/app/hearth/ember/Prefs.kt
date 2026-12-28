@@ -10,10 +10,13 @@ enum class ThemeMode { LIGHT, DARK, AMOLED }
 
 /** Ember's own settings. The keyboard reads them each time it opens, the settings screen writes them. */
 class Prefs(ctx: Context) {
+    private val language = ctx.applicationContext.resources.configuration.locales[0].language
     private val p: SharedPreferences = ctx.applicationContext.getSharedPreferences("ember", Context.MODE_PRIVATE)
 
     init {
         if (!p.contains("hearthLayout")) firstStartOf020()
+        // up to 0.3.0-rc8 the layout was only saved when it was tapped: whoever has finished the setup keeps the one they have
+        if (p.getBoolean("setupDone", false) && !p.contains("layout")) p.edit().putString("layout", LetterLayout.QWERTY.name).apply()
     }
 
     /**
@@ -41,8 +44,10 @@ class Prefs(ctx: Context) {
     var accent by int("accent", 0)
     /** 0 small, 1 medium, 2 large */
     var keySize by int("keySize", 1)
-    /** The letter layout: QWERTY, QWERTZ or AZERTY (LetterLayout). */
-    var layout by str("layout", "QWERTY")
+    /** The chosen letter layout: QWERTY, QWERTZ or AZERTY (LetterLayout), or "" while nobody chose one. */
+    var layout by str("layout", "")
+    /** The letters in use: the chosen ones, else those for the device's language. */
+    val letters: LetterLayout get() = if (layout.isNotEmpty()) LetterLayout.of(layout) else LetterLayout.forLanguage(language)
     /** The emoji typed last, newest first, separated by spaces: only emoji, never text. */
     var recentEmoji by str("recentEmoji", "")
     /** Clipboard history beside the edit tools: off at first. What is copied stays in memory only, for an hour. */
@@ -90,6 +95,14 @@ class Prefs(ctx: Context) {
     /** The last look Hearth sent (see HearthLook.save) and its confirm button: "bottom", "right" or "". */
     var hearthLook by str("hearthLook", "")
     var hearthConfirm by str("hearthConfirm", "")
+    /** The letter printed on that button, as Hearth sent it: "A", "B", or "" (nobody answered there yet, or an older Hearth). */
+    var hearthLetter by str("hearthLetter", "")
+
+    /** Hearth's button layout is in use: Hearth is there and says which button confirms. */
+    val hearthSetsConfirm: Boolean get() = hearthLayout && hearthConfirm.isNotEmpty() && HearthTheme.status != HearthTheme.Status.MISSING
+    /** Hearth also says what is printed on it. Without that Ember's own letter counts, and can be changed. */
+    val hearthSetsLetter: Boolean get() = hearthSetsConfirm && hearthLetter.isNotEmpty()
+
     /** Hearth's last "Sound volume" (0 to 100), or -1 when Hearth sent none. */
     var hearthVolume by int("hearthVolume", -1)
 
@@ -138,7 +151,8 @@ fun resolveLook(prefs: Prefs): Look {
         "right" -> true
         else -> prefs.confirmRight
     }
-    return Look(pal, right, prefs.lettersSwapped)
+    val swapped = if (prefs.hearthSetsLetter) prefs.hearthLetter != (if (right) "B" else "A") else prefs.lettersSwapped
+    return Look(pal, right, swapped)
 }
 
 /**

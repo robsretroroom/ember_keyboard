@@ -2,7 +2,6 @@ package app.hearth.ember
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -88,9 +87,10 @@ import app.hearth.ember.firelight.ember.*
 private val SETUP_STEPS = listOf("Welcome", "Turn on", "Your keys", "Tour and try", "Done")
 
 private fun setupIndex(step: SetupStep): Int = when (step) {
-    SetupStep.WELCOME -> 0
+    // everything about Hearth is on the second page of the first step
+    SetupStep.WELCOME, SetupStep.HEARTH -> 0
     SetupStep.TURN_ON -> 1
-    SetupStep.LAYOUT, SetupStep.HEARTH, SetupStep.CONFIRM, SetupStep.LETTER -> 2
+    SetupStep.LAYOUT, SetupStep.CONFIRM, SetupStep.LETTER -> 2
     SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT, SetupStep.TRY -> 3
     SetupStep.READY -> 4
 }
@@ -154,9 +154,11 @@ private fun Frame(
         if (LocalHintsShown.current) FireBottomBar(fp, setupHints(a, step))
     } else BoxWithConstraints(Modifier.fillMaxSize()) {
         val index = setupIndex(step)
-        val flame by animateFloatAsState(fireSetupFlame(index, SETUP_STEPS.size), tween(if (LocalAnim.current) 500 else 0), label = "setupFlame")
+        // tick: Hearth may answer while the first step is on screen
+        val (page, pages) = a.tick.let { a.pageOf(step) }
         FireSetupFrame(
-            FireApp.Ember, fp, SETUP_STEPS, index, title, Modifier.withoutBar(!LocalHintsShown.current), text = text, compact = maxWidth < 600.dp, flame = flame, hints = setupHints(a, step),
+            FireApp.Ember, fp, SETUP_STEPS, index, title, text = text, compact = maxWidth < 600.dp, hints = setupHints(a, step),
+            animate = LocalAnim.current, within = page.toFloat() / pages, count = fireSetupCount(index, SETUP_STEPS.size, page, pages), bar = LocalHintsShown.current,
             content = {
                 // as Hearth does: the step's choices scroll when they don't fit, and the words above them stay
                 // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)
@@ -229,7 +231,7 @@ internal suspend fun FocusRequester.ask() {
 private fun Welcome(a: SettingsActivity) {
     val first = rememberFirst()
     // on a narrow screen without a controller there is no button to ask for: the ordinary first step
-    if (a.confirmKnown || !LocalHintsShown.current) Frame(
+    if (a.tick.let { a.confirmKnown } || !LocalHintsShown.current) Frame(
         a, SetupStep.WELCOME, "Type anywhere with your controller",
         "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try. Ember has no internet access, so nothing you type can leave your device.",
     ) { Pill("Next", primary = true, focusRequester = first) { a.next() } }
@@ -289,9 +291,11 @@ private fun OptionCard(
 @Composable
 private fun ChooseLayout(a: SettingsActivity) {
     val fp = LocalFire.current
-    val now = remember(a.tick) { LetterLayout.of(a.prefs.layout) }
+    val now = remember(a.tick) { a.prefs.letters }
     val first = rememberFirst()
-    Frame(a, SetupStep.LAYOUT, "Which letters do you type with?", "Holding a letter still gives its accents, on every layout. You can change this later in the settings.", content = {
+    val text = if (remember { a.prefs.layout.isEmpty() }) "Chosen from the language of your device. Holding a letter still gives its accents."
+    else "Holding a letter still gives its accents, on every layout. You can change this later in the settings."
+    Frame(a, SetupStep.LAYOUT, "Which letters do you type with?", text, content = {
         LetterLayout.entries.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                 row.forEach { l ->
@@ -315,10 +319,13 @@ private fun FollowHearth(a: SettingsActivity) {
     val match = remember(a.tick) { pr.matchHearth }
     val layout = remember(a.tick) { pr.hearthLayout }
     Frame(a, SetupStep.HEARTH, "Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", content = {
-        // two option cards, two to a row as the guide's setup: a lit ember when on; A switches the card
-        Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-            OptionCard("Match Hearth", if (match) "On: Hearth\u2019s theme and accent" else "Off: Ember\u2019s own theme and accent", Modifier.weight(1f), FireSetupTask(match, next = true), first) { pr.matchHearth = !match; a.refresh() }
-            OptionCard("Hearth\u2019s buttons", if (layout) "On: the confirm button set in Hearth" else "Off: you choose the confirm button next", Modifier.weight(1f), FireSetupTask(layout, next = true)) { pr.hearthLayout = !layout; a.refresh() }
+        // two rows with a switch, as in the settings and in the other apps: two cards under each other don't fit a handheld
+        Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(6.dp)) {
+            ToggleRow("Match Hearth", "Theme and accent come from Hearth", match, first) { pr.matchHearth = it; a.refresh() }
+            ToggleRow(
+                "Use Hearth\u2019s button layout",
+                if (pr.hearthLetter.isNotEmpty()) "The confirm button and its letter come from Hearth" else "The confirm button comes from Hearth", layout,
+            ) { pr.hearthLayout = it; a.refresh() }
         }
     }) {
         BackButton(a)
@@ -694,7 +701,6 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
     }
     LaunchedEffect(Unit) { a.tryDone = false }
     val index = setupIndex(SetupStep.TRY)
-    val flame by animateFloatAsState(fireSetupFlame(index, SETUP_STEPS.size), tween(if (LocalAnim.current) 500 else 0), label = "setupFlame")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // the keyboard is open: too little room for the whole step (the G2 keeps 140 to 160 above Ember's keys)
         val typing = maxHeight < 360.dp
@@ -705,12 +711,13 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         val squeeze = if (roomy) 0f else ((467f - maxHeight.value) / 24f).coerceIn(0f, 1f)
         val buttons: @Composable RowScope.() -> Unit = {
             BackButton(a)
-            Pill(tryLabel(a, done.size == tasks.size), primary = true) { a.next() }
+            // only going on after all four has the accent; Skip is a plain button
+            Pill(tryLabel(a, done.size == tasks.size), primary = done.size == tasks.size) { a.next() }
         }
         Column(Modifier.fillMaxSize()) {
             if (a.fromSettings && !typing) FireHeader(side = 28.dp) { EmberTitle(settingsPart(SetupStep.TRY), "Settings") { a.onBackPressedDispatcher.onBackPressed() } }
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                if (panel) EmberSetupPanel(fp, SETUP_STEPS, index, flame)
+                if (panel) EmberSetupPanel(fp, SETUP_STEPS, index)
                 Column(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                         .padding(horizontal = if (typing) 20.dp else if (panel) 40.dp else 28.dp)

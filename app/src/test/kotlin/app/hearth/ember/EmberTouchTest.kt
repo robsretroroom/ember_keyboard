@@ -98,15 +98,70 @@ class EmberTouchTest {
     }
 
     @Test fun withoutAControllerTheSetupAsksNothingAboutButtons() {
-        val a = activity(SetupStep.LAYOUT)
+        val a = activity(SetupStep.TURN_ON)
+        a.next()
+        assertEquals(SetupStep.LAYOUT, a.step)
+        assertEquals(0 to 1, a.pageOf(SetupStep.LAYOUT))
         a.next()
         assertEquals(SetupStep.TOUR_TYPE, a.step)
     }
 
-    @Test fun withAControllerItDoes() {
-        val a = activity(SetupStep.LAYOUT, FireControllerMode.On)
+    @Test fun nextTappedOnTheFirstStepBringsTheQuestionLater() {
+        val a = activity(SetupStep.TURN_ON, FireControllerMode.On)
         a.next()
         assertEquals(SetupStep.CONFIRM, a.step)
+        assertEquals(0 to 3, a.pageOf(SetupStep.CONFIRM))
+        a.next()
+        assertEquals(SetupStep.LETTER, a.step)
+        a.next()
+        assertEquals(SetupStep.LAYOUT, a.step)
+        assertEquals(2 to 3, a.pageOf(SetupStep.LAYOUT))
+        a.back()
+        a.back()
+        a.onlyTouch()
+        assertEquals(SetupStep.LAYOUT, a.step)
+    }
+
+    @Test fun askedOnTheFirstStepOnlyTheLetterIsLeft() {
+        val a = activity(SetupStep.TURN_ON, FireControllerMode.On)
+        a.confirmAsked = true
+        a.next()
+        assertEquals(SetupStep.LETTER, a.step)
+        assertEquals(0 to 2, a.pageOf(SetupStep.LETTER))
+    }
+
+    @Test fun hearthsLetterCountsOnlyWhenItSendsOne() {
+        val p = Prefs(RuntimeEnvironment.getApplication())
+        p.hearthLayout = true
+        p.hearthConfirm = "right"
+        p.lettersSwapped = false
+        assertEquals("B", resolveLook(p).letter(Pad.CONFIRM))
+        assertTrue(!p.hearthSetsLetter)
+        p.hearthLetter = "A"
+        assertTrue(p.hearthSetsLetter)
+        assertEquals("A", resolveLook(p).letter(Pad.CONFIRM))
+        assertEquals("X", resolveLook(p).letter(Pad.X))
+        // Hearth's layout off: Ember's own again
+        p.hearthLayout = false
+        assertEquals("A", resolveLook(p).letter(Pad.CONFIRM))
+        assertEquals("B", resolveLook(p).letter(Pad.BACK))
+    }
+
+    @Config(qualifiers = "de-w390dp-h844dp-port-mdpi")
+    @Test fun aNewInstallTakesTheLettersOfTheLanguage() {
+        val p = Prefs(RuntimeEnvironment.getApplication())
+        assertEquals(LetterLayout.QWERTZ, p.letters)
+        assertEquals("", p.layout)
+        val a = activity(SetupStep.TOUR_TYPE)
+        a.skipTour()
+        assertEquals("QWERTZ", p.layout)
+    }
+
+    @Config(qualifiers = "de-w390dp-h844dp-port-mdpi")
+    @Test fun anUpdateKeepsTheLettersOfAFinishedSetup() {
+        val ctx = RuntimeEnvironment.getApplication()
+        ctx.getSharedPreferences("ember", 0).edit().putBoolean("setupDone", true).putBoolean("hearthLayout", false).commit()
+        assertEquals(LetterLayout.QWERTY, Prefs(ctx).letters)
     }
 
     @Test fun theSetupRunAgainLeadsBackToTheSettings() {
