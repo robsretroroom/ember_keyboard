@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0-rc10
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The setup's cards show their full words on a phone, and two beside each other are equally high
+- On a phone without a controller, a page starts on its first row, not on Back
+- The message that root access was not granted now has a sound
+
+The shared design is at https://github.com/robsretroroom/firelight_kit/tree/d288ad8. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc9
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
