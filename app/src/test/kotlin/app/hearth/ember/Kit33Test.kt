@@ -87,9 +87,9 @@ class Kit33Test {
         var seen = 0
         repeat(13) { n ->
             rule.mainClock.advanceTimeBy(100)
-            val b = javax.imageio.ImageIO.read(java.io.File("build/line/$n.png").also { rule.onNodeWithTag("room").captureRoboImage(it.path) })
+            val b = "build/line/$n.png".let { rule.onNodeWithTag("room").captureRoboImage(it); android.graphics.BitmapFactory.decodeFile(java.io.File(it).absolutePath)!! }
             for (x in 0 until b.width) {
-                val on = (0 until b.height).any { y -> b.getRGB(x, y) and 0xFFFFFF != 0 }
+                val on = (0 until b.height).any { y -> b.getPixel(x, y) and 0xFFFFFF != 0 }
                 if (on) seen++
                 if (x < 149 || x > 450) assertEquals("light beside the line at $x, picture $n", false, on)
             }
