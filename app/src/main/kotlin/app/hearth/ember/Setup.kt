@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -256,11 +257,11 @@ private fun TurnOn(a: SettingsActivity) {
     // the two tasks as option cards with an ember each (a coal until done); root is another way, not a task, so it has no ember.
     // The step can't be skipped and doesn't go on by itself: once both are done, Next shows and takes the focus.
     Frame(a, SetupStep.TURN_ON, "Turn the keyboard on", text, content = {
-        Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-            OptionCard("Turn on Ember", if (enabled) "Done" else "Android\u2019s keyboard list", Modifier.weight(1f), FireSetupTask(enabled, !enabled), if (!enabled) first else null, canFocus = !enabled) { a.openKeyboardSettings() }
-            OptionCard("Make it your keyboard", if (selected) "Done" else "Pick Ember in Android\u2019s list", Modifier.weight(1f), FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
+        CardRow {
+            OptionCard("Turn on Ember", if (enabled) "Done" else "Android\u2019s keyboard list", Modifier.weight(1f).fillMaxHeight(), FireSetupTask(enabled, !enabled), if (!enabled) first else null, canFocus = !enabled) { a.openKeyboardSettings() }
+            OptionCard("Make it your keyboard", if (selected) "Done" else "Pick Ember in Android\u2019s list", Modifier.weight(1f).fillMaxHeight(), FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
         }
-        if (!enabled) Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+        if (!enabled) CardRow {
             OptionCard("Use root instead", "Without Android\u2019s list", Modifier.weight(1f), quiet = true) { a.useRoot() }
             Spacer(Modifier.weight(1f))
         }
@@ -269,6 +270,11 @@ private fun TurnOn(a: SettingsActivity) {
         if (enabled && selected) Pill("Next", primary = true, focusRequester = first) { a.next() }
     }
 }
+
+/** Two option cards beside each other, equally high also when only one of them needs another line (the guide's rule). */
+@Composable
+private fun CardRow(content: @Composable RowScope.() -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(4.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), content = content)
 
 /**
  * A setup choice or task: the kit's [FireOptionCard] (Grow focus) in Ember's focus handling. [task]: an ember before the
@@ -283,7 +289,7 @@ private fun OptionCard(
         { if (canFocus) onClick() }, modifier.focusProperties { this.canFocus = canFocus }, RoundedCornerShape(FireSpec.CARD_RADIUS),
         focusRequester = focusRequester, plain = true, tapSound = if (canFocus) FireSound.Select else null,
     ) {
-        FireOptionCard(title, sub, LocalFire.current, LocalItemFocused.current, Modifier.fillMaxWidth(), LocalAnim.current, task = task, quiet = quiet)
+        FireOptionCard(title, sub, LocalFire.current, LocalItemFocused.current, Modifier.fillMaxSize(), LocalAnim.current, task = task, quiet = quiet)
     }
 }
 
@@ -297,10 +303,10 @@ private fun ChooseLayout(a: SettingsActivity) {
     else "Holding a letter still gives its accents, on every layout. You can change this later in the settings."
     Frame(a, SetupStep.LAYOUT, "Which letters do you type with?", text, content = {
         LetterLayout.entries.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            CardRow {
                 row.forEach { l ->
                     // the layout in use has a lit ember, the others a coal
-                    OptionCard(l.title, l.sub, Modifier.weight(1f), FireSetupTask(l == now, next = true), if (l == now) first else null) { a.chooseLayout(l) }
+                    OptionCard(l.title, l.sub, Modifier.weight(1f).fillMaxHeight(), FireSetupTask(l == now, next = true), if (l == now) first else null) { a.chooseLayout(l) }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -364,10 +370,10 @@ private fun ButtonLetter(a: SettingsActivity) {
     Frame(
         a, SetupStep.LETTER, "Which letter is on that button?", "For the hints and the tour, so they show what is printed on your controller.",
         content = {
-            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            CardRow {
                 for (letter in listOf("A", "B")) {
                     // choosing one lights its ember; Next goes on
-                    OptionCard(letter, "The letter on it is $letter", Modifier.weight(1f).semantics { contentDescription = letter }, FireSetupTask(letter == now, next = true), if (letter == now) first else null) {
+                    OptionCard(letter, "The letter on it is $letter", Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = letter }, FireSetupTask(letter == now, next = true), if (letter == now) first else null) {
                         a.chooseLetter(letter)
                     }
                 }
@@ -741,8 +747,8 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                         tasks.forEachIndexed { i, (key, label, _) -> Task(key, label, i in done, i == current) }
                     } else tasks.indices.chunked(2).forEach { row ->
                         // the tasks as the kit's task cards: a coal until done, then a lit ember; the next one brighter
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-                            row.forEach { i -> FireOptionCard(tasks[i].second, tasks[i].third, fp, false, Modifier.weight(1f), LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                            row.forEach { i -> FireOptionCard(tasks[i].second, tasks[i].third, fp, false, Modifier.weight(1f).fillMaxHeight(), LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
                         }
                     }
                     if (!typing) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)

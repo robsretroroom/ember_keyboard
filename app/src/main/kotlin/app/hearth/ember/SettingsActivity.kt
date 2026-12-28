@@ -405,7 +405,10 @@ class SettingsActivity : ComponentActivity() {
                 false
             }
             runOnUiThread {
-                if (!ok) Toast.makeText(this, "Root access was not granted", Toast.LENGTH_SHORT).show()
+                if (!ok) {
+                    sound(FireSound.Notify)
+                    Toast.makeText(this, "Root access was not granted", Toast.LENGTH_SHORT).show()
+                }
                 refresh()
             }
         }.start()

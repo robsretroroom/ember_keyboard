@@ -453,4 +453,16 @@ class FirelightShotsTest {
     @Test fun phoneSetupHearth() = phoneStep("setup_hearth", app.hearth.ember.SetupStep.HEARTH)
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneControllerList() = phone("controller_list") { page(4)(this); putInt("controllerList", 0) }
+
+    // cards beside each other are equally high, also when only one of them needs another line
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetupTurnOn() = phoneStep("setup_turn_on", app.hearth.ember.SetupStep.TURN_ON)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetupLayout() = phoneStep("setup_layout", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetupLetter() = realEmber("phone_setup_letter_controller", prefs = { it.setupDone = false; it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }) {
+        putInt("step", app.hearth.ember.SetupStep.LETTER.ordinal); putIntArray("trail", intArrayOf(0))
+    }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetupTry() = phoneStep("setup_try", app.hearth.ember.SetupStep.TRY)
 }
