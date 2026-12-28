@@ -1,15 +1,12 @@
 package app.hearth.ember
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -90,9 +87,9 @@ class Kit33Test {
         var seen = 0
         repeat(13) { n ->
             rule.mainClock.advanceTimeBy(100)
-            val b = rule.onNodeWithTag("room").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            val b = javax.imageio.ImageIO.read(java.io.File("build/line/$n.png").also { rule.onNodeWithTag("room").captureRoboImage(it.path) })
             for (x in 0 until b.width) {
-                val on = (0 until b.height).any { y -> b.getPixel(x, y) and 0xFFFFFF != 0 }
+                val on = (0 until b.height).any { y -> b.getRGB(x, y) and 0xFFFFFF != 0 }
                 if (on) seen++
                 if (x < 149 || x > 450) assertEquals("light beside the line at $x, picture $n", false, on)
             }
