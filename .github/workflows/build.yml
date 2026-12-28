@@ -94,14 +94,10 @@ jobs:
       # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
       - name: Draw the Firelight pictures
         continue-on-error: true
-        timeout-minutes: 14
+        timeout-minutes: 4
         run: |
           echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "started", "passed", "failed" } } }' > $RUNNER_TEMP/log.gradle
-          echo "GROUP 0 realSetupHearthHandheld"; timeout 100 gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.realSetupHearthHandheld" --tests "*.realSymbols"  2>&1 | grep -E " > .*(PASSED|FAILED)" | sed "s/^/G0 /" || true
-          echo "GROUP 1 realSetTypingHandheld"; timeout 100 gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.realSetTypingHandheld" --tests "*.realSymbols"  2>&1 | grep -E " > .*(PASSED|FAILED)" | sed "s/^/G1 /" || true
-          echo "GROUP 2 realSettings"; timeout 100 gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.realSettings" --tests "*.realSymbols"  2>&1 | grep -E " > .*(PASSED|FAILED)" | sed "s/^/G2 /" || true
-          echo "GROUP 3 realSetupTryTypingHandheld flareTryDark realSetupTry"; timeout 100 gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.realSetupTryTypingHandheld" --tests "*.flareTryDark" --tests "*.realSetupTry" --tests "*.realSymbols"  2>&1 | grep -E " > .*(PASSED|FAILED)" | sed "s/^/G3 /" || true
-          echo "GROUP 4 realSetupConfirmHandheld"; timeout 100 gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.realSetupConfirmHandheld" --tests "*.realSymbols"  2>&1 | grep -E " > .*(PASSED|FAILED)" | sed "s/^/G4 /" || true
+          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --tests "*.Kit32Test" --stacktrace
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
