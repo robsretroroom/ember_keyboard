@@ -188,6 +188,9 @@ fun FocusBox(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .then(if (plain) Modifier else Modifier.fireItem(focused, kind, radius, if (bg == Color.Transparent) FireSurface.None else FireSurface.Solid, animate))
+            // By touch Compose keeps the focus off everything that can be clicked, and it lands on Back instead. Where the hints
+            // are hidden (a phone without a controller) it may start on the first row. What [modifier] says comes first.
+            .then(if (LocalHintsShown.current) Modifier else Modifier.focusProperties { canFocus = true })
             .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { tapSound?.let(tapped); onClick() }),
     ) {
         CompositionLocalProvider(LocalItemFocused provides focused, LocalPal provides p.onFocus(fp, share)) { content() }
