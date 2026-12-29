@@ -2,6 +2,7 @@
 
 package app.hearth.ember
 
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.mutableIntStateOf
@@ -256,8 +257,8 @@ fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focus
 fun RowText(title: String, desc: String?, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     Column(modifier) {
-        T(title, size = 15.sp, weight = FontWeight.SemiBold)
-        if (!desc.isNullOrEmpty()) T(desc, size = 13.sp, color = p.sub, lineHeight = 18.sp)
+        T(title, size = FireType.BODY, weight = FontWeight.SemiBold)
+        if (!desc.isNullOrEmpty()) T(desc, size = FireType.SMALL, color = p.sub, lineHeight = 18.sp)
     }
 }
 
@@ -314,6 +315,27 @@ fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null
     SettingRow(title, desc, {}, focusRequester, onFocus, end = end, aboutText = about, acts = false) { }
 }
 
+/** An [InfoRow] whose [text] is there to be read: the kit's row, which ends after two lines, drawn here with all of them. */
+@Composable
+private fun ReadRow(title: String, text: String) {
+    val about = LocalAbout.current
+    FocusBox({}, Modifier.fillMaxWidth(), onFocus = { about?.invoke(title, text) }, plain = true, tapSound = null) {
+        val fp = LocalFire.current
+        val focused = LocalItemFocused.current
+        val animate = LocalAnim.current
+        val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
+        DeadRow(true)
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, fp, animate).clip(shape)
+                .fireFocusFill(focused, fp, shape, animate).padding(horizontal = 18.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        ) {
+            BasicText(title, style = fireText(FireType.ROW, fireInk(focused, fp.onFocus, fp.text, animate), FontWeight.SemiBold))
+            BasicText(text, style = fireText(FireType.SMALL, fireInk(focused, fp.onFocusSub, fp.sub, animate)))
+        }
+    }
+}
+
 /** A row with a choice of a few options; each option is its own focus stop, as before. The chosen one is lit; focus is Dense. */
 /**
  * A choice as Hearth's Look and sound has it: one row per option, the chosen one with a lit ember, the others with a
@@ -332,20 +354,6 @@ fun Choices(
             ember = i == selected, aboutText = about(i),
         )
     }
-}
-
-fun hint(key: String, label: String, action: (() -> Unit)? = null): Triple<String, String, (() -> Unit)?> = Triple(key, label, action)
-
-/** The bottom bar: the kit's ([FireBottomBar]). Every hint can be tapped; the controller never stops on one. */
-@Composable
-fun HintBar(hints: List<Triple<String, String, (() -> Unit)?>>, side: Dp = 28.dp) {
-    // on a narrow bar hints give way by their role, not by the printed letter (which may be swapped): the first (confirm)
-    // and Start stay, the page keys go first
-    FireBottomBar(
-        LocalFire.current,
-        hints.mapIndexed { i, (k, l, action) -> FireHint(k, l, if (i == 0 || k == "Start") 0 else if (k.startsWith("L1")) 4 else 3, action) },
-        side = side,
-    )
 }
 
 // ---------------------------------------------------------------- settings
@@ -376,12 +384,17 @@ private fun rememberBack(canFocus: Boolean, onBack: () -> Unit): Pair<Boolean, M
         .focusable()
 }
 
-/** The hints of the settings, with the controller's real letters; each also works as a tap. [confirm] null: A does nothing right now, so it has no hint. */
-private fun settingsHints(a: SettingsActivity, confirm: String?, pages: () -> Unit): List<FireHint> = listOfNotNull(
+/** [hints] in the order of every bar (the kit's fireInOrder), by what a button does: its printed letter may be another one. */
+internal fun inOrder(look: Look, hints: List<FireHint>): List<FireHint> = fireInOrder(hints) {
+    when (it.key) { look.letter(Pad.CONFIRM) -> "A"; look.letter(Pad.BACK) -> "B"; else -> it.key }
+}
+
+/** The hints of the settings, with the controller's real letters; each also works as a tap. [confirm] null: A does nothing right now, so it has no hint. [pages] null: there are none to change. */
+private fun settingsHints(a: SettingsActivity, confirm: String?, pages: (() -> Unit)?): List<FireHint> = inOrder(a.look, listOfNotNull(
+    pages?.let { FireHint("L1/R1", "Page", 4) { a.tapSound(FireSound.Tab); it() } },
     confirm?.let { FireHint(a.look.letter(Pad.CONFIRM), it, 0) },
     FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() },
-    FireHint("L1/R1", "Page", 4) { a.tapSound(FireSound.Tab); pages() },
-)
+))
 
 /**
  * Ember's settings, in the kit's parts: the cards first ([FireSettingsHome]); A opens one, B goes back to them, L1 and R1
@@ -407,7 +420,7 @@ private fun SettingsScreen(a: SettingsActivity) {
             !ours && !a.settingsAnyway -> Column(Modifier.fillMaxSize()) {
                 FireHeader(side = side) { FireScreenTitle("Settings", fp, onBack = { a.tapBack() }, backFocused = backFocused, backModifier = backModifier, animate = animate) }
                 Box(Modifier.weight(1f).fillMaxWidth()) { NotYourKeyboard(a) }
-                if (LocalHintsShown.current) FireBottomBar(fp, settingsHints(a, "Select", pages).take(2), side = side)
+                if (LocalHintsShown.current) FireBottomBar(fp, settingsHints(a, "Select", null), side = side)
             }
             else -> SettingsHome(a, page, backFocused, backModifier, settingsHints(a, "Open", pages))
         }
@@ -784,7 +797,7 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
         if (wasOpen && !a.licences) runCatching { licences.requestFocus() }
         wasOpen = a.licences
     }
-    InfoRow(
+    ReadRow(
         "Private by design",
         "No internet access, and nothing you type is kept. Clipboard history, if you turn it on, stays in memory for an hour. Recent emoji stay on this device.",
     )

@@ -541,6 +541,19 @@ class FirelightShotsTest {
         emojiGroup = 3
     }
 
+    // ---- 0.3.0-rc13: the setup with a controller on 4:3 and on a phone
+
+    private fun withController(name: String, step: app.hearth.ember.SetupStep) =
+        realEmber(name, prefs = { it.setupDone = false; it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun squareSetupLookController() = withController("square_setup_look_controller", app.hearth.ember.SetupStep.LOOK)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun squareSetupTryController() = withController("square_setup_try_controller", app.hearth.ember.SetupStep.TRY)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetupTryController() = withController("phone_setup_try_controller", app.hearth.ember.SetupStep.TRY)
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun phoneSystem320() = realEmber("phone_320_set_system", press = List(4) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(5))
+
     // a letter typed: "Next" in place of "Skip"; a letter from a keyboard is no controller, so the tasks stay away
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneSetupTryTyped() = realEmber("phone_setup_try_typed", prefs = { it.setupDone = false }, press = listOf(key(android.view.KeyEvent.KEYCODE_H)), touch = true) {

@@ -79,7 +79,7 @@ fun LicencesPopup(a: SettingsActivity) {
             content = {
                 // the space between two paragraphs is one empty line of the text
                 LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().fireListFade(list), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(texts) { T(it, Modifier.fillMaxWidth(), size = 13.sp, color = p.sub, lineHeight = 17.sp) }
+                    items(texts) { T(it, Modifier.fillMaxWidth(), size = app.hearth.ember.firelight.FireType.SMALL, color = p.sub, lineHeight = 17.sp) }
                 }
             },
         ) {
