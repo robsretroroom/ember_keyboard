@@ -1,5 +1,16 @@
 package app.hearth.ember
 
+import androidx.compose.foundation.border
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.hearth.ember.firelight.fireText
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +85,7 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
     val fp = p.fire()
     val sheet = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
     app.hearth.ember.firelight.ember.EmberFireType { CompositionLocalProvider(LocalPal provides p, LocalFire provides fp) {
-        BoxWithConstraints(
+        WithPopups(kb) { BoxWithConstraints(
             Modifier.fillMaxWidth()
                 .clip(sheet)
                 .background(fp.solid, sheet)
@@ -126,6 +137,7 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                                 k, accents == null && r == kb.row && c == kb.col, rowH, Modifier.weight(k.w),
                                 small = kb.narrow && kb.layer == Layer.EDIT,
                                 onHold = if (accentsOf(k.label) != null) ({ onHold(r, c) }) else null,
+                                popups = if (!emoji && k.hasPopup) kb else null,
                             ) { onKey(r, c) }
                         }
                     }
@@ -133,9 +145,75 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                 }
                 if (kb.showHints) { if (kb.touch) SlimRow(onHint) else HintBar(kb, narrow, onHint) }
             }
+        } }
+    }
+}
+}
+
+/** A popup's height above a key [key] high: 14 more than the key, never under 60, so it is larger than the key at every key size. */
+private fun popupHeight(key: Dp): Dp = maxOf(key + 14.dp, 60.dp)
+
+/** Between a popup and its key, and between a popup and the keyboard's sides. */
+private val POPUP_GAP = 6.dp
+
+/** Where the popups are measured from: the view with the keyboard and the clear strip above it. */
+private val LocalPopupRoot = androidx.compose.runtime.staticCompositionLocalOf<() -> androidx.compose.ui.layout.LayoutCoordinates?> { { null } }
+
+/**
+ * The [keyboard] and the key popups over it. Where popups may show, a clear strip above the keyboard gives those of the top
+ * row their room; it is there the whole time, so nothing moves when one comes. EmberIme tells Android that the keyboard
+ * starts under it, so the app behind keeps its place and its touches. The strip never takes height from the keys.
+ */
+@Composable
+private fun WithPopups(kb: Kb, keyboard: @Composable () -> Unit) {
+    var root by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    // the highest popup is the number pad's; its key lies 14 below the keyboard's edge, and 8 stay free over it for its shadow
+    val wanted = if (kb.popupsHere) popupHeight((keyHeight(kb.keySize) * 5) / 4 - 6.dp) + POPUP_GAP - 14.dp + 8.dp else 0.dp
+    CompositionLocalProvider(LocalPopupRoot provides { root }) {
+        androidx.compose.ui.layout.Layout(
+            { Box { keyboard() }; Popups(kb) },
+            Modifier.onGloballyPositioned { root = it },
+        ) { parts, limits ->
+            val keys = parts[0].measure(limits.copy(minHeight = 0))
+            val strip = if (limits.hasBoundedHeight) wanted.roundToPx().coerceAtMost(limits.maxHeight - keys.height).coerceAtLeast(0) else wanted.roundToPx()
+            kb.strip = strip
+            val over = parts[1].measure(androidx.compose.ui.unit.Constraints.fixed(keys.width, keys.height + strip))
+            layout(keys.width, keys.height + strip) {
+                keys.place(0, strip)
+                over.place(0, 0)
+            }
         }
     }
 }
+
+/** The letters under a finger, each larger above its key: a lighter surface with a thin accent edge, never the focus' light. It takes no touches and no focus. */
+@Composable
+private fun Popups(kb: Kb) {
+    val fp = LocalFire.current
+    val shape = RoundedCornerShape(12.dp)
+    val fill = if (fp.isDark) app.hearth.ember.firelight.fireMix(fp.solid, fp.text, 0.25f) else fp.solid
+    androidx.compose.ui.layout.Layout({
+        // the accents of a held letter take its place
+        if (kb.popupsHere && kb.accents == null) kb.pressed.forEach { press ->
+            Box(
+                Modifier.layoutId(press).shadow(6.dp, shape).background(fill, shape).border(1.dp, fp.accent, shape)
+                    // the key itself is read out; this only repeats it
+                    .clearAndSetSemantics { },
+                contentAlignment = Alignment.Center,
+            ) { BasicText(press.label, style = fireText(32.sp, fp.text, androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1) }
+        }
+    }) { parts, limits ->
+        val gap = POPUP_GAP.roundToPx()
+        val placed = parts.map { part ->
+            val key = (part.layoutId as Press).key
+            val w = (key.width.toDp() + 8.dp).coerceIn(54.dp, 84.dp).roundToPx()
+            val h = popupHeight(key.height.toDp()).roundToPx()
+            val x = (key.center.x - w / 2f).roundToInt().coerceAtMost(limits.maxWidth - gap - w).coerceAtLeast(gap)
+            val y = (key.top.roundToInt() - gap - h).coerceAtLeast(0)
+            Triple(part.measure(androidx.compose.ui.unit.Constraints.fixed(w, h)), x, y)
+        }
+        layout(limits.maxWidth, limits.maxHeight) { placed.forEach { (part, x, y) -> part.place(x, y) } }
+    }
 }
 
 @Composable
@@ -255,14 +333,24 @@ private fun Hints(hints: List<Triple<String, String, Pad>>, modifier: Modifier, 
 
 /**
  * A key in Firelight: the kit's key ([FireEmberKey]) with Ember's own touch handling (tap, hold, repeating delete) and
- * its icons. [focused] comes from Ember's own row and column, as before.
+ * its icons. [focused] comes from Ember's own row and column, as before. [popups]: the key has a popup under a finger.
  */
 @Composable
-fun FireKeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, small: Boolean = false, endRoom: Dp = 0.dp, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
+fun FireKeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, small: Boolean = false, endRoom: Dp = 0.dp, onHold: (() -> Unit)? = null, popups: Kb? = null, onClick: () -> Unit) {
     val fp = LocalFire.current
+    var place by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var press by remember { mutableStateOf<Press?>(null) }
+    val root = LocalPopupRoot.current
     val kind = when (k.style) { KStyle.On, KStyle.Accent -> EmberKeyKind.Enter; KStyle.Mod -> EmberKeyKind.Mod; else -> EmberKeyKind.Letter }
     val touch = when {
         k.act == Act.Delete -> Modifier.holdTap(onClick)
+        popups != null -> Modifier.onGloballyPositioned { place = it }.tapLetter({ down ->
+            press?.let { popups.pressed.remove(it) }
+            press = null
+            val at = place
+            val from = root()
+            if (down && popups.popupsHere && at?.isAttached == true && from?.isAttached == true) press = Press(k.label, from.localBoundingBoxOf(at)).also { popups.pressed += it }
+        }, onClick, onHold)
         onHold != null -> Modifier.tapOrHold(onClick, onHold)
         else -> Modifier.tap(onClick)
     }

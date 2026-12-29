@@ -203,6 +203,18 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         return v
     }
 
+    /**
+     * The clear strip above the keys is only there for the popups of the top row: for Android the keyboard starts under it.
+     * So the app behind doesn't move up for it, and a touch there goes to the app (what lies above the visible edge isn't Ember's).
+     */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        if (!isInputViewShown) return
+        outInsets.contentTopInsets += kb.strip
+        outInsets.visibleTopInsets += kb.strip
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
+    }
+
     // Show the keys even when Android thinks a hardware keyboard is there (some handhelds report their buttons as one),
     // and never switch to the full-screen text box in landscape: the field stays visible above the keys.
     override fun onEvaluateInputViewShown(): Boolean = true
@@ -218,6 +230,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         kb.keySize = prefs.keySize
         kb.layout = prefs.letters
         kb.showHints = prefs.showHints
+        kb.popups = prefs.keyPopups
         val width = resources.configuration.screenWidthDp.dp
         if (!barSettled) {
             barSettled = true
@@ -248,6 +261,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         handler.removeCallbacks(openHeld)
         heldKey = null
         kb.accents = null
+        kb.pressed.clear()
         HearthTheme.hide(this, this)
         // only for "Start on the last key used", and never from a password field: the key could be its last character
         if (prefs.startLastKey && kb.layer == Layer.LETTERS && !kb.password) prefs.lastKey = "${kb.row}:${kb.col}"

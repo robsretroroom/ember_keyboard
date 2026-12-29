@@ -1,5 +1,6 @@
 package app.hearth.ember
 
+import androidx.compose.ui.semantics.selected
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -84,16 +85,15 @@ import androidx.compose.foundation.layout.RowScope
 import app.hearth.ember.firelight.*
 import app.hearth.ember.firelight.ember.*
 
-/** The setup's steps as embers in the frame. The parts opened from the settings show none. */
-private val SETUP_STEPS = listOf("Welcome", "Turn on", "Your keys", "Tour and try", "Done")
-
-private fun setupIndex(step: SetupStep): Int = when (step) {
+/** Where [step] is among the setup's [steps] ([SettingsActivity.stepNames]). */
+private fun setupIndex(step: SetupStep, steps: List<String>): Int = when (step) {
     // everything about Hearth is on the second page of the first step
     SetupStep.WELCOME, SetupStep.HEARTH -> 0
     SetupStep.TURN_ON -> 1
     SetupStep.LAYOUT, SetupStep.CONFIRM, SetupStep.LETTER -> 2
-    SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT, SetupStep.TRY -> 3
-    SetupStep.READY -> 4
+    SetupStep.LOOK -> 3
+    SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT, SetupStep.TRY -> steps.lastIndex - 1
+    SetupStep.READY -> steps.lastIndex
 }
 
 /** The setup of the first start: turn Ember on, a tour of the buttons, and a field to try them. Parts of it open from the settings too. */
@@ -115,6 +115,7 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
                     SetupStep.HEARTH -> FollowHearth(a)
                     SetupStep.CONFIRM -> ConfirmButton(a)
                     SetupStep.LETTER -> ButtonLetter(a)
+                    SetupStep.LOOK -> MakeItYours(a)
                     SetupStep.TOUR_TYPE -> Tour(a, 1, "Move and type", "The D-pad or the left stick moves between keys; hold to go faster.", typeTour(a.look), wide, side)
                     SetupStep.TOUR_SHORTCUTS -> Tour(a, 2, "More buttons, less moving", "Shoulder buttons and Start do the common jobs, so you rarely walk to a key.", shortcutTour, wide, side)
                     SetupStep.TOUR_EDIT -> EditTour(a, wide, side)
@@ -144,6 +145,8 @@ private fun Frame(
     title: String,
     text: String? = null,
     picture: (@Composable (Modifier) -> Unit)? = null,
+    /** The step keeps its own room above and below, and fades out softly where more of it follows. */
+    full: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
     buttons: @Composable RowScope.() -> Unit = {},
 ) {
@@ -154,16 +157,21 @@ private fun Frame(
         EmberSetupFrame(fp, emptyList(), 0, title, Modifier.weight(1f), text = text, picture = picture, panel = false, content = content, buttons = buttons)
         if (LocalHintsShown.current) FireBottomBar(fp, setupHints(a, step))
     } else BoxWithConstraints(Modifier.fillMaxSize()) {
-        val index = setupIndex(step)
-        // tick: Hearth may answer while the first step is on screen
+        // tick: Hearth may answer while the first step is on screen, and Match Hearth takes the step "Look" away
+        val steps = a.tick.let { a.stepNames }
+        val index = setupIndex(step, steps)
         val (page, pages) = a.tick.let { a.pageOf(step) }
         FireSetupFrame(
-            FireApp.Ember, fp, SETUP_STEPS, index, title, text = text, compact = maxWidth < 600.dp, hints = setupHints(a, step),
-            animate = LocalAnim.current, within = page.toFloat() / pages, count = fireSetupCount(index, SETUP_STEPS.size, page, pages), bar = LocalHintsShown.current,
+            FireApp.Ember, fp, steps, index, title, text = text, compact = maxWidth < FireSpec.NARROW, hints = setupHints(a, step),
+            animate = LocalAnim.current, within = page.toFloat() / pages, count = fireSetupCount(index, steps.size, page, pages), bar = LocalHintsShown.current,
             content = {
                 // as Hearth does: the step's choices scroll when they don't fit, and the words above them stay
                 // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val scroll = rememberScrollState()
+                Column(
+                    Modifier.weight(1f, fill = false).then(if (full) Modifier.fireListFade(scroll) else Modifier).verticalScroll(scroll).padding(vertical = if (full) 0.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (full) 0.dp else 8.dp),
+                ) {
                     picture?.invoke(Modifier.width(300.dp))
                     content()
                 }
@@ -234,7 +242,7 @@ private fun Welcome(a: SettingsActivity) {
     // on a narrow screen without a controller there is no button to ask for: the ordinary first step
     if (a.tick.let { a.confirmKnown } || !LocalHintsShown.current) Frame(
         a, SetupStep.WELCOME, "Type anywhere with your controller",
-        "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try. Ember has no internet access, so nothing you type can leave your device.",
+        (if ("Look" in a.stepNames) "Setup has four short parts: turn Ember on, pick your keys, choose a look, then a tour and a try." else "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try.") + " Ember has no internet access, so nothing you type can leave your device.",
     ) { Pill("Next", primary = true, focusRequester = first) { a.next() } }
     // Ember doesn't know yet which button confirms: the press that starts the setup tells it (SettingsActivity.startWith).
     // Next is there for touch alone; the controller's A and B are the answer here, so it takes no focus.
@@ -314,6 +322,48 @@ private fun ChooseLayout(a: SettingsActivity) {
     }) {
         BackButton(a)
         Pill("Next", primary = true) { a.next() }
+    }
+}
+
+/**
+ * Theme and accent, both chosen at once with A; the step starts on the theme in use. Only without Hearth or while Match Hearth
+ * is off: with Match Hearth on and Hearth gone, a choice here turns it off, as in the settings.
+ */
+@Composable
+private fun MakeItYours(a: SettingsActivity) {
+    val fp = LocalFire.current
+    val pr = a.prefs
+    val theme = remember(a.tick) { pr.themeIndex }
+    val accent = remember(a.tick) { pr.accent }
+    val first = rememberFirst()
+    var focused by remember { mutableIntStateOf(-1) }
+    Frame(a, SetupStep.LOOK, "Make it yours", "You find both in Settings too.", full = true, content = {
+        ThemeRow(theme, first) { pr.themeIndex = it; pr.matchHearth = false; a.refresh() }
+        BasicText(accentHeading(focused, accent, locked = false).uppercase(), Modifier.padding(start = 7.dp, end = 7.dp, top = 10.dp, bottom = 1.dp), style = fireCaps(fp.sub))
+        AccentCircles(accent, locked = false, side = 0.dp, onFocus = { focused = it }) { pr.accent = it; pr.matchHearth = false; a.refresh() }
+    }) {
+        BackButton(a)
+        Pill("Next", primary = true) { a.next() }
+    }
+}
+
+/** The themes side by side in a glass pill, at the measurements Wildfire and Skewer use; the chosen one stands on the text's colour. Each is its own focus stop. */
+@Composable
+private fun ThemeRow(chosen: Int, first: FocusRequester, onChoose: (Int) -> Unit) {
+    val fp = LocalFire.current
+    val pill = RoundedCornerShape(50)
+    Row(Modifier.fireGlass(fp, pill).padding(3.dp)) {
+        listOf("Light", "Dark", "AMOLED").forEachIndexed { i, name ->
+            FocusBox({ onChoose(i) }, Modifier.height(40.dp), pill, focusRequester = if (i == chosen) first else null, plain = true, air = LIST_AIR) {
+                val on = LocalItemFocused.current
+                Box(
+                    Modifier.fillMaxHeight().fireFocus(on, FireFocusKind.Dense, 20.dp, fp, LocalAnim.current)
+                        .fireFocusFill(on, fp, pill, LocalAnim.current, if (i == chosen) Modifier.background(fp.text.copy(alpha = 0.14f), pill) else Modifier)
+                        .padding(horizontal = 16.dp).semantics { selected = i == chosen },
+                    contentAlignment = Alignment.Center,
+                ) { BasicText(name, style = fireText(15.sp, fireInk(on, fp.onFocus, fp.text, LocalAnim.current), if (i == chosen) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1) }
+            }
+        }
     }
 }
 
@@ -670,7 +720,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
 
 // ---------------------------------------------------------------- try it
 
-/** Try it's forward button: "Skip" until all four tasks are done (the kit's fireSetupNext), then "Next", or "Done" from the settings. */
+/** Try it's forward button: "Skip" until all four tasks are done, or without them something was typed (the kit's fireSetupNext), then "Next", or "Done" from the settings. */
 private fun tryLabel(a: SettingsActivity, allDone: Boolean): String =
     if (a.fromSettings && allDone) "Done" else fireSetupNext(skippable = true, allDone = allDone)
 
@@ -680,6 +730,8 @@ private fun tryLabel(a: SettingsActivity, allDone: Boolean): String =
  * gets shorter (adjustResize): then the panel, the sentence and the bar step aside, and a one-line title, the field with
  * Back and Skip beside it and the four tasks in one row stay above the keys. The field never changes its place in the
  * layout, so it keeps the focus (and the keyboard) when the rest changes around it.
+ * The tasks are all about buttons: while the hints are hidden (a phone without a controller) there is only the field, and one
+ * letter is enough for "Next". What was typed counts for the tasks too, should a controller be connected meanwhile.
  */
 @Composable
 private fun TryIt(a: SettingsActivity, wide: Boolean) {
@@ -695,6 +747,9 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         Triple(l.letter(Pad.X), "Delete a letter", "${l.letter(Pad.X)} anywhere"),
     )
     val current = tasks.indices.firstOrNull { it !in done }
+    val buttonsToo = LocalHintsShown.current
+    var typed by remember { mutableStateOf(false) }
+    val ready = if (buttonsToo) done.size == tasks.size else typed
     val change: (String) -> Unit = { new ->
         val now = done.toMutableSet()
         if (new.length < text.length) now += 3
@@ -703,27 +758,28 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         if (new.count { it == ' ' } > text.count { it == ' ' }) now += 2
         done = now
         text = new
-        a.tryDone = now.size == tasks.size
+        if (new.isNotEmpty()) typed = true
     }
-    LaunchedEffect(Unit) { a.tryDone = false }
-    val index = setupIndex(SetupStep.TRY)
+    LaunchedEffect(ready) { a.tryDone = ready }
+    val steps = a.tick.let { a.stepNames }
+    val index = setupIndex(SetupStep.TRY, steps)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // the keyboard is open: too little room for the whole step (the G2 keeps 140 to 160 above Ember's keys)
         val typing = maxHeight < 360.dp
-        val panel = !typing && !a.fromSettings && maxWidth >= 600.dp
+        val panel = !typing && !a.fromSettings && maxWidth >= FireSpec.NARROW
         // On a handheld the whole step just fits: Back and Skip keep 16 above the bar (the guide: at least 12). The gaps
         // tighten a little more where Android's status bar takes some of the height.
         val roomy = maxHeight >= 500.dp
         val squeeze = if (roomy) 0f else ((467f - maxHeight.value) / 24f).coerceIn(0f, 1f)
         val buttons: @Composable RowScope.() -> Unit = {
             BackButton(a)
-            // only going on after all four has the accent; Skip is a plain button
-            Pill(tryLabel(a, done.size == tasks.size), primary = done.size == tasks.size) { a.next() }
+            // only going on once it is done has the accent; Skip is a plain button
+            Pill(tryLabel(a, ready), primary = ready) { a.next() }
         }
         Column(Modifier.fillMaxSize()) {
             if (a.fromSettings && !typing) FireHeader(side = 28.dp) { EmberTitle(settingsPart(SetupStep.TRY), "Settings") { a.onBackPressedDispatcher.onBackPressed() } }
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                if (panel) EmberSetupPanel(fp, SETUP_STEPS, index)
+                if (panel) EmberSetupPanel(fp, steps, index)
                 Column(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                         .padding(horizontal = if (typing) 20.dp else if (panel) 40.dp else 28.dp)
@@ -731,19 +787,20 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                     verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
                 ) {
                     if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${SETUP_STEPS.size}", style = fireCaps(fp.accent))
+                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accent))
                         BasicText("Try it yourself", style = fireTitle(18.sp, fp.text), maxLines = 1)
                     } else {
-                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${SETUP_STEPS.size}", style = fireCaps(fp.accent))
+                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accent))
                         // from the settings the header already says "Try it"
                         if (!a.fromSettings) BasicText("Try it yourself", style = fireTitle(28.sp, fp.text), maxLines = 2)
                         BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = if (roomy) 10.dp else (2f - 2f * squeeze).dp), style = fireText(16.sp, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f)) { TryField(text, change, field, l.letter(Pad.CONFIRM)) { a.next() } }
+                        Box(Modifier.weight(1f)) { TryField(text, change, field, if (buttonsToo) "Press ${l.letter(Pad.CONFIRM)} here, then type" else "Tap here, then type") { a.next() } }
                         if (typing) buttons()
                     }
-                    if (typing) Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (!buttonsToo) Unit
+                    else if (typing) Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
                         tasks.forEachIndexed { i, (key, label, _) -> Task(key, label, i in done, i == current) }
                     } else tasks.indices.chunked(2).forEach { row ->
                         // the tasks as the kit's task cards: a coal until done, then a lit ember; the next one brighter
@@ -778,7 +835,7 @@ private fun Task(key: String, label: String, done: Boolean, next: Boolean) {
  * and up and down always leave the field, so the setup can be continued.
  */
 @Composable
-private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: FocusRequester, confirm: String, onDone: () -> Unit) {
+private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: FocusRequester, hint: String, onDone: () -> Unit) {
     val p = LocalPal.current
     var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -810,7 +867,7 @@ private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: F
                     .fireSolid(LocalFire.current, shape).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (text.isEmpty()) T("Press $confirm here, then type", size = 16.sp, color = p.sub)
+                if (text.isEmpty()) T(hint, size = 16.sp, color = p.sub)
                 inner()
             }
         },

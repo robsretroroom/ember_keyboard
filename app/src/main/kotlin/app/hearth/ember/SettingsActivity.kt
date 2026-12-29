@@ -27,8 +27,8 @@ import app.hearth.ember.firelight.FireSound
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
 
-/** The pages of the setup, in order. HEARTH only comes when Hearth answers. */
-enum class SetupStep { WELCOME, TURN_ON, LAYOUT, HEARTH, CONFIRM, LETTER, TOUR_TYPE, TOUR_SHORTCUTS, TOUR_EDIT, TRY, READY }
+/** The pages of the setup, in order. HEARTH only comes when Hearth answers, LOOK only while Hearth doesn't set the look. */
+enum class SetupStep { WELCOME, TURN_ON, LAYOUT, HEARTH, CONFIRM, LETTER, LOOK, TOUR_TYPE, TOUR_SHORTCUTS, TOUR_EDIT, TRY, READY }
 
 /** Ember's own screen: the setup on the first start, the settings from then on. Works with a controller like Hearth does. */
 class SettingsActivity : ComponentActivity() {
@@ -50,7 +50,7 @@ class SettingsActivity : ComponentActivity() {
     var parking by mutableStateOf(false)
         private set
 
-    /** Whether all four tasks of Try it are done: its button and the Start hint then say "Next" instead of "Skip". */
+    /** Whether Try it is done (all four tasks, or without the button hints something typed): its button then says "Next" instead of "Skip". */
     var tryDone by mutableStateOf(false)
 
     fun parkFocus() {
@@ -276,7 +276,8 @@ class SettingsActivity : ComponentActivity() {
             SetupStep.TURN_ON -> go(keyPages().first())
             SetupStep.CONFIRM -> { confirmAnswered = false; if (fromSettings) openSettings() else go(keyPages().let { it[it.indexOf(SetupStep.CONFIRM) + 1] }) }
             SetupStep.LETTER -> if (fromSettings) openSettings() else go(SetupStep.LAYOUT)
-            SetupStep.LAYOUT -> go(SetupStep.TOUR_TYPE)
+            SetupStep.LAYOUT -> go(if (lookHere) SetupStep.LOOK else SetupStep.TOUR_TYPE)
+            SetupStep.LOOK -> go(SetupStep.TOUR_TYPE)
             SetupStep.TOUR_TYPE -> go(SetupStep.TOUR_SHORTCUTS)
             SetupStep.TOUR_SHORTCUTS -> go(SetupStep.TOUR_EDIT)
             SetupStep.TOUR_EDIT -> go(SetupStep.TRY)
@@ -287,6 +288,12 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private val hearthHere: Boolean get() = HearthTheme.status == HearthTheme.Status.FOUND
+
+    /** The step "Look" is in the setup: without Hearth, or while Match Hearth is off. Its own page counts as long as it is open. */
+    private val lookHere: Boolean get() = !(prefs.matchHearth && HearthTheme.status != HearthTheme.Status.MISSING) || step == SetupStep.LOOK
+
+    /** The names of the setup's steps, for the panel and "STEP n OF m". */
+    val stepNames: List<String> get() = listOfNotNull("Welcome", "Turn on", "Your keys", if (lookHere) "Look" else null, "Tour and try", "Done")
 
     private fun afterWelcome() = go(if (ready()) keyPages().first() else SetupStep.TURN_ON)
 
@@ -303,7 +310,7 @@ class SettingsActivity : ComponentActivity() {
         add(SetupStep.LAYOUT)
     }
 
-    /** Where [s] is among the pages of its step, and how many there are: "STEP 1 OF 5 · 2 OF 2". */
+    /** Where [s] is among the pages of its step, and how many there are: "STEP 1 OF 6 · 2 OF 2". */
     fun pageOf(s: SetupStep): Pair<Int, Int> = when (s) {
         SetupStep.WELCOME -> 0 to if (hearthHere) 2 else 1
         SetupStep.HEARTH -> 1 to 2

@@ -119,6 +119,24 @@ fun Modifier.tapOrHold(onClick: () -> Unit, onHold: () -> Unit): Modifier {
     return this.pointerInput(Unit) { detectTapGestures(onTap = { tap() }, onLongPress = { hold() }) }
 }
 
+/**
+ * A letter's key: it types when the finger lifts, as [tap] and [tapOrHold] do. [onPress] hears when the finger comes (true)
+ * and when it lifts, slides off or the key goes away (false).
+ */
+@Composable
+fun Modifier.tapLetter(onPress: (Boolean) -> Unit, onClick: () -> Unit, onHold: (() -> Unit)?): Modifier {
+    val press by rememberUpdatedState(onPress)
+    val tap by rememberUpdatedState(onClick)
+    val hold by rememberUpdatedState(onHold)
+    return this.pointerInput(onHold == null) {
+        detectTapGestures(
+            onPress = { press(true); try { tryAwaitRelease() } finally { press(false) } },
+            onLongPress = if (onHold == null) null else ({ hold?.invoke() }),
+            onTap = { tap() },
+        )
+    }
+}
+
 /** Like tap, but it acts at once and repeats while the finger stays on it, for Delete. */
 @Composable
 fun Modifier.holdTap(onClick: () -> Unit): Modifier {
