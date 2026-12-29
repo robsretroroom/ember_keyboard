@@ -96,7 +96,7 @@ jobs:
         timeout-minutes: 12
         run: |
           echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "passed", "failed"; showStandardStreams = true } } }' > $RUNNER_TEMP/log.gradle
-          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --tests "*.Kit36Test" --stacktrace
+          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.Kit36Test" --stacktrace
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there

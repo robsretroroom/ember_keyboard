@@ -99,7 +99,7 @@ class Kit36Test {
         var on by mutableStateOf(false); var bad by mutableStateOf(false); var now: FireWork? = null
         rule.mainClock.autoAdvance = false
         rule.setContent { now = rememberFireWork(on, bad) }
-        fun after(ms: Long) = run { rule.mainClock.advanceTimeBy(ms); now }
+        fun after(ms: Long) = run { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); rule.mainClock.advanceTimeBy(ms); rule.runOnIdle { now } }
         assertEquals(null, after(50))
         on = true; assertEquals(null, after(200)); on = false; assertEquals("quick work never shows", null, after(1000))
         on = true; assertEquals(FireWork.Working, after(500)); assertEquals(FireWork.Working, after(5000))
