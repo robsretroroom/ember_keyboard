@@ -525,6 +525,22 @@ class FirelightShotsTest {
     @Config(qualifiers = "w830dp-h443dp-land-mdpi")
     @Test fun realSetupWelcomeMatched() = knownWelcome("real_setup_welcome_matched_handheld", true)
 
+    // ---- 0.3.0-rc12: windows and lists on small screens
+
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun smallLicences() = realEmber("small_licences") { page(5)(this); putBoolean("licences", true) }
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun smallControllerList() = realEmber("small_controller_list", prefs = { it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }, press = listOf(key(android.view.KeyEvent.KEYCODE_DPAD_DOWN))) { page(4)(this); putInt("controllerList", 0) }
+    // a phone held sideways: the tour's labels are a list there
+    @Config(qualifiers = "w640dp-h360dp-land-mdpi")
+    @Test fun smallTour() = realEmber("small_tour_type", prefs = { it.setupDone = false }) { putInt("step", app.hearth.ember.SetupStep.TOUR_TYPE.ordinal); putIntArray("trail", intArrayOf(0)) }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneEmoji() = phoneKeys("phone_emoji", touch = true) {
+        layer = app.hearth.ember.Layer.EMOJI
+        emojiGroups = app.hearth.ember.EMOJI_GROUPS.map { (n, l) -> n to l.split(' ') }
+        emojiGroup = 3
+    }
+
     // a letter typed: "Next" in place of "Skip"; a letter from a keyboard is no controller, so the tasks stay away
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneSetupTryTyped() = realEmber("phone_setup_try_typed", prefs = { it.setupDone = false }, press = listOf(key(android.view.KeyEvent.KEYCODE_H)), touch = true) {

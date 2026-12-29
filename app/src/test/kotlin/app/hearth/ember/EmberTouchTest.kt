@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
@@ -345,4 +346,156 @@ class EmberTouchTest {
             assertEquals(SetupStep.LOOK, a.step)
         } finally { theme.set(HearthTheme, before); a.prefs.matchHearth = false }
     }
+
+    // ---- windows, lists and texts on small screens
+
+    private val main = java.io.File("src/main/kotlin")
+    private fun sources() = main.walk().filter { it.extension == "kt" }.toList().also { assertTrue("the source is there", it.size > 5) }
+
+    /** Ember's settings in a state of its own, as after a turn of the screen. */
+    private fun screen(prefs: (Prefs) -> Unit = {}, state: Bundle.() -> Unit): SettingsActivity {
+        // as with a controller: Compose's clickables take the focus only then
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        Prefs(RuntimeEnvironment.getApplication()).also { it.setupDone = true; prefs(it) }
+        val saved = Bundle().apply { putBoolean("settingsAnyway", true); putInt("step", -1); state() }
+        val made = Robolectric.buildActivity(SettingsActivity::class.java).create(saved).start().postCreate(saved).resume().visible()
+        close = { made.pause().stop().destroy(); settle() }
+        return made.get().also { settle() }
+    }
+    /** Takes the last [screen] away, so its texts and its focus are gone too. */
+    private var close = { }
+    private fun settle() { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)); rule.waitForIdle() }
+    private fun SettingsActivity.press(code: Int) {
+        for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) dispatchKeyEvent(android.view.KeyEvent(0L, 0L, action, code, 0))
+        settle()
+    }
+    private fun texts(node: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+        node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } + node.children.flatMap { texts(it) }
+    /** The words on what has the focus; empty when nothing has it. */
+    private fun focused(): List<String> =
+        rule.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().lastOrNull()?.let { n ->
+            texts(n) + n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() + "at ${n.boundsInRoot}"
+        }.orEmpty()
+
+    /** Every window opens on a very small screen with its button at its full height, above the hints. */
+    private fun windows() {
+        for ((state, button) in listOf<Pair<Bundle.() -> Unit, String>>(
+            { b: Bundle -> b.putInt("tab", 5); b.putBoolean("detail", true); b.putBoolean("licences", true) } to "Close",
+            { b: Bundle -> b.putInt("tab", 4); b.putBoolean("detail", true); b.putInt("controllerList", 0) } to "Cancel",
+        )) {
+            val a = screen(state = state)
+            val node = rule.onAllNodes(androidx.compose.ui.test.hasText(button)).fetchSemanticsNodes().single()
+            val limit = RuntimeEnvironment.getApplication().resources.configuration.screenHeightDp - (if (a.hintsShown) 56f else 0f)
+            assertEquals("$button is as high as it should be", 42f, node.size.height.toFloat(), 0.6f)
+            assertTrue("$button is on the screen: ${node.boundsInRoot} of $limit", node.boundsInRoot.height > 41f && node.boundsInRoot.bottom <= limit)
+            close()
+        }
+    }
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun everyWindowKeepsItsButtonsOnAFlatScreen() = windows()
+    @Config(qualifiers = "w320dp-h480dp-port-mdpi")
+    @Test fun everyWindowKeepsItsButtonsOnANarrowScreen() = windows()
+    /** A new window has to be added to [windows]. */
+    @Test fun allWindowsAreTested() = assertEquals(2, sources().sumOf { f -> f.readLines().count { "FireDialogCard(" in it && !it.trim().startsWith("*") } })
+
+    /** In the controller's list the choice with the focus is seen whole, clear of the soft edges. */
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun theChoiceWithTheFocusIsSeenWhole() {
+        val a = screen { putInt("tab", 4); putBoolean("detail", true); putInt("controllerList", 0) }
+        for (sub in listOf("Button hints while a controller is in use", "Always button hints", "Touch buttons on a narrow screen")) {
+            val n = rule.onAllNodes(androidx.compose.ui.test.hasText(sub), useUnmergedTree = true).fetchSemanticsNodes().last()
+            assertEquals("$sub ${n.boundsInRoot}", n.size.height.toFloat(), n.boundsInRoot.height, 0.6f)
+            a.press(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+        }
+    }
+
+    /** Lists that scroll without a soft edge, each with its reason. */
+    private val hardEdges = emptyMap<String, String>()
+    @Test fun everyListThatScrollsFades() {
+        val scrolls = Regex("""\b(verticalScroll|horizontalScroll|LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|HorizontalPager|VerticalPager)\(""")
+        val fades = Regex("""\b(fireListFade|fireEdgeFade|fireSideFade|emberSideFade)\(""")
+        var found = 0
+        for (f in sources()) f.readLines().forEachIndexed { i, line ->
+            if (scrolls.containsMatchIn(line) && !line.trim().startsWith("import") && !line.trim().startsWith("*")) {
+                found++
+                assertTrue("${f.name}:${i + 1} scrolls without a fade on the same line", fades.containsMatchIn(line) || hardEdges.keys.any { it in line })
+            }
+        }
+        assertTrue("the test finds the lists: $found", found >= 8)
+    }
+
+    /** "About this setting": every text a row can bring fits, on the smallest screen with the panel. */
+    @Config(qualifiers = "w800dp-h440dp-land-mdpi")
+    @Test fun everyTextAboutASettingFits() {
+        fun set(status: HearthTheme.Status, there: Boolean) {
+            fun field(name: String) = HearthTheme.javaClass.getDeclaredField(name).apply { isAccessible = true }
+            field("status").set(HearthTheme, status); field("installed").setBoolean(HearthTheme, there); field("running").setBoolean(HearthTheme, true)
+        }
+        val follow: (Prefs) -> Unit = { it.matchHearth = true; it.hearthLayout = true; it.hearthConfirm = "bottom"; it.hearthLetter = "B" }
+        val states = listOf<Triple<HearthTheme.Status, Boolean, (Prefs) -> Unit>>(
+            Triple(HearthTheme.Status.MISSING, false) { },
+            Triple(HearthTheme.Status.MISSING, false, follow),
+            Triple(HearthTheme.Status.MISSING, true, follow),
+            Triple(HearthTheme.Status.FOUND, true, follow),
+            Triple(HearthTheme.Status.FOUND, true) { follow(it); it.hearthConfirm = "" },
+        )
+        val bad = sortedSetOf<String>()
+        val seen = mutableSetOf<String>()
+        try {
+            for ((status, there, prefs) in states) for (page in settingsCards.indices) {
+                set(status, there)
+                val a = screen(prefs) { putInt("tab", page); putBoolean("detail", true) }
+                var before = emptyList<String>()
+                for (i in 0..40) {
+                    val head = rule.onAllNodes(androidx.compose.ui.test.hasText("ABOUT THIS SETTING"), useUnmergedTree = true).fetchSemanticsNodes().single()
+                    val all = head.parent!!.children
+                    val from = all.indexOfFirst { it.id == head.id }
+                    for (n in all.subList(from, minOf(from + 3, all.size))) {
+                        val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                        n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
+                        val text = l.single().layoutInput.text.text
+                        seen += text
+                        if (l.single().didOverflowHeight) bad += "${l.single().size.height} of ${l.single().multiParagraph.height.toInt()}: ($text) ${text.length}, beside ${texts(all[from + 1])}"
+                    }
+                    val now = focused()
+                    if (now == before) break
+                    before = now
+                    a.press(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+                }
+                close()
+            }
+        } finally { set(HearthTheme.Status.UNKNOWN, false); forgetHearth(); Prefs(RuntimeEnvironment.getApplication()).also { it.matchHearth = false; it.hearthLayout = false; it.hearthConfirm = ""; it.hearthLetter = "" } }
+        println("ABOUT: ${seen.size} texts")
+        assertTrue("the test sees the texts: $seen", seen.size > 60)
+        assertEquals("texts that don't fit", "", bad.joinToString("\n"))
+    }
+
+    // ---- the setup held sideways: down leads to the buttons, up leads back
+
+    private val forward = listOf("Back", "Next", "Skip", "Done", "Open settings")
+    private fun downAndUp() {
+        // not the first step: it has no choices, and there A and B are both answers
+        for (step in listOf(SetupStep.HEARTH, SetupStep.TURN_ON, SetupStep.LAYOUT, SetupStep.CONFIRM, SetupStep.LETTER, SetupStep.LOOK, SetupStep.TRY, SetupStep.READY)) {
+            val a = screen({ it.setupDone = false }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+            fun onButton() = focused().any { it in forward }
+            val start = focused()
+            val way = mutableListOf(start)
+            for (i in 0..12) { if (onButton()) break; a.press(android.view.KeyEvent.KEYCODE_DPAD_DOWN); way += focused() }
+            println("SETUP $step: $way")
+            if (step != SetupStep.CONFIRM) assertTrue("$step: down leads to the buttons, $way", onButton())
+            // a step that starts on its own choices: up from every button leads back to them
+            if (way.size > 1 && onButton()) for (side in listOf(null, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_DPAD_LEFT)) {
+                if (side != null) a.press(side)
+                assertTrue("$step: still on a button, ${focused()}", onButton())
+                a.press(android.view.KeyEvent.KEYCODE_DPAD_UP)
+                assertTrue("$step: up leads back to the step, ${focused()}", focused().isNotEmpty() && !onButton())
+                for (i in 0..12) { if (onButton()) break; a.press(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }
+            }
+            close()
+        }
+    }
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun downLeadsToTheButtonsAndUpBack() = downAndUp()
+    @Config(qualifiers = "w640dp-h360dp-land-mdpi")
+    @Test fun downLeadsToTheButtonsAndUpBackOnASmallScreen() = downAndUp()
 }

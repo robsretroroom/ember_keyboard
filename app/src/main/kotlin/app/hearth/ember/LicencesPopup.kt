@@ -1,5 +1,6 @@
 package app.hearth.ember
 
+import app.hearth.ember.firelight.fireListFade
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -77,7 +78,7 @@ fun LicencesPopup(a: SettingsActivity) {
             maxWidth = app.hearth.ember.firelight.FireDialogSpec.WIDE, buttonsTop = 16.dp,
             content = {
                 // the space between two paragraphs is one empty line of the text
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().fireListFade(list), list, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(texts) { T(it, Modifier.fillMaxWidth(), size = 13.sp, color = p.sub, lineHeight = 17.sp) }
                 }
             },
