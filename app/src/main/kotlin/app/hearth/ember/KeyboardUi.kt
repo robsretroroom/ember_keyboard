@@ -1,5 +1,6 @@
 package app.hearth.ember
 
+import app.hearth.ember.firelight.ember.emberSideFade
 import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -379,7 +380,7 @@ private fun EmojiTabs(kb: Kb, keys: Boolean) {
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (keys) FireHintKey("L2", fp, dim = true, onTap = { kb.emojiTab(kb.emojiGroup - 1) }, size = FireSpec.HINT_KEY_COMPACT)
-        Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
+        Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).emberSideFade(scroll).horizontalScroll(scroll)) {
             FireTabs(kb.emojiGroups.map { FireTab(it.first) }, kb.emojiGroup, fp, focused = false, keys = false, animate = animate, tabModifier = { i ->
                 Modifier.pointerInput(i) { detectTapGestures { kb.emojiTab(i) } }
             })

@@ -1,5 +1,8 @@
 package app.hearth.ember
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.CompositionLocalProvider
+import app.hearth.ember.firelight.fireListFade
 import androidx.compose.ui.semantics.selected
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -145,7 +148,7 @@ private fun Frame(
     title: String,
     text: String? = null,
     picture: (@Composable (Modifier) -> Unit)? = null,
-    /** The step keeps its own room above and below, and fades out softly where more of it follows. */
+    /** The step keeps its own room above and below. */
     full: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
     buttons: @Composable RowScope.() -> Unit = {},
@@ -154,7 +157,7 @@ private fun Frame(
     if (a.fromSettings) Column(Modifier.fillMaxSize()) {
         // the settings' header: back to the settings (not on the confirm step, where A and B are answers)
         FireHeader(side = 28.dp) { EmberTitle(settingsPart(step), "Settings", canFocus = step != SetupStep.CONFIRM) { a.onBackPressedDispatcher.onBackPressed() } }
-        EmberSetupFrame(fp, emptyList(), 0, title, Modifier.weight(1f), text = text, picture = picture, panel = false, content = content, buttons = buttons)
+        CompositionLocalProvider(LocalInFade provides true) { EmberSetupFrame(fp, emptyList(), 0, title, Modifier.weight(1f), text = text, picture = picture, panel = false, content = content, buttons = buttons) }
         if (LocalHintsShown.current) FireBottomBar(fp, setupHints(a, step))
     } else BoxWithConstraints(Modifier.fillMaxSize()) {
         // tick: Hearth may answer while the first step is on screen, and Match Hearth takes the step "Look" away
@@ -169,16 +172,26 @@ private fun Frame(
                 // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)
                 val scroll = rememberScrollState()
                 Column(
-                    Modifier.weight(1f, fill = false).then(if (full) Modifier.fireListFade(scroll) else Modifier).verticalScroll(scroll).padding(vertical = if (full) 0.dp else 6.dp),
+                    // 12 wider at each side, so the fade's layer doesn't cut the glow of a focused card
+                    Modifier.weight(1f, fill = false).widerBy(FireSpec.EDGE).fireListFade(scroll).verticalScroll(scroll).padding(horizontal = FireSpec.EDGE, vertical = if (full) 0.dp else 6.dp),
                     verticalArrangement = Arrangement.spacedBy(if (full) 0.dp else 8.dp),
                 ) {
-                    picture?.invoke(Modifier.width(300.dp))
-                    content()
+                    CompositionLocalProvider(LocalInFade provides true) {
+                        picture?.invoke(Modifier.width(300.dp))
+                        content()
+                    }
                 }
             },
             buttons = buttons,
         )
     }
+}
+
+/** Lays this out [by] wider at each side than its place, which stays as it is. */
+private fun Modifier.widerBy(by: Dp): Modifier = this.layout { part, limits ->
+    val e = by.roundToPx()
+    val p = part.measure(limits.copy(minWidth = limits.minWidth + 2 * e, maxWidth = if (limits.hasBoundedWidth) limits.maxWidth + 2 * e else limits.maxWidth))
+    layout(p.width - 2 * e, p.height) { p.place(-e, 0) }
 }
 
 /** Where a part opened from the settings belongs, for the header's line. */
@@ -354,7 +367,7 @@ private fun ThemeRow(chosen: Int, first: FocusRequester, onChoose: (Int) -> Unit
     val pill = RoundedCornerShape(50)
     Row(Modifier.fireGlass(fp, pill).padding(3.dp)) {
         listOf("Light", "Dark", "AMOLED").forEachIndexed { i, name ->
-            FocusBox({ onChoose(i) }, Modifier.height(40.dp), pill, focusRequester = if (i == chosen) first else null, plain = true, air = LIST_AIR) {
+            FocusBox({ onChoose(i) }, Modifier.height(40.dp), pill, focusRequester = if (i == chosen) first else null, plain = true) {
                 val on = LocalItemFocused.current
                 Box(
                     Modifier.fillMaxHeight().fireFocus(on, FireFocusKind.Dense, 20.dp, fp, LocalAnim.current)
@@ -520,6 +533,7 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
     }
     val lit = remember { Lit() }
     var cardH by remember { mutableStateOf(0) }
+    val list = rememberScrollState()
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
         // the kit's 400-wide card where there is room for it and the large picture under it (about 190 + 272 with the
@@ -533,9 +547,9 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
                 if (s >= 0.92f) Box(Modifier.size(780.dp * s, 296.dp * s).litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
                 else Row(Modifier.litItem(lit), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     HandheldPicture(page.lit, Modifier.weight(0.54f), pitch.value, page.caps)
-                    Column(Modifier.weight(0.46f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { Items(page.items) }
+                    Column(Modifier.weight(0.46f).fireListFade(list).verticalScroll(list).padding(vertical = 8.dp)) { Items(page.items) }
                 }
-            } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            } else Column(Modifier.weight(1f).fireListFade(list).verticalScroll(list)) {
                 Column(Modifier.litItem(lit).padding(12.dp)) {
                     HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
                     Spacer(Modifier.height(16.dp))
@@ -726,7 +740,7 @@ private fun tryLabel(a: SettingsActivity, allDone: Boolean): String =
 
 /**
  * A field with Ember open and four small tasks. Nothing typed here is kept. With the keyboard closed it is a step like the
- * others (the kit's panel, the words, the tasks as option cards, Back and Skip). While the keyboard is open the window
+ * others (the kit's panel, the words, the tasks as option cards, Back and Skip in the line of the hints). While the keyboard is open the window
  * gets shorter (adjustResize): then the panel, the sentence and the bar step aside, and a one-line title, the field with
  * Back and Skip beside it and the four tasks in one row stay above the keys. The field never changes its place in the
  * layout, so it keeps the focus (and the keyboard) when the rest changes around it.
@@ -767,9 +781,11 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         // the keyboard is open: too little room for the whole step (the G2 keeps 140 to 160 above Ember's keys)
         val typing = maxHeight < 360.dp
         val panel = !typing && !a.fromSettings && maxWidth >= FireSpec.NARROW
-        // On a handheld the whole step just fits: Back and Skip keep 16 above the bar (the guide: at least 12). The gaps
-        // tighten a little more where Android's status bar takes some of the height.
-        val roomy = maxHeight >= 500.dp
+        // held sideways Back and Skip stand in the line of the hints, as in every step, so there is room. Opened from the settings
+        // they stand under the step, which then just fits a handheld: they keep 16 above the bar (the guide: at least 12), and
+        // the gaps tighten a little more where Android's status bar takes some of the height.
+        val roomy = maxHeight >= 500.dp || panel
+        val scroll = rememberScrollState()
         val squeeze = if (roomy) 0f else ((467f - maxHeight.value) / 24f).coerceIn(0f, 1f)
         val buttons: @Composable RowScope.() -> Unit = {
             BackButton(a)
@@ -780,8 +796,8 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
             if (a.fromSettings && !typing) FireHeader(side = 28.dp) { EmberTitle(settingsPart(SetupStep.TRY), "Settings") { a.onBackPressedDispatcher.onBackPressed() } }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (panel) EmberSetupPanel(fp, steps, index)
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                CompositionLocalProvider(LocalInFade provides true) { Column(
+                    Modifier.weight(1f).fillMaxHeight().fireListFade(scroll).verticalScroll(scroll)
                         .padding(horizontal = if (typing) 20.dp else if (panel) 40.dp else 28.dp)
                         .padding(top = if (typing) 10.dp else (14f - 8f * squeeze).dp, bottom = if (typing) 10.dp else if (roomy) 14.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
@@ -808,10 +824,11 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                             row.forEach { i -> FireOptionCard(tasks[i].second, tasks[i].third, fp, false, Modifier.weight(1f).fillMaxHeight(), LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
                         }
                     }
-                    if (!typing) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
-                }
+                    if (!typing && !panel) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+                } }
             }
-            if (!typing && LocalHintsShown.current) FireBottomBar(fp, setupHints(a, SetupStep.TRY))
+            if (panel) EmberSetupBar(fp, if (LocalHintsShown.current) setupHints(a, SetupStep.TRY) else emptyList(), buttons)
+            else if (!typing && LocalHintsShown.current) FireBottomBar(fp, setupHints(a, SetupStep.TRY))
         }
     }
 }
@@ -843,7 +860,7 @@ private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: F
     val shape = RoundedCornerShape(12.dp)
     BasicTextField(
         text, onChange,
-        Modifier.reveal().fillMaxWidth().focusRequester(focusRequester).onFocusChanged { focused = it.isFocused }
+        Modifier.reveal(focusAir()).fillMaxWidth().focusRequester(focusRequester).onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { e ->
                 when (e.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {

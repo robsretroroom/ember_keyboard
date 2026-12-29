@@ -2,6 +2,8 @@
 
 package app.hearth.ember
 
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -149,8 +151,12 @@ fun Modifier.reveal(air: Dp = 14.dp, onFocus: () -> Unit = {}): Modifier = compo
 /** Which end of a settings list a row is: its first focus stop scrolls the list to the very top, its last to the very bottom (FireScrollEnds). */
 enum class ListEnd { None, First, Last }
 
-/** What stays free around the focused row of a list with soft ends. */
-val LIST_AIR = 26.dp
+/** Inside a list that fades out at its ends when it scrolls: what has the focus there keeps [FireSpec.LIST_AIR] free. The settings' pages have it through [LocalPageScroll]. */
+val LocalInFade = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** What stays free around something with the focus: clear of the soft ends where the list has them. */
+@Composable
+fun focusAir(): Dp = if (LocalInFade.current || LocalPageScroll.current != null) FireSpec.LIST_AIR else 14.dp
 
 /** The scroll of the settings page being shown, for [ListEnd]. */
 val LocalPageScroll = androidx.compose.runtime.staticCompositionLocalOf<ScrollState?> { null }
@@ -171,7 +177,7 @@ fun FocusBox(
     focusRequester: FocusRequester? = null,
     reveal: Boolean = true,
     /** How much of the list stays in view around it: in a list that fades out at its ends more than the fade is high (24), so none of it lies in the fade. */
-    air: Dp = if (LocalPageScroll.current != null) LIST_AIR else 14.dp,
+    air: Dp = focusAir(),
     onFocus: () -> Unit = {},
     plain: Boolean = false,
     kind: FireFocusKind = FireFocusKind.Dense,
@@ -238,7 +244,7 @@ fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focus
     FocusBox(
         // a button for a finger alone (the setup's Back: B does it on the controller) never takes the controller's focus
         onClick, Modifier.focusProperties { this.canFocus = canFocus }.alpha(if (enabled) 1f else 0.5f), RoundedCornerShape(50),
-        enabled = enabled, focusRequester = focusRequester, reveal = false, onFocus = onFocus, plain = true,
+        enabled = enabled, focusRequester = focusRequester, reveal = LocalInFade.current, onFocus = onFocus, plain = true,
         tapSound = if (back) FireSound.Back else FireSound.Select,
     ) {
         CountWhile(LocalBackButtons.current, back && LocalItemFocused.current)
@@ -304,8 +310,8 @@ fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = nu
 
 /** A row of plain information. It can still be focused, so the controller reaches every part of a list. */
 @Composable
-fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None) {
-    SettingRow(title, desc, {}, focusRequester, onFocus, end = end, acts = false) { }
+fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None, about: String? = null) {
+    SettingRow(title, desc, {}, focusRequester, onFocus, end = end, aboutText = about, acts = false) { }
 }
 
 /** A row with a choice of a few options; each option is its own focus stop, as before. The chosen one is lit; focus is Dense. */
@@ -387,7 +393,8 @@ private fun SettingsScreen(a: SettingsActivity) {
     BackHandler(enabled = a.detail) { a.parkFocus(); a.detail = false }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = if (maxWidth >= 600.dp) 28.dp else 16.dp
-        val wide = maxWidth >= 800.dp
+        // "About this setting" beside the list: the panel doesn't scroll, so it is only there where every text fits (a test checks them all)
+        val wide = maxWidth >= 800.dp && maxHeight >= 440.dp
         val fp = LocalFire.current
         val animate = LocalAnim.current
         val page = a.tab.coerceIn(0, settingsCards.lastIndex)
@@ -667,7 +674,7 @@ internal fun AccentCircles(chosen: Int, locked: Boolean, side: Dp, modifier: Mod
 private fun Swatch(i: Int, chosen: Boolean, locked: Boolean, onFocus: () -> Unit, onClick: () -> Unit) {
     val fp = LocalFire.current
     val round = RoundedCornerShape(50)
-    FocusBox({ if (!locked) onClick() }, Modifier.size(CIRCLE.dp), round, bg = Color.Transparent, reveal = true, air = LIST_AIR, onFocus = onFocus, radius = (CIRCLE / 2).dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
+    FocusBox({ if (!locked) onClick() }, Modifier.size(CIRCLE.dp), round, bg = Color.Transparent, reveal = true, air = FireSpec.LIST_AIR, onFocus = onFocus, radius = (CIRCLE / 2).dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
         val focused = LocalItemFocused.current
         DeadRow(locked)
         Box(
@@ -768,7 +775,7 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
     ActionRow("Show the tour", TOUR_LINE, first, end = ListEnd.First) { a.openFromSettings(SetupStep.TOUR_TYPE) }
     ActionRow("Run the setup again", "Your settings stay as they are") { a.runSetupAgain() }
     Group("About")
-    InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard")
+    InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", about = "Source: github.com/robsretroroom/ember_keyboard")
     val licences = remember { FocusRequester() }
     ActionRow("Licences", "The full licence text and notices", licences) { a.licences = true }
     // when the pop-up closes, the focus goes back to its row
@@ -779,7 +786,7 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
     }
     InfoRow(
         "Private by design",
-        "Ember has no internet access and keeps nothing you type. Clipboard history, if you turn it on, stays in memory for an hour. Recent emoji are kept on this device, never text.",
+        "No internet access, and nothing you type is kept. Clipboard history, if you turn it on, stays in memory for an hour. Recent emoji stay on this device.",
     )
     Group("Android")
     ActionRow("Android keyboard list", "Turn keyboards on or off", end = ListEnd.Last) { a.openKeyboardSettings() }
@@ -796,14 +803,23 @@ private fun ControllerList(a: SettingsActivity) {
     val now = a.prefs.controllerMode
     val cancel = FireControllerMode.entries.size
     androidx.activity.compose.BackHandler { a.closeControllerList(cancel) }
+    val scroll = rememberScrollState()
+    val air = with(LocalDensity.current) { FireSpec.LIST_AIR.toPx() }
+    // on a flat screen the list scrolls: the choice with the focus stands clear of the soft edges, or in the middle
+    var row by remember { mutableStateOf(0) }
+    LaunchedEffect(a.controllerList, row, scroll.viewportSize) {
+        if (a.controllerList !in 0 until cancel || row == 0 || scroll.viewportSize == 0) return@LaunchedEffect
+        val by = fireAirScroll(a.controllerList * row - scroll.value.toFloat(), row.toFloat(), scroll.viewportSize.toFloat(), air)
+        if (anim) scroll.animateScrollBy(by) else scroll.scrollBy(by)
+    }
     Box(Modifier.fillMaxSize()) {
         // the dimmed layer keeps touches away from the settings behind it
         FireScrim(fp, Modifier.pointerInput(Unit) { detectTapGestures { } })
         FireDialogCard(
             "Controller", fp, Modifier.align(Alignment.Center).padding(bottom = if (LocalHintsShown.current) FireSpec.BAR else 0.dp),
             content = {
-                FireControllerMode.entries.forEachIndexed { i, mode ->
-                    FireSettingRow(
+                Column(Modifier.weight(1f, fill = false).fireListFade(scroll).verticalScroll(scroll)) { FireControllerMode.entries.forEachIndexed { i, mode ->
+                    Box(Modifier.onSizeChanged { row = it.height }) { FireSettingRow(
                         mode.name, fp, a.controllerList == i, ember = mode == now, animate = anim,
                         sub = when (mode) {
                             FireControllerMode.Auto -> "Button hints while a controller is in use"
@@ -811,11 +827,11 @@ private fun ControllerList(a: SettingsActivity) {
                             FireControllerMode.Off -> "Touch buttons on a narrow screen"
                         },
                         onTap = { a.tapSound(FireSound.Select); a.closeControllerList(i) },
-                    )
-                }
+                    ) }
+                } }
             },
         ) {
-            FireButton("Cancel", fp, a.controllerList == cancel, animate = anim, height = 42.dp, onTap = { a.tapSound(FireSound.Back); a.closeControllerList(cancel) })
+            FireButton("Cancel", fp, a.controllerList == cancel, Modifier.semantics(mergeDescendants = true) { }, animate = anim, height = 42.dp, onTap = { a.tapSound(FireSound.Back); a.closeControllerList(cancel) })
         }
     }
 }
