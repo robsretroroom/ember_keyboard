@@ -149,6 +149,9 @@ fun Modifier.reveal(air: Dp = 14.dp, onFocus: () -> Unit = {}): Modifier = compo
 /** Which end of a settings list a row is: its first focus stop scrolls the list to the very top, its last to the very bottom (FireScrollEnds). */
 enum class ListEnd { None, First, Last }
 
+/** What stays free around the focused row of a list with soft ends. */
+val LIST_AIR = 26.dp
+
 /** The scroll of the settings page being shown, for [ListEnd]. */
 val LocalPageScroll = androidx.compose.runtime.staticCompositionLocalOf<ScrollState?> { null }
 
@@ -167,8 +170,8 @@ fun FocusBox(
     enabled: Boolean = true,
     focusRequester: FocusRequester? = null,
     reveal: Boolean = true,
-    /** How much of the list stays in view around it. */
-    air: Dp = 14.dp,
+    /** How much of the list stays in view around it: in a list that fades out at its ends more than the fade is high (24), so none of it lies in the fade. */
+    air: Dp = if (LocalPageScroll.current != null) LIST_AIR else 14.dp,
     onFocus: () -> Unit = {},
     plain: Boolean = false,
     kind: FireFocusKind = FireFocusKind.Dense,
@@ -664,7 +667,7 @@ internal fun AccentCircles(chosen: Int, locked: Boolean, side: Dp, modifier: Mod
 private fun Swatch(i: Int, chosen: Boolean, locked: Boolean, onFocus: () -> Unit, onClick: () -> Unit) {
     val fp = LocalFire.current
     val round = RoundedCornerShape(50)
-    FocusBox({ if (!locked) onClick() }, Modifier.size(CIRCLE.dp), round, bg = Color.Transparent, reveal = true, air = 26.dp /* clear of the list's soft ends, so the ring is whole */, onFocus = onFocus, radius = (CIRCLE / 2).dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
+    FocusBox({ if (!locked) onClick() }, Modifier.size(CIRCLE.dp), round, bg = Color.Transparent, reveal = true, air = LIST_AIR, onFocus = onFocus, radius = (CIRCLE / 2).dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
         val focused = LocalItemFocused.current
         DeadRow(locked)
         Box(

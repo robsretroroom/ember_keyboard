@@ -242,7 +242,7 @@ private fun Welcome(a: SettingsActivity) {
     // on a narrow screen without a controller there is no button to ask for: the ordinary first step
     if (a.tick.let { a.confirmKnown } || !LocalHintsShown.current) Frame(
         a, SetupStep.WELCOME, "Type anywhere with your controller",
-        "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try. Ember has no internet access, so nothing you type can leave your device.",
+        (if ("Look" in a.stepNames) "Setup has four short parts: turn Ember on, pick your keys, choose a look, then a tour and a try." else "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try.") + " Ember has no internet access, so nothing you type can leave your device.",
     ) { Pill("Next", primary = true, focusRequester = first) { a.next() } }
     // Ember doesn't know yet which button confirms: the press that starts the setup tells it (SettingsActivity.startWith).
     // Next is there for touch alone; the controller's A and B are the answer here, so it takes no focus.
@@ -354,7 +354,7 @@ private fun ThemeRow(chosen: Int, first: FocusRequester, onChoose: (Int) -> Unit
     val pill = RoundedCornerShape(50)
     Row(Modifier.fireGlass(fp, pill).padding(3.dp)) {
         listOf("Light", "Dark", "AMOLED").forEachIndexed { i, name ->
-            FocusBox({ onChoose(i) }, Modifier.height(40.dp), pill, focusRequester = if (i == chosen) first else null, plain = true) {
+            FocusBox({ onChoose(i) }, Modifier.height(40.dp), pill, focusRequester = if (i == chosen) first else null, plain = true, air = LIST_AIR) {
                 val on = LocalItemFocused.current
                 Box(
                     Modifier.fillMaxHeight().fireFocus(on, FireFocusKind.Dense, 20.dp, fp, LocalAnim.current)

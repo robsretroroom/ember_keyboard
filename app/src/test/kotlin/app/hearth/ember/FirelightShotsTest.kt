@@ -507,6 +507,24 @@ class FirelightShotsTest {
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetLookPopups() = realEmber("real_set_look_popups_handheld", press = List(9) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3))
 
+    // a row in the middle of a list that goes on: clear of the soft end below (above, going down) and above (here, going up again)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookGoingUp() = realEmber("real_set_look_going_up_handheld", press = List(12) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) } + List(5) { key(android.view.KeyEvent.KEYCODE_DPAD_UP) }, state = page(3))
+
+    // the first step's words with the step "Look": the narrowest phones, and the G2 with Hearth's button layout (it needs no question)
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun phoneWelcome360() = phone("360_setup_welcome", setupDone = false) { putInt("step", app.hearth.ember.SetupStep.WELCOME.ordinal) }
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun phoneWelcome320() = phone("320_setup_welcome", setupDone = false) { putInt("step", app.hearth.ember.SetupStep.WELCOME.ordinal) }
+    private fun knownWelcome(name: String, match: Boolean) = withHearth {
+        realEmber(name, prefs = { followHearth(it); it.matchHearth = match; it.setupDone = false }) { putInt("step", app.hearth.ember.SetupStep.WELCOME.ordinal) }
+    }
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun realSetupWelcomeKnown() = knownWelcome("real_setup_welcome_known_handheld", false)
+    // Match Hearth is on: no "Look", and the words name three parts
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun realSetupWelcomeMatched() = knownWelcome("real_setup_welcome_matched_handheld", true)
+
     // a letter typed: "Next" in place of "Skip"; a letter from a keyboard is no controller, so the tasks stay away
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneSetupTryTyped() = realEmber("phone_setup_try_typed", prefs = { it.setupDone = false }, press = listOf(key(android.view.KeyEvent.KEYCODE_H)), touch = true) {
