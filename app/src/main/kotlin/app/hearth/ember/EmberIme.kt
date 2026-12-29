@@ -209,7 +209,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
      */
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
-        if (!isInputViewShown || view?.isShown != true) return
+        if (!isInputViewShown) return
         outInsets.contentTopInsets += kb.strip
         outInsets.visibleTopInsets += kb.strip
         outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE

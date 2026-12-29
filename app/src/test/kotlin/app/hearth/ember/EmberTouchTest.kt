@@ -273,15 +273,16 @@ class EmberTouchTest {
     /** What Android is told: the keyboard, for the app's place and for touches, starts under the strip. */
     @Test fun androidHearsThatTheKeyboardStartsUnderTheStrip() {
         val ime = Robolectric.buildService(EmberIme::class.java).create().get()
-        fun field(name: String) = EmberIme::class.java.getDeclaredField(name).apply { isAccessible = true }
+        val kb = EmberIme::class.java.getDeclaredField("kb").apply { isAccessible = true }.get(ime) as Kb
         fun insets() = android.inputmethodservice.InputMethodService.Insets().also { ime.onComputeInsets(it) }
-        val kb = field("kb").get(ime) as Kb
-        ime.showWindow(true)
-        ime.updateInputViewShown()
-        val view = ime.onCreateInputView().also { ime.setInputView(it) }
+        // hidden: nothing is added
+        kb.strip = 73
+        val hidden = insets()
+        kb.strip = 0
+        assertEquals(insets().contentTopInsets, hidden.contentTopInsets)
+        // on the screen, without Android's window around it
         android.inputmethodservice.InputMethodService::class.java.getDeclaredField("mDecorViewVisible").apply { isAccessible = true }.setBoolean(ime, true)
         assertTrue(ime.isInputViewShown)
-        org.junit.Assume.assumeTrue("the test has a window for the keyboard", view.isShown)
         kb.strip = 0
         val plain = insets()
         kb.strip = 73
