@@ -110,7 +110,7 @@ class Kit37Test {
     private fun Library(app: FireApp, pal: FirePal, tabs: List<String>, on: Int, back: Boolean, right: @Composable () -> Unit = {}, own: @Composable () -> Unit, list: List<FireHint>) = Column(Modifier.fillMaxSize()) {
         FireHeader(side = 16.dp, right = { right(); FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) }) {
             if (back) FireIconButton(FireIcons.back, "Back", pal, false) else FireMark(app, pal, 30.dp, label = null)
-            FireTabs(tabs.map { FireTab(it, it) }, on, pal, focused = false, animate = false)
+            FireTabs(tabs.map { FireTab(it) }, on, pal, focused = false, animate = false)
         }
         Column(Modifier.weight(1f).clipFade().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(24.dp)) {
             repeat(2) { r -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { repeat(4) { c -> val n = r * 4 + c; FireCover(names[n], pal, n == 0, Modifier.weight(1f).aspectRatio(0.72f), animate = false, showTitle = n == 0) { Art(n, Modifier.fillMaxSize()) } } } }
