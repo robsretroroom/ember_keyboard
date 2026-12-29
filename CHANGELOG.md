@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0-rc11
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- Key popups: the letter under your finger stands larger above its key
+- The setup has a new step to choose theme and accent colour
+- The accent colours are larger, and their heading names the one you are on
+
+More changes:
+
+- Key popups never show in password and PIN fields. A switch under Look and sound turns them off.
+- The new step is left out while Match Hearth is on, because the look then comes from Hearth.
+- On a phone without a controller, "Try it yourself" no longer asks for buttons. Type something, and "Next" is there.
+- On a 4:3 screen the setup uses the whole width.
+- In the settings, the row you are on no longer fades at the edge of the list.
+- The shared design is at https://github.com/robsretroroom/firelight_kit/tree/d288ad8. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc10
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
