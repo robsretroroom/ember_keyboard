@@ -41,6 +41,15 @@ class EmberTouchTest {
     @get:Rule(order = 1)
     val rule = createComposeRule()
 
+    /** Nobody has asked for Hearth yet. HearthTheme lives as long as the whole run, so an earlier test's answer ("not there") could still count, or come in between. */
+    @org.junit.Before fun forgetHearth() {
+        fun field(name: String) = HearthTheme.javaClass.getDeclaredField(name).apply { isAccessible = true }
+        (field("io").get(HearthTheme) as java.util.concurrent.ExecutorService).submit { }.get()
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        field("status").set(HearthTheme, HearthTheme.Status.UNKNOWN)
+        for (name in listOf("installed", "running", "again")) field(name).setBoolean(HearthTheme, false)
+    }
+
     private fun edit(vararg c: String) = Kb().apply { narrow = true; layer = Layer.EDIT; clips = c.toList() }
 
     @Test fun theXRemovesAndNeverPastes() {
