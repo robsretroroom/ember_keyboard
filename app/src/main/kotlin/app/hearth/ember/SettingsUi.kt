@@ -2,6 +2,10 @@
 
 package app.hearth.ember
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -537,7 +541,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester) {
         a.refresh()
     }
     val accent = if (!locked || hearth == null) pr.accent else accentNames.indexOfFirst { it.equals(hearth.accentName, ignoreCase = true) }
-    AccentRow(accent, accentNames.getOrElse(accent) { "" }, locked) {
+    AccentRow(accent, locked) {
         pr.accent = it
         pr.matchHearth = false
         a.refresh()
@@ -546,6 +550,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester) {
     Choices(listOf("Small" to null, "Medium" to "The default", "Large" to null), pr.keySize) { pr.keySize = it; a.refresh() }
     Group("Keys")
     ToggleRow("Show button hints", "The bar under the keys", pr.showHints) { pr.showHints = it; a.refresh() }
+    ToggleRow("Key popups", "The letter under your finger, larger above its key", pr.keyPopups) { pr.keyPopups = it; a.refresh() }
     Group("Sound and feel")
     ToggleRow("Vibration", "On each key", pr.haptics) { pr.haptics = it; a.refresh() }
     ToggleRow("Key click sound", "The typing sounds of the keys", pr.clickSound) { pr.clickSound = it; a.refresh() }
@@ -596,41 +601,79 @@ private const val SET_BY_HEARTH = "Set in Hearth"
 private const val TOUR_LINE = "The buttons and the edit tools, with a field to try them"
 
 /**
- * The accent as Hearth's Look and sound has it: a heading with the colour's name, then the round swatches, the chosen one
- * ringed; each swatch is its own focus stop. [locked] (set in Hearth): a lock beside the heading, the swatches faded as the kit's
- * locked rows, still focus stops, A does nothing.
+ * What stands over the accent colours: the name of the one with the focus ([focused], -1 for none), else of the chosen one.
+ * While Hearth sets the colour ([locked]) it says that instead, whichever has the focus.
+ */
+internal fun accentHeading(focused: Int, chosen: Int, locked: Boolean): String {
+    val name = accentNames.getOrNull(if (focused >= 0) focused else chosen)
+    val says = if (locked) SET_BY_HEARTH else if (name == "Flare") "Flare, with grey surfaces" else name
+    return "Accent colour" + (says?.let { "  \u00B7  $it" } ?: "")
+}
+
+/**
+ * The accent in the settings: the heading, then the colours, each its own focus stop. [locked] (set in Hearth): a lock
+ * beside the heading, the colours faded as the kit's locked rows, still focus stops, A does nothing.
  */
 @Composable
-private fun AccentRow(selected: Int, name: String, locked: Boolean, onSelect: (Int) -> Unit) {
+private fun AccentRow(chosen: Int, locked: Boolean, onSelect: (Int) -> Unit) {
+    var focused by remember { mutableIntStateOf(-1) }
+    Group(accentHeading(focused, chosen, locked), lock = locked)
+    AccentCircles(chosen, locked, side = 12.dp, Modifier.padding(bottom = 6.dp), onFocus = { focused = it }, onSelect = onSelect)
+}
+
+/** How the twelve colours stand: how many beside each other, the gap between all of them, and what is free at each side. */
+internal data class CirclePlace(val columns: Int, val gap: Float, val side: Float)
+
+/** A colour with the room for its focus ring: 38 and 7 around it. */
+internal const val CIRCLE = 52f
+
+/**
+ * Two rows of six with a gap of 8; where the screen is too narrow the [side]s go first as far as needed and the gap down to 0. Where
+ * not even that fits, three rows of four.
+ */
+internal fun circlePlace(width: Float, side: Float): CirclePlace {
+    fun row(n: Int, gap: Float) = n * CIRCLE + (n - 1) * gap
+    // half a unit less can be the screen's rounding
+    if (width < row(6, 0f) - 0.5f) return CirclePlace(4, 8f, side.coerceAtMost((width - row(4, 8f)) / 2f).coerceAtLeast(0f))
+    val at = side.coerceAtMost((width - row(6, 0f)) / 2f).coerceAtLeast(0f)
+    return CirclePlace(6, ((width - 2 * at - row(6, 0f)) / 5f).coerceIn(0f, 8f), at)
+}
+
+/** The accent colours as round buttons, the same in the settings and the setup; the chosen one has the check mark. [onFocus]: which has the focus, -1 for none. */
+@Composable
+internal fun AccentCircles(chosen: Int, locked: Boolean, side: Dp, modifier: Modifier = Modifier, onFocus: (Int) -> Unit, onSelect: (Int) -> Unit) {
     val about = LocalAbout.current
     val text = if (locked) "Set in Hearth: Match Hearth is on, so Ember takes Hearth\u2019s accent. Turn Match Hearth off under Hearth to choose here."
     else "Tints the glow of the focused item, the embers and the main buttons. The whole look follows it."
-    Group(if (locked) "Accent colour \u00B7 $SET_BY_HEARTH" else "Accent colour \u00B7 $name", lock = locked)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp)) {
-        // twelve colours in one row (12 x 34 and 11 gaps of 3), or in two rows of six where the screen is too narrow
-        val perRow = if (maxWidth >= 441.dp) accentColors.size else 6
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            accentColors.indices.chunked(perRow).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    row.forEach { i -> Swatch(accentColors[i], i == selected, locked, { about?.invoke("Accent colour", text) }) { onSelect(i) } }
+    BoxWithConstraints(modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) onFocus(-1) }) {
+        val place = circlePlace(maxWidth.value, side.value)
+        Column(Modifier.padding(horizontal = place.side.dp), verticalArrangement = Arrangement.spacedBy(place.gap.dp)) {
+            accentColors.indices.chunked(place.columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(place.gap.dp)) {
+                    row.forEach { i -> Swatch(i, i == chosen, locked, { about?.invoke("Accent colour", text); onFocus(i) }) { onSelect(i) } }
                 }
             }
         }
     }
 }
 
-/** One accent colour, as the kit's swatches: round, the chosen one ringed. Each is its own focus stop, with Dense focus; [locked] fades it while it has no focus, and A does nothing. */
+/** One accent colour, as in the other apps: 38 with 7 around it for the kit's Dense focus. [locked] fades it while it has no focus, and A does nothing. */
 @Composable
-private fun Swatch(c: Color, selected: Boolean, locked: Boolean, onFocus: () -> Unit, onClick: () -> Unit) {
+private fun Swatch(i: Int, chosen: Boolean, locked: Boolean, onFocus: () -> Unit, onClick: () -> Unit) {
     val fp = LocalFire.current
-    FocusBox({ if (!locked) onClick() }, Modifier.size(34.dp), RoundedCornerShape(50), bg = Color.Transparent, reveal = true, onFocus = onFocus, radius = 17.dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
+    val round = RoundedCornerShape(50)
+    FocusBox({ if (!locked) onClick() }, Modifier.size(CIRCLE.dp), round, bg = Color.Transparent, reveal = true, onFocus = onFocus, radius = (CIRCLE / 2).dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
         val focused = LocalItemFocused.current
         DeadRow(locked)
-        Box(Modifier.fillMaxSize().fireFocus(focused, FireFocusKind.Dense, 17.dp, fp, LocalAnim.current), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize().fireFocus(focused, FireFocusKind.Dense, (CIRCLE / 2).dp, fp, LocalAnim.current).fireFocusFill(focused, fp, round, LocalAnim.current),
+            contentAlignment = Alignment.Center,
+        ) {
             Box(
-                Modifier.alpha(if (locked && !focused) FireSpec.LOCKED_ALPHA else 1f).size(if (selected) 26.dp else 22.dp).clip(RoundedCornerShape(50)).background(c)
-                    .then(if (selected) Modifier.border(2.dp, fp.text, RoundedCornerShape(50)) else Modifier),
-            )
+                Modifier.alpha(if (locked && !focused) FireSpec.LOCKED_ALPHA else 1f).size(38.dp).clip(round).background(accentColors[i])
+                    .semantics { contentDescription = accentNames[i]; selected = chosen },
+                contentAlignment = Alignment.Center,
+            ) { if (chosen) FireIcon(FireIcons.check, fp.onAccent, size = 20.dp, stroke = 3f) }
         }
     }
 }

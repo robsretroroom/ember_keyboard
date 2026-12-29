@@ -33,6 +33,8 @@ The emoji come in Unicode's groups, with the ones you used last first. L2 and R2
 
 With Clipboard history on (Settings › Typing, off at first), the last three things you copy stand beside the edit tools: move right to reach them, A pastes one, X removes it, B goes back to the tools.
 
+With a finger, the letter you touch stands larger above its key until you lift it, except in password fields. Key popups (Settings › Look and sound) turns that off.
+
 ## Sounds
 
 Two switches under Settings › Look and sound:

@@ -13,7 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -157,7 +159,7 @@ class FirelightShotsTest {
     /**
      * The real app, started as on a device with no data of its own yet, and drawn as it is. As screens move to Firelight,
      * these pictures show the real thing next to the boards. A screen that needs saved data or a device feature may draw
-     * its first-run or empty state, or fail here: the picture step never stops the build.
+     * its first-run or empty state. A test that fails here fails the job.
      */
     private fun real(name: String, activity: Class<out android.app.Activity>) {
         val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
@@ -465,4 +467,80 @@ class FirelightShotsTest {
     }
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneSetupTry() = phoneStep("setup_try", app.hearth.ember.SetupStep.TRY)
+
+    // ---- 0.3.0-rc11: the step "Look", the circles on narrow screens, Try it without buttons, the key popups
+
+    private fun look(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<Int> = emptyList(), touch: Boolean = false) =
+        realEmber(name, prefs = { it.setupDone = false; prefs(it) }, press = press.map { key(it) }, touch = touch) {
+            putInt("step", app.hearth.ember.SetupStep.LOOK.ordinal); putIntArray("trail", intArrayOf(0))
+        }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetupLookHandheld() = look("real_setup_look_handheld")
+    // Android's status bar takes 24; the focus on Blue, Amber chosen
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun realSetupLookFocusHandheld() = look("real_setup_look_focus_handheld", press = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun flareSetupLook() = look("flare_dark_setup_look", { it.accent = flare })
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun squareSetupLook() = look("square_setup_look")
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetupLook() = look("phone_setup_look", touch = true)
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun phoneSetupLook360() = look("phone_360_setup_look", touch = true)
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun phoneSetupLook320() = look("phone_320_setup_look", touch = true)
+    // the settings' circles, with the first colour focused, so its ring at the edge is seen
+    private fun circles(name: String) = realEmber(name, press = List(3) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookCircles() = circles("real_set_look_circles_handheld")
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun squareSetLookCircles() = circles("square_set_look_circles")
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetLookCircles() = circles("phone_set_look_circles")
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun phoneSetLookCircles360() = circles("phone_360_set_look_circles")
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun phoneSetLookCircles320() = circles("phone_320_set_look_circles")
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookCirclesLocked() = withHearth { realEmber("real_set_look_circles_locked_handheld", followHearth, press = List(4) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3)) }
+    // "Key popups" under "Show button hints"
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookPopups() = realEmber("real_set_look_popups_handheld", press = List(9) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3))
+
+    // a letter typed: "Next" in place of "Skip"; a letter from a keyboard is no controller, so the tasks stay away
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneSetupTryTyped() = realEmber("phone_setup_try_typed", prefs = { it.setupDone = false }, press = listOf(key(android.view.KeyEvent.KEYCODE_H)), touch = true) {
+        putInt("step", app.hearth.ember.SetupStep.TRY.ordinal); putIntArray("trail", intArrayOf(0))
+    }
+
+    /** A finger on the key [name], over an app with a field right above the keyboard. */
+    private fun popup(shot: String, name: String, state: app.hearth.ember.Kb.() -> Unit = {}) {
+        val kb = app.hearth.ember.Kb().apply { popups = true; row = -1; state() }
+        rule.setContent {
+            EmberFireType {
+                Box(Modifier.fillMaxSize().background(Color(0xFFE8E6E1)), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(name).performTouchInput { down(center) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screens/$shot.png")
+    }
+    private val upright: app.hearth.ember.Kb.() -> Unit = { narrow = true; touch = true }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phonePopup() = popup("phone_popup", "g", upright)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phonePopupTop() = popup("phone_popup_top", "5", upright)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phonePopupEdge() = popup("phone_popup_edge", "p", upright)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phonePopupPassword() = popup("phone_popup_password", "g") { upright(); password = true }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun popupHandheld() = popup("popup_handheld", "5")
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun popupLargeHandheld() = popup("popup_large_handheld", "1") { keySize = 2 }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun popupNumbersHandheld() = popup("popup_numbers_handheld", "2") { layer = app.hearth.ember.Layer.NUMBERS }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun popupLightHandheld() = popup("popup_light_handheld", "g") { look = app.hearth.ember.Look(app.hearth.ember.palette(app.hearth.ember.ThemeMode.LIGHT, 0), confirmRight = false, lettersSwapped = false) }
 }

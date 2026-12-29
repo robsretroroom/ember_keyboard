@@ -53,6 +53,8 @@ class Prefs(ctx: Context) {
     /** Clipboard history beside the edit tools: off at first. What is copied stays in memory only, for an hour. */
     var clipHistory by bool("clipHistory", false)
     var showHints by bool("showHints", true)
+    /** "Key popups": the letter under a finger stands larger above its key. */
+    var keyPopups by bool("keyPopups", true)
 
     // Typing
     var autoCaps by bool("autoCaps", true)

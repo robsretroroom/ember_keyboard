@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.abs
 
+/** A key under a finger: its letter, and where the key lies in the keyboard's view, in pixels. */
+data class Press(val label: String, val key: androidx.compose.ui.geometry.Rect)
+
 /** What a key does. */
 sealed interface Act {
     data class Text(val s: String) : Act
@@ -51,6 +54,9 @@ data class K(
     val style: KStyle = KStyle.Normal,
     val description: String = label,
 )
+
+/** A key with a popup under a finger: one that types a single letter, digit or symbol. */
+val K.hasPopup: Boolean get() = act is Act.Text && act.s.codePointCount(0, act.s.length) == 1
 
 enum class Layer { LETTERS, SYMBOLS, EDIT, NUMBERS, EMOJI }
 enum class ShiftState { OFF, AUTO, ONCE, LOCK }
@@ -111,6 +117,14 @@ class Kb {
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = false))
     var keySize by mutableIntStateOf(1)
     var showHints by mutableStateOf(true)
+    /** "Key popups" is on: the keyboard tells which letter a finger is on. */
+    var popups by mutableStateOf(false)
+    /** The keys under a finger that have a popup. */
+    val pressed = androidx.compose.runtime.mutableStateListOf<Press>()
+    /** Whether popups may show in this field: never where a password or a PIN is typed. Without them there is no room kept above the keys. */
+    val popupsHere: Boolean get() = popups && !password
+    /** The clear strip above the keyboard, in pixels, that a popup of the top row reaches into; it belongs to the app behind. */
+    var strip = 0
     /** The screen is narrow (a phone held upright): the clipboard's entries stand in a row above the edit tools, and long labels are icons. */
     var narrow by mutableStateOf(false)
     /** Narrow and without a controller: the slim row with touch buttons in place of the hints. Decided when the keyboard opens. */

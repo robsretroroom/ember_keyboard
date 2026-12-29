@@ -25,7 +25,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** What a finger does where the hints are hidden: the clipboard's X, closing the accents, and the setup without a controller. */
+/** What a finger does: the key popups, the clipboard's X, closing the accents, and the setup without a controller. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-port-mdpi")
@@ -103,6 +103,8 @@ class EmberTouchTest {
         assertEquals(SetupStep.LAYOUT, a.step)
         assertEquals(0 to 1, a.pageOf(SetupStep.LAYOUT))
         a.next()
+        assertEquals(SetupStep.LOOK, a.step)
+        a.next()
         assertEquals(SetupStep.TOUR_TYPE, a.step)
     }
 
@@ -177,5 +179,160 @@ class EmberTouchTest {
         a.next()
         assertNull(a.step)
         assertTrue(!a.isFinishing)
+    }
+
+    // ---- the key popups
+
+    private fun keys(kb: Kb, typed: MutableList<String> = mutableListOf()): Kb {
+        rule.setContent {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                KeyboardView(kb, onKey = { r, c -> typed += kb.rows()[r][c].label }, onHint = {}, onHold = { r, c -> kb.row = r; kb.col = c; kb.accents = accentsOf(kb.rows()[r][c].label) })
+            }
+        }
+        rule.waitForIdle()
+        return kb
+    }
+    private fun down(name: String) = rule.onNodeWithContentDescription(name).performTouchInput { down(center) }.also { rule.waitForIdle() }
+    private fun up(name: String) = rule.onNodeWithContentDescription(name).performTouchInput { up() }.also { rule.waitForIdle() }
+    private fun shown(kb: Kb) = if (kb.popupsHere && kb.accents == null) kb.pressed.map { it.label } else emptyList()
+
+    @Test fun aLetterShowsUntilTheFingerLiftsAndIsTypedOnce() {
+        val typed = mutableListOf<String>()
+        val kb = keys(Kb().apply { popups = true }, typed)
+        down("g")
+        assertEquals(listOf("g"), shown(kb))
+        assertEquals(emptyList<String>(), typed)
+        up("g")
+        assertEquals(emptyList<String>(), shown(kb))
+        assertEquals(listOf("g"), typed)
+        // slid off: it goes, and nothing is typed, as before
+        down("h")
+        rule.onNodeWithContentDescription("h").performTouchInput { moveTo(center.copy(y = center.y + 400f)); up() }
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), shown(kb))
+        assertEquals(listOf("g"), typed)
+    }
+
+    @Test fun onlyLettersDigitsAndSymbolsHaveAPopup() {
+        val kb = keys(Kb().apply { popups = true; webField = true })
+        for (name in listOf("Shift", "Space", "Delete")) { down(name); assertEquals(name, emptyList<String>(), shown(kb)); up(name) }
+        fun have(l: Layer) = Kb().apply { layer = l; webField = true }.rows().flatten().filter { it.hasPopup }.map { it.label }
+        assertTrue(have(Layer.LETTERS).containsAll("1234567890qwertyuiopasdfghjklzxcvbnm".map { it.toString() }))
+        assertTrue(".com" !in have(Layer.LETTERS) + have(Layer.SYMBOLS))
+        assertTrue(have(Layer.NUMBERS).containsAll("1234567890".map { it.toString() }))
+        assertEquals(emptyList<String>(), have(Layer.EDIT))
+    }
+
+    @Test fun theAccentsOfAHeldLetterTakeItsPopupAway() {
+        val kb = keys(Kb().apply { popups = true })
+        down("a")
+        assertEquals(listOf("a"), shown(kb))
+        rule.mainClock.advanceTimeBy(1000)
+        rule.waitForIdle()
+        assertTrue(kb.accents != null)
+        assertEquals(emptyList<String>(), shown(kb))
+    }
+
+    @Test fun aPasswordFieldAndTheSwitchLeaveNoPopupAndNoStrip() {
+        val kb = keys(Kb().apply { popups = true })
+        assertTrue(kb.strip > 0)
+        kb.password = true
+        rule.waitForIdle()
+        assertEquals(0, kb.strip)
+        down("g"); assertEquals(emptyList<Press>(), kb.pressed.toList()); up("g")
+        kb.password = false
+        rule.waitForIdle()
+        assertTrue(kb.strip > 0)
+        kb.popups = false
+        rule.waitForIdle()
+        assertEquals(0, kb.strip)
+        down("g"); assertEquals(emptyList<Press>(), kb.pressed.toList()); up("g")
+    }
+
+    /** The keys stay where they are with and without the strip: it only lies above them. */
+    @Test fun theStripNeverMovesTheKeys() {
+        val kb = keys(Kb().apply { popups = true })
+        fun place() = rule.onNodeWithContentDescription("g").fetchSemanticsNode().boundsInRoot
+        val with = place()
+        kb.password = true
+        rule.waitForIdle()
+        assertEquals(with, place())
+    }
+
+    // a screen with hardly any room above the keys: the strip gets what is left, the keys keep their height
+    @Config(qualifiers = "w640dp-h330dp-land-mdpi")
+    @Test fun theStripTakesNothingFromTheKeys() {
+        val kb = keys(Kb().apply { popups = true })
+        val high = rule.onNodeWithContentDescription("g").fetchSemanticsNode().boundsInRoot
+        assertTrue("strip ${kb.strip}", kb.strip in 0..40)
+        kb.popups = false
+        rule.waitForIdle()
+        assertEquals(high, rule.onNodeWithContentDescription("g").fetchSemanticsNode().boundsInRoot)
+    }
+
+    /** What Android is told: the keyboard, for the app's place and for touches, starts under the strip. */
+    @Test fun androidHearsThatTheKeyboardStartsUnderTheStrip() {
+        val ime = Robolectric.buildService(EmberIme::class.java).create().get()
+        fun field(name: String) = EmberIme::class.java.getDeclaredField(name).apply { isAccessible = true }
+        fun insets() = android.inputmethodservice.InputMethodService.Insets().also { ime.onComputeInsets(it) }
+        val kb = field("kb").get(ime) as Kb
+        ime.showWindow(true)
+        ime.updateInputViewShown()
+        val view = ime.onCreateInputView().also { ime.setInputView(it) }
+        android.inputmethodservice.InputMethodService::class.java.getDeclaredField("mDecorViewVisible").apply { isAccessible = true }.setBoolean(ime, true)
+        assertTrue(ime.isInputViewShown)
+        org.junit.Assume.assumeTrue("the test has a window for the keyboard", view.isShown)
+        kb.strip = 0
+        val plain = insets()
+        kb.strip = 73
+        val strip = insets()
+        assertEquals(plain.contentTopInsets + 73, strip.contentTopInsets)
+        assertEquals(plain.visibleTopInsets + 73, strip.visibleTopInsets)
+        assertEquals(android.inputmethodservice.InputMethodService.Insets.TOUCHABLE_INSETS_VISIBLE, strip.touchableInsets)
+    }
+
+    // ---- the accent colours and the step "Look"
+
+    @Test fun theHeadingNamesTheColourWithTheFocus() {
+        val flare = accentNames.indexOf("Flare")
+        assertEquals("Accent colour  \u00B7  Amber", accentHeading(-1, 0, false))
+        assertEquals("Accent colour  \u00B7  Blue", accentHeading(2, 0, false))
+        assertEquals("Accent colour  \u00B7  Flare, with grey surfaces", accentHeading(flare, 0, false))
+        assertEquals("Accent colour  \u00B7  Flare, with grey surfaces", accentHeading(-1, flare, false))
+        assertEquals("Accent colour  \u00B7  Set in Hearth", accentHeading(2, 0, true))
+    }
+
+    @Test fun theCirclesMoveCloserThenStandInThreeRows() {
+        // the G2, then the setup (24 at each side) and the settings (12 of their own at each side) on phones
+        assertEquals(CirclePlace(6, 8f, 12f), circlePlace(476f, 12f))
+        assertEquals(CirclePlace(6, 6f, 0f), circlePlace(342f, 0f))
+        assertEquals(CirclePlace(6, 1.2f, 12f), circlePlace(342f, 12f))
+        assertEquals(CirclePlace(6, 0f, 0f), circlePlace(312f, 0f))
+        assertEquals(CirclePlace(6, 0f, 0f), circlePlace(312f, 12f))
+        assertEquals(CirclePlace(4, 8f, 0f), circlePlace(311f, 0f))
+        assertEquals(CirclePlace(4, 8f, 12f), circlePlace(272f, 12f))
+        for (w in 232..600) for (s in listOf(0f, 12f)) circlePlace(w.toFloat(), s).let {
+            assertTrue("$w $it", 2 * it.side + it.columns * CIRCLE + (it.columns - 1) * it.gap <= w + 0.5f && it.side >= 0f)
+        }
+    }
+
+    @Test fun theStepLookFollowsMatchHearth() {
+        val theme = HearthTheme.javaClass.getDeclaredField("status").apply { isAccessible = true }
+        val before = theme.get(HearthTheme)
+        val a = activity(SetupStep.LAYOUT)
+        try {
+            assertEquals(listOf("Welcome", "Turn on", "Your keys", "Look", "Tour and try", "Done"), a.stepNames)
+            theme.set(HearthTheme, HearthTheme.Status.FOUND)
+            a.prefs.matchHearth = true
+            assertEquals(5, a.stepNames.size)
+            a.next()
+            assertEquals(SetupStep.TOUR_TYPE, a.step)
+            a.back()
+            // Hearth is gone: the step is there although Match Hearth is still on
+            theme.set(HearthTheme, HearthTheme.Status.MISSING)
+            assertEquals(6, a.stepNames.size)
+            a.next()
+            assertEquals(SetupStep.LOOK, a.step)
+        } finally { theme.set(HearthTheme, before); a.prefs.matchHearth = false }
     }
 }
