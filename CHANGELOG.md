@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc12
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- In the setup, Back, Skip and Next stand in the line of the button hints, at the same place in every step
+- Every list that goes on fades out softly at its edge: the licences, the tour, the setup and the emoji groups
+- Windows keep their buttons at full height, also on very small screens
+
+More changes:
+
+- The texts beside the settings always fit. On a screen too low for them, the settings take the whole width.
+- The shared design is at https://github.com/robsretroroom/firelight_kit/tree/320a182. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc11
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
