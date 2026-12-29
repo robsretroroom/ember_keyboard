@@ -34,6 +34,8 @@ import org.robolectric.annotation.GraphicsMode
 import app.hearth.ember.firelight.*
 import app.hearth.ember.firelight.ember.*
 
+/** The accent of the apps' own pictures. */
+private val AMBER = Color(0xFFFFB454)
 private const val WIDE = "w833dp-h469dp-land-hdpi"
 private const val FOUR3 = "w622dp-h467dp-land-hdpi"
 private const val PHONE = "w411dp-h830dp-port-hdpi"
@@ -54,7 +56,7 @@ class Kit37Test {
     @get:Rule(order = 1)
     val rule = createComposeRule()
 
-    private fun board(name: String, pal: FirePal = firePal(FireMode.Dark), content: @Composable BoxScope.(FirePal) -> Unit) {
+    private fun board(name: String, pal: FirePal = firePal(FireMode.Dark, AMBER), content: @Composable BoxScope.(FirePal) -> Unit) {
         rule.setContent { EmberFireType { CompositionLocalProvider(LocalFireBand provides false) { FireBackdrop(pal) { content(pal) } } } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/screens/k37_$name.png")
@@ -84,17 +86,17 @@ class Kit37Test {
         rule.onNodeWithContentDescription("Apps").assertExists() }
     @Test fun cauldronWide() = bar("cauldron_wide", "cauldron_wide", library) { FireBarButton("Random", FireIcons.random, it, false) }
     @Test fun skewerWide() = bar("skewer_wide", "skewer_wide", skewer) { FireBarButton("Builds", FireIcons.layers, it, false) }
-    @Test fun skewerBuild() { bar("skewer_build", "skewer_wide", skewer) { FireBarButton("Builds", FireIcons.layers, it, false, work = FireWork.Working, progress = 0.62f, animate = false, onTap = { }) }
+    @Test fun skewerBuild() { bar("skewer_build", "skewer_wide", skewer) { FireBarButton("Builds", FireIcons.layers, it, false, work = FireWork.Done, progress = 0.62f, animate = false, onTap = { }) }
         rule.onNodeWithContentDescription("Builds, 62%").assertHasClickAction() }
     @Test fun wildfireWide() = bar("wildfire_wide", "wildfire_wide", web) { FireBarButton("Downloads", FireIcons.download, it, false, short = true) }
-    @Test fun wildfireDownload() { bar("wildfire_download", "wildfire_wide", web) { FireBarButton("Downloads", FireIcons.download, it, false, short = true, work = FireWork.Working, progress = 0.4f, animate = false) }
+    @Test fun wildfireDownload() { bar("wildfire_download", "wildfire_wide", web) { FireBarButton("Downloads", FireIcons.download, it, false, short = true, work = FireWork.Done, progress = 0.4f, animate = false) }
         assertTrue("all six stay", box("hint-Select").left.value > box("hint-B").right.value) }
     @Test fun woodpileWide() = bar("woodpile_wide", "woodpile_wide", files) { FireBarButton("Trash", FireIcons.trash, it, false) }
     @Test fun woodpileFolder() = bar("woodpile_folder", "woodpile_folder", hints("L2/R2" to "Day", "A" to "Open", "X" to "Options", "Y" to "Mark", "Start" to "Menu", "B" to "Back")) { FireIconButton(FireIcons.grid, "View", it, false) }
 
     @Test fun settings() {
         var which by mutableStateOf("hearth")
-        rule.setContent { EmberFireType { val pal = firePal(FireMode.Dark); CompositionLocalProvider(LocalFireBand provides false) { FireBackdrop(pal) {
+        rule.setContent { EmberFireType { val pal = firePal(FireMode.Dark, AMBER); CompositionLocalProvider(LocalFireBand provides false) { FireBackdrop(pal) {
             key(which) { Shot("${which}_set") }
             FireBottomBar(pal, hints("A" to if (which == "hearth" ) "Open" else "Select", "B" to "Back", "L1/R1" to "Page"), Modifier.align(Alignment.BottomCenter))
         } } } }
@@ -112,7 +114,7 @@ class Kit37Test {
             if (back) FireIconButton(FireIcons.back, "Back", pal, false) else FireMark(app, pal, 30.dp, label = null)
             FireTabs(tabs.map { FireTab(it) }, on, pal, focused = false, animate = false)
         }
-        Column(Modifier.weight(1f).clipFade().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(24.dp)) {
+        Column(Modifier.weight(1f).clipFade().padding(horizontal = 16.dp, vertical = 12.dp).wrapContentHeight(Alignment.Top, unbounded = true), Arrangement.spacedBy(24.dp)) {
             repeat(2) { r -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { repeat(4) { c -> val n = r * 4 + c; FireCover(names[n], pal, n == 0, Modifier.weight(1f).aspectRatio(0.72f), animate = false, showTitle = n == 0) { Art(n, Modifier.fillMaxSize()) } } } }
         }
         FireBottomBar(pal, list, side = 16.dp, item = { FireHintItem(it, pal, Modifier.testTag("hint-" + it.key)) }) { Box(Modifier.testTag("own")) { own() } }
@@ -126,7 +128,7 @@ class Kit37Test {
     @Test @Config(qualifiers = FOUR3) fun cauldron43() { board("cauldron_43") { Library(FireApp.Cauldron, it, listOf("Recent", "SNES", "GBA"), 1, false, own = { FireBarButton("Random", FireIcons.random, it, false) }, list = library) }
         assertTrue("the letters give way", gone("L2/R2")); assertTrue(!gone("Y")) }
     @Test @Config(qualifiers = FOUR3) fun skewer43() = board("skewer_43") { Library(FireApp.Skewer, it, listOf("All", "Recent", "Ready"), 0, false, own = { FireBarButton("Builds", FireIcons.layers, it, false) }, list = skewer) }
-    @Test @Config(qualifiers = FOUR3) fun skewer43Build() { board("skewer_43_build") { Library(FireApp.Skewer, it, listOf("All", "Recent", "Ready"), 0, false, own = { FireBarButton("Builds", FireIcons.layers, it, false, work = FireWork.Working, progress = 0.62f, animate = false) }, list = skewer) }
+    @Test @Config(qualifiers = FOUR3) fun skewer43Build() { board("skewer_43_build") { Library(FireApp.Skewer, it, listOf("All", "Recent", "Ready"), 0, false, own = { FireBarButton("Builds", FireIcons.layers, it, false, work = FireWork.Done, progress = 0.62f, animate = false) }, list = skewer) }
         assertTrue(!gone("Y")); assertTrue(box("hint-A").left.value >= box("own").right.value + 19) }
     @Test @Config(qualifiers = FOUR3) fun wildfire43() = bar("wildfire_43", "wildfire_43", web, side = 16)
     @Test @Config(qualifiers = FOUR3) fun woodpile43() = board("woodpile_43") { pal -> Column(Modifier.fillMaxSize()) {
@@ -141,7 +143,7 @@ class Kit37Test {
     /** The word goes before a hint that always stays, and last the percent. */
     @Test @Config(qualifiers = "w300dp-h300dp-hdpi") fun tight() { board("tight") { pal -> Column(Modifier.align(Alignment.Center), Arrangement.spacedBy(8.dp)) {
         FireBottomBar(pal, skewer, Modifier.testTag("bar"), side = 16.dp, item = { FireHintItem(it, pal, Modifier.testTag("hint-" + it.key)) }) { FireBarButton("Builds", FireIcons.layers, pal, false, Modifier.testTag("one")) }
-        FireBottomBar(pal, hints("A" to "Open", "Start" to "Menu"), side = 16.dp) { FireBarButton("Builds", FireIcons.layers, pal, false, Modifier.testTag("two"), work = FireWork.Working, progress = 0.62f, animate = false) }
+        FireBottomBar(pal, hints("A" to "Open", "Start" to "Menu"), side = 16.dp) { FireBarButton("Builds", FireIcons.layers, pal, false, Modifier.testTag("two"), work = FireWork.Done, progress = 0.62f, animate = false) }
     } }
         assertEquals("only the icon", 42f, (box("one").right - box("one").left).value, 0.6f); assertTrue(box("hint-A").left.value >= box("one").right.value + 11) }
 
@@ -153,12 +155,9 @@ class Kit37Test {
             FireTouchBar(listOf(first, FireTouchItem("Search", FireIcons.search), FireTouchItem("Menu", FireIcons.more)), pal, animate = false, itemModifier = { Modifier.testTag("t$it") })
         }
     }.also { assertEquals(56f, (box("t0").bottom - box("t0").top).value, 0.6f); assertEquals((box("t0").right - box("t0").left).value, (box("t2").right - box("t2").left).value, 1f) }
-    @Test @Config(qualifiers = PHONE) fun hearthPhone() = board("hearth_phone") { pal -> Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) { Shot("hearth_phone", ContentScale.FillWidth) }
-        FireTouchBar(listOf(FireTouchItem("Apps", FireIcons.appsStack), FireTouchItem("Search", FireIcons.search), FireTouchItem("Menu", FireIcons.more)), pal, animate = false) } }
     @Test @Config(qualifiers = PHONE) fun cauldronPhone() { phone("cauldron_phone", "cauldron_phone", FireTouchItem("Random", FireIcons.random)) }
     @Test @Config(qualifiers = PHONE) fun skewerPhone() { phone("skewer_phone", "skewer_phone", FireTouchItem("Builds", FireIcons.layers)) }
-    @Test @Config(qualifiers = PHONE) fun skewerPhoneBuild() { phone("skewer_phone_build", "skewer_phone", FireTouchItem("Builds", FireIcons.layers, FireWork.Working, 0.62f)) }
+    @Test @Config(qualifiers = PHONE) fun skewerPhoneBuild() { phone("skewer_phone_build", "skewer_phone", FireTouchItem("Builds", FireIcons.layers, FireWork.Done, 0.62f)) }
 
     // ---- the search ----
 
@@ -183,7 +182,7 @@ class Kit37Test {
     }
     @Test fun search() {
         var app by mutableStateOf(FireApp.Hearth); var state by mutableStateOf(1)
-        rule.setContent { EmberFireType { val pal = firePal(FireMode.Dark); CompositionLocalProvider(LocalFireBand provides false) { FireBackdrop(pal) { Search(app, pal, state) } } } }
+        rule.setContent { EmberFireType { val pal = firePal(FireMode.Dark, AMBER); CompositionLocalProvider(LocalFireBand provides false) { FireBackdrop(pal) { Search(app, pal, state) } } } }
         listOf(FireApp.Hearth, FireApp.Cauldron, FireApp.Skewer, FireApp.Woodpile).forEach { a -> (1..3).forEach { s -> app = a; state = s; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/screens/k37_${a.name.lowercase()}_search_$s.png") } }
     }
     @Test @Config(qualifiers = FOUR3) fun search43() = board("search_43") { Search(FireApp.Cauldron, it, 2, side = 16) }

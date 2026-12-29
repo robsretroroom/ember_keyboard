@@ -93,10 +93,10 @@ jobs:
 
       # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
       - name: Draw the Firelight pictures
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: |
           echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "passed", "failed"; showStandardStreams = true } } }' > $RUNNER_TEMP/log.gradle
-          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.Kit37Test" --stacktrace
+          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.Kit37Test" --tests "*.FirelightShotsTest" --tests "*.EmberTouchTest" --stacktrace
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
