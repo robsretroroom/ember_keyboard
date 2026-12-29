@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc13
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The button hints stand in the same order on every screen: L1 and R1, then A, then B
+- On a 4:3 screen with a controller, Back, Skip and Next stand in the line of the hints in the setup
+- "Private by design" shows its whole text on a phone
+
+More changes:
+
+- On a phone, the hints of the setup line up with the words.
+- The shared design is at https://github.com/robsretroroom/firelight_kit/tree/0871756. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc12
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
