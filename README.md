@@ -1,10 +1,14 @@
 # Ember
 
-A controller-first keyboard for Android, in [Hearth](https://github.com/robsretroroom/hearth_frontend)'s design.
+[![Latest release](https://img.shields.io/github/v/release/robsretroroom/ember_keyboard?include_prereleases&label=release)](../../releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/robsretroroom/ember_keyboard/build.yml?branch=main&label=build)](../../actions)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+![Android 8+](https://img.shields.io/badge/Android-8%2B-3DDC84)
 
-Ember types anywhere on your handheld: browsers, app stores, sign-in screens, emulators. Every key is reachable with the D-pad or the left stick, and touch works too.
+A controller-first keyboard for Android handhelds, made to go with [Hearth](https://github.com/robsretroroom/hearth_frontend) and just as usable on its own.
+Ember types anywhere: browsers, app stores, sign-in screens, emulators. Every key is reachable with the D-pad or the left stick, and touch works too.
 
-So far, Ember has been tested on a Retroid Pocket G2. Please report what works and what does not.
+> **Test versions.** 0.3.0 "Firelight" is out as test versions, and this page describes them. They install over 0.2.2, the last full version, and keep your settings. So far, Ember has been tested on a Retroid Pocket G2. Please report what works and what does not.
 
 The letters are QWERTY (English), QWERTZ (German, with ü, ö and ä on their own keys) or AZERTY (French), chosen in the setup and under Settings › Typing. Hold a letter for its accents, such as ä, ö, ü, ß, é or ñ. Number and PIN fields get a large number pad. The ☺ key on the symbols opens the emoji. There are no word suggestions.
 
@@ -55,9 +59,10 @@ Ember asks for no internet access, so nothing you type can leave your device. It
 
 1. Open the [Releases page](../../releases) and download `Ember-<version>.apk`.
 2. Check the download against the `.sha256` file next to it.
-3. Install it and open Ember. The setup turns the keyboard on, shows you the buttons and lets you try them. With root, one button turns it on.
+3. Allow installs from your browser or file manager when Android asks, then install.
+4. Open Ember. The setup turns the keyboard on, shows you the buttons and lets you try them. With root, one button turns it on.
 
-Ember needs Android 8.0 or newer.
+Ember needs **Android 8.0 or newer**.
 
 ## With Hearth
 
@@ -68,13 +73,24 @@ Ember can follow Hearth 0.2.0 or newer. There are two switches, both off on a ne
 
 Hearth tells Ember directly, so there is no folder to pick and no extra permission. Ember only reads, and sends nothing to Hearth. Your own theme, accent and confirm button stay saved and come back when you turn a switch off.
 
-## Firelight
+## The Firelight family
 
-This app uses Firelight, the design shared by Hearth, Cauldron, Ember, Wildfire and Skewer. How every screen should look
-and behave, and the shared building blocks (sizes, colours, focus, surfaces, hints, sounds and logos), are in their own
-repo: [firelight_kit](https://github.com/robsretroroom/firelight_kit). Here it is the submodule `firelight_kit`, at the version
-Ember uses. After cloning Ember, fetch it with `git submodule update --init firelight_kit`: the build needs it, and GitHub's
-ZIP files do not contain it. Ember's own Firelight parts are in `app/src/main/kotlin/app/hearth/ember/firelight/ember`.
+Ember is one of six Android apps that share one design, Firelight, and all work with a controller. Each one also works without the others.
+
+| App | What it is |
+| --- | --- |
+| [Hearth](https://github.com/robsretroroom/hearth_frontend) | Launcher and library for retro games |
+| [Cauldron](https://github.com/robsretroroom/cauldron_emulator) | Emulator for classic systems |
+| [Skewer](https://github.com/robsretroroom/skewer_native) | Runs Switch games you dumped yourself, a fork of Peanuts Native |
+| **Ember** | On-screen keyboard |
+| [Wildfire](https://github.com/robsretroroom/wildfire_browser) | Web browser |
+| [Woodpile](https://github.com/robsretroroom/woodpile_files) | File app |
+
+The design guide and the shared building blocks have their own repository, [firelight_kit](https://github.com/robsretroroom/firelight_kit).
+
+## Build
+
+`main` still holds the last full version. The code of 0.3.0 is on the branch [`release-0.3.0`](../../tree/release-0.3.0). After cloning that branch, fetch the Firelight kit with `git submodule update --init firelight_kit`: the build needs it, and GitHub's ZIP files don't contain it.
 
 ## Licence
 

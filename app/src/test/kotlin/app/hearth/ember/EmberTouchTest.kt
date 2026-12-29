@@ -473,10 +473,10 @@ class EmberTouchTest {
     // ---- the setup held sideways: down leads to the buttons, up leads back
 
     private val forward = listOf("Back", "Next", "Skip", "Done", "Open settings")
-    private fun downAndUp() {
+    private fun downAndUp(prefs: (Prefs) -> Unit = {}) {
         // not the first step: it has no choices, and there A and B are both answers
         for (step in listOf(SetupStep.HEARTH, SetupStep.TURN_ON, SetupStep.LAYOUT, SetupStep.CONFIRM, SetupStep.LETTER, SetupStep.LOOK, SetupStep.TRY, SetupStep.READY)) {
-            val a = screen({ it.setupDone = false }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+            val a = screen({ it.setupDone = false; prefs(it) }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
             fun onButton() = focused().any { it in forward }
             val start = focused()
             val way = mutableListOf(start)
@@ -498,4 +498,28 @@ class EmberTouchTest {
     @Test fun downLeadsToTheButtonsAndUpBack() = downAndUp()
     @Config(qualifiers = "w640dp-h360dp-land-mdpi")
     @Test fun downLeadsToTheButtonsAndUpBackOnASmallScreen() = downAndUp()
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun downLeadsToTheButtonsAndUpBackOn4To3() = downAndUp { it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun downLeadsToTheButtonsAndUpBackOnAPhone() = downAndUp { it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }
+
+    /** L and R keys, A, X, Y, B, Select, Start: by what a button does, also where its letter is another one. */
+    @Test fun theHintsStandInTheOrderOfEveryBar() {
+        fun order(swapped: Boolean) = Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = swapped).let { l ->
+            inOrder(l, listOf("Start", l.letter(Pad.BACK), l.letter(Pad.CONFIRM), "L1/R1").map { app.hearth.ember.firelight.FireHint(it, it) }).map { it.key }
+        }
+        assertEquals(listOf("L1/R1", "A", "B", "Start"), order(false))
+        assertEquals(listOf("L1/R1", "B", "A", "Start"), order(true))
+    }
+
+    /** "Private by design" is there to be read: on the narrowest phone all of it is. */
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun privateByDesignShowsWhole() {
+        screen { putInt("tab", 5); putBoolean("detail", true) }
+        val n = rule.onAllNodes(androidx.compose.ui.test.hasText("No internet access", substring = true), useUnmergedTree = true).fetchSemanticsNodes().single()
+        val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
+        assertTrue("${l.single().lineCount} lines", !l.single().didOverflowHeight && !l.single().isLineEllipsized(l.single().lineCount - 1) && l.single().lineCount > 2)
+        close()
+    }
 }

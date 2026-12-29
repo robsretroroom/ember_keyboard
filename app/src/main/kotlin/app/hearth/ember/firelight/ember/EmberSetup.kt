@@ -28,10 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.hearth.ember.firelight.FireApp
 import app.hearth.ember.firelight.FireEmberDot
-import app.hearth.ember.firelight.FireHint
-import app.hearth.ember.firelight.FireHints
-import app.hearth.ember.firelight.LocalFireBand
-import app.hearth.ember.firelight.fireBarBand
 import app.hearth.ember.firelight.fireListFade
 import app.hearth.ember.firelight.FireMark
 import app.hearth.ember.firelight.FirePal
@@ -81,7 +77,7 @@ fun EmberSetupFrame(
             if (buttonsBeside) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BasicText(title, Modifier.weight(1f), style = fireTitle(28.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 buttons()
-            } else BasicText(title, style = fireTitle(if (roomy) 34.sp else 28.sp, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            } else BasicText(title, style = fireTitle(28.sp, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (text != null) BasicText(text, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 22.sp))
         }
         if (wide) Row(Modifier.fillMaxSize()) {
@@ -130,32 +126,6 @@ fun EmberSetupFrame(
 @Composable
 private fun Buttons(buttons: @Composable RowScope.() -> Unit) {
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
-}
-
-/**
- * The last line of Try it held sideways, as the kit's setup frame has it in every other step: the [buttons], starting under the words, and
- * the hints at the right, which give way when both don't fit. The kit keeps its own (FireSetupBar) to itself.
- */
-@Composable
-fun EmberSetupBar(pal: FirePal, hints: List<FireHint>, buttons: @Composable RowScope.() -> Unit) {
-    androidx.compose.ui.layout.Layout(
-        contents = listOf<@Composable () -> Unit>(
-            { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons) },
-            { FireHints(hints, pal) },
-        ),
-        modifier = Modifier.fillMaxWidth().height(FireSpec.BAR).fireBarBand(pal, LocalFireBand.current),
-    ) { (left, right), c ->
-        val edge = 28.dp.roundToPx()
-        val b = left.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = (c.maxWidth - 2 * edge).coerceAtLeast(0), maxHeight = c.maxHeight)) }
-        val width = b.maxOfOrNull { it.width } ?: 0
-        val x = minOf((FireSpec.EDGE + FireSetupSpec.PANEL_WIDTH + FireSetupSpec.WORDS).roundToPx(), c.maxWidth - edge - width)
-        val h = right.map { it.measure(androidx.compose.ui.unit.Constraints(maxHeight = c.maxHeight)) }
-        val fits = x + width + 20.dp.roundToPx() + (h.maxOfOrNull { it.width } ?: 0) + edge <= c.maxWidth
-        layout(c.maxWidth, c.maxHeight) {
-            b.forEach { it.place(x, (c.maxHeight - it.height) / 2) }
-            if (fits) h.forEach { it.place(c.maxWidth - edge - it.width, (c.maxHeight - it.height) / 2) }
-        }
-    }
 }
 
 /**
@@ -209,7 +179,7 @@ fun EmberTourStrip(title: String, step: Int, count: Int, pal: FirePal, modifier:
                 BasicText("${step + 1} OF $count", style = fireCaps(pal.accent))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(count) { i -> FireEmberDot(i <= step, pal, size = 6.dp) } }
             }
-            BasicText(title, style = fireTitle(24.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(title, style = fireTitle(FireType.CARD_TITLE, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (text != null) BasicText(text, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 21.sp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)

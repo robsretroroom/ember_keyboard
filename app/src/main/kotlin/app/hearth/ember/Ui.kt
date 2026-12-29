@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 fun T(
     text: String,
     modifier: Modifier = Modifier,
-    size: TextUnit = 15.sp,
+    size: TextUnit = app.hearth.ember.firelight.FireType.BODY,
     color: Color = LocalPal.current.text,
     weight: FontWeight = FontWeight.Normal,
     lineHeight: TextUnit = TextUnit.Unspecified,
@@ -171,7 +171,7 @@ fun Hint(key: String, label: String, tight: Boolean = false, compact: Boolean = 
     val m = if (onClick != null) Modifier.clip(RoundedCornerShape(12.dp)).tap(onClick) else Modifier
     Row(m.padding(horizontal = if (tight) 0.dp else 2.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp)) {
         key.split("+").forEach { app.hearth.ember.firelight.FireHintKey(it, fp, size = if (compact) app.hearth.ember.firelight.FireSpec.HINT_KEY_COMPACT else app.hearth.ember.firelight.FireSpec.HINT_KEY) }
-        androidx.compose.foundation.text.BasicText(label, style = app.hearth.ember.firelight.fireText(if (compact) 13.sp else 14.sp, fp.text, FontWeight.Medium), maxLines = 1)
+        androidx.compose.foundation.text.BasicText(label, style = app.hearth.ember.firelight.fireText(if (compact) app.hearth.ember.firelight.FireType.SMALL else app.hearth.ember.firelight.FireType.HINT, fp.text, FontWeight.Medium), maxLines = 1)
     }
 }
 

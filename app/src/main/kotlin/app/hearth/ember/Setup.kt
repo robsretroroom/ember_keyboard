@@ -127,7 +127,7 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
                 }
             }
             // the steps' frames draw their own bar (the kit's FireSetupFrame); the tour's pages have it here
-            if (step in TOUR && hints) FireBottomBar(LocalFire.current, setupHints(a, step))
+            if (step in TOUR && hints) FireBottomBar(LocalFire.current, setupHints(a, step), side = if (wide) 28.dp else FireSetupSpec.WORDS_COMPACT)
         }
     }
 }
@@ -210,7 +210,9 @@ private fun BackButton(a: SettingsActivity, focusable: Boolean = true) {
 }
 
 /** The hints of a step, as Hearth's setup: A Select and B Back; the tour adds Start Skip tour. Each also works as a tap. */
-private fun setupHints(a: SettingsActivity, step: SetupStep): List<FireHint> {
+private fun setupHints(a: SettingsActivity, step: SetupStep): List<FireHint> = inOrder(a.look, hintsOf(a, step))
+
+private fun hintsOf(a: SettingsActivity, step: SetupStep): List<FireHint> {
     val ok = a.look.letter(Pad.CONFIRM)
     val back = FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() }
     return when (step) {
@@ -374,7 +376,7 @@ private fun ThemeRow(chosen: Int, first: FocusRequester, onChoose: (Int) -> Unit
                         .fireFocusFill(on, fp, pill, LocalAnim.current, if (i == chosen) Modifier.background(fp.text.copy(alpha = 0.14f), pill) else Modifier)
                         .padding(horizontal = 16.dp).semantics { selected = i == chosen },
                     contentAlignment = Alignment.Center,
-                ) { BasicText(name, style = fireText(15.sp, fireInk(on, fp.onFocus, fp.text, LocalAnim.current), if (i == chosen) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1) }
+                ) { BasicText(name, style = fireText(FireType.BUTTON, fireInk(on, fp.onFocus, fp.text, LocalAnim.current), if (i == chosen) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1) }
             }
         }
     }
@@ -650,8 +652,8 @@ private fun Callout(s: Float, show: Float, left: Boolean, y: Float, key: String,
     val p = LocalPal.current
     val words: @Composable () -> Unit = {
         Column(horizontalAlignment = if (left) Alignment.End else Alignment.Start) {
-            T(title, size = 15.sp, weight = FontWeight.SemiBold, maxLines = 1)
-            if (text.isNotEmpty()) T(text, size = 12.sp, color = p.sub, maxLines = 1)
+            T(title, size = FireType.BODY, weight = FontWeight.SemiBold, maxLines = 1)
+            if (text.isNotEmpty()) T(text, size = FireType.BYLINE, color = p.sub, maxLines = 1)
         }
     }
     Row(
@@ -699,8 +701,8 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
     val sample: @Composable (Modifier) -> Unit = { m ->
         Box(m.height(46.dp).fireSolid(fp, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
             Row {
-                T("Meet me ", size = 16.sp)
-                Box(Modifier.background(fp.accent, RoundedCornerShape(3.dp))) { T("at eight", size = 16.sp, color = fp.onAccent) }
+                T("Meet me ", size = FireType.ROW)
+                Box(Modifier.background(fp.accent, RoundedCornerShape(3.dp))) { T("at eight", size = FireType.ROW, color = fp.onAccent) }
             }
         }
     }
@@ -781,10 +783,13 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         // the keyboard is open: too little room for the whole step (the G2 keeps 140 to 160 above Ember's keys)
         val typing = maxHeight < 360.dp
         val panel = !typing && !a.fromSettings && maxWidth >= FireSpec.NARROW
-        // held sideways Back and Skip stand in the line of the hints, as in every step, so there is room. Opened from the settings
+        // held sideways, and on 4:3 with a controller, Back and Skip stand in the line of the hints, as in every step, so there is room. Opened from the settings
         // they stand under the step, which then just fits a handheld: they keep 16 above the bar (the guide: at least 12), and
         // the gaps tighten a little more where Android's status bar takes some of the height.
-        val roomy = maxHeight >= 500.dp || panel
+        val oneLine = panel || (!typing && !a.fromSettings && buttonsToo && maxWidth >= FireSetupSpec.ONE_LINE)
+        val roomy = maxHeight >= 500.dp || oneLine
+        // the words begin where the kit's frame has them, and so do the hints' end and the buttons
+        val edge = if (a.fromSettings) 28.dp else FireSetupSpec.WORDS_COMPACT
         val scroll = rememberScrollState()
         val squeeze = if (roomy) 0f else ((467f - maxHeight.value) / 24f).coerceIn(0f, 1f)
         val buttons: @Composable RowScope.() -> Unit = {
@@ -798,13 +803,13 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                 if (panel) EmberSetupPanel(fp, steps, index)
                 CompositionLocalProvider(LocalInFade provides true) { Column(
                     Modifier.weight(1f).fillMaxHeight().fireListFade(scroll).verticalScroll(scroll)
-                        .padding(horizontal = if (typing) 20.dp else if (panel) 40.dp else 28.dp)
+                        .padding(horizontal = if (typing) 20.dp else if (panel) FireSetupSpec.WORDS else edge)
                         .padding(top = if (typing) 10.dp else (14f - 8f * squeeze).dp, bottom = if (typing) 10.dp else if (roomy) 14.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
                 ) {
                     if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accent))
-                        BasicText("Try it yourself", style = fireTitle(18.sp, fp.text), maxLines = 1)
+                        BasicText("Try it yourself", style = fireTitle(FireType.CARD_TITLE_NARROW, fp.text), maxLines = 1)
                     } else {
                         if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accent))
                         // from the settings the header already says "Try it"
@@ -824,11 +829,13 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                             row.forEach { i -> FireOptionCard(tasks[i].second, tasks[i].third, fp, false, Modifier.weight(1f).fillMaxHeight(), LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
                         }
                     }
-                    if (!typing && !panel) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+                    if (!typing && !oneLine) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
                 } }
             }
-            if (panel) EmberSetupBar(fp, if (LocalHintsShown.current) setupHints(a, SetupStep.TRY) else emptyList(), buttons)
-            else if (!typing && LocalHintsShown.current) FireBottomBar(fp, setupHints(a, SetupStep.TRY))
+            val hints = if (buttonsToo) setupHints(a, SetupStep.TRY) else emptyList()
+            if (panel) FireSetupBar(fp, hints, buttons = buttons)
+            else if (oneLine) FireSetupBar(fp, hints, start = edge, side = edge, buttons = buttons)
+            else if (!typing && buttonsToo) FireBottomBar(fp, hints, side = edge)
         }
     }
 }
@@ -843,7 +850,7 @@ private fun Task(key: String, label: String, done: Boolean, next: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FireEmberDot(done, fp)
         Glyph(key)
-        BasicText(label, style = fireText(13.sp, if (next) fp.text else fp.sub, if (next) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+        BasicText(label, style = fireText(FireType.SMALL, if (next) fp.text else fp.sub, if (next) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
     }
 }
 
@@ -884,7 +891,7 @@ private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: F
                     .fireSolid(LocalFire.current, shape).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (text.isEmpty()) T(hint, size = 16.sp, color = p.sub)
+                if (text.isEmpty()) T(hint, size = FireType.ROW, color = p.sub)
                 inner()
             }
         },
