@@ -486,21 +486,21 @@ class FirelightShotsTest {
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneSetupLook() = look("phone_setup_look", touch = true)
     @Config(qualifiers = "w360dp-h780dp-port-mdpi")
-    @Test fun phoneSetupLook360() = look("phone_360_setup_look", touch = true)
+    @Test fun phoneSetupLook360() = look("phone_360_setup_look", press = List(1) { android.view.KeyEvent.KEYCODE_DPAD_DOWN } + List(2) { android.view.KeyEvent.KEYCODE_DPAD_LEFT }, touch = true)
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
     @Test fun phoneSetupLook320() = look("phone_320_setup_look", touch = true)
-    // the settings' circles, with the first colour focused, so its ring at the edge is seen
-    private fun circles(name: String) = realEmber(name, press = List(3) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3))
+    // the settings' circles, with the first colour focused, so its ring at the edge of a phone is seen
+    private fun circles(name: String, left: Int = 0) = realEmber(name, press = List(3) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) } + List(left) { key(android.view.KeyEvent.KEYCODE_DPAD_LEFT) }, state = page(3))
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetLookCircles() = circles("real_set_look_circles_handheld")
     @Config(qualifiers = "w622dp-h467dp-land-mdpi")
     @Test fun squareSetLookCircles() = circles("square_set_look_circles")
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
-    @Test fun phoneSetLookCircles() = circles("phone_set_look_circles")
+    @Test fun phoneSetLookCircles() = circles("phone_set_look_circles", 3)
     @Config(qualifiers = "w360dp-h780dp-port-mdpi")
-    @Test fun phoneSetLookCircles360() = circles("phone_360_set_look_circles")
+    @Test fun phoneSetLookCircles360() = circles("phone_360_set_look_circles", 2)
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
-    @Test fun phoneSetLookCircles320() = circles("phone_320_set_look_circles")
+    @Test fun phoneSetLookCircles320() = circles("phone_320_set_look_circles", 2)
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetLookCirclesLocked() = withHearth { realEmber("real_set_look_circles_locked_handheld", followHearth, press = List(4) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3)) }
     // "Key popups" under "Show button hints"

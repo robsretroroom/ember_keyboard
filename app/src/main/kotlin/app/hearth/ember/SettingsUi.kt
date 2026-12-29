@@ -133,11 +133,11 @@ private fun CountWhile(count: androidx.compose.runtime.MutableIntState?, here: B
  * When this element or anything inside it gets the controller focus, scroll it fully into view with a margin,
  * so the focus ring is never cut off. onFocus runs too (the first element of a list scrolls the list to its top).
  */
-fun Modifier.reveal(onFocus: () -> Unit = {}): Modifier = composed {
+fun Modifier.reveal(air: Dp = 14.dp, onFocus: () -> Unit = {}): Modifier = composed {
     val req = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val m = with(LocalDensity.current) { 14.dp.toPx() }
+    val m = with(LocalDensity.current) { air.toPx() }
     this.bringIntoViewRequester(req).onSizeChanged { size = it }.onFocusChanged {
         if (it.hasFocus) {
             onFocus()
@@ -167,6 +167,8 @@ fun FocusBox(
     enabled: Boolean = true,
     focusRequester: FocusRequester? = null,
     reveal: Boolean = true,
+    /** How much of the list stays in view around it. */
+    air: Dp = 14.dp,
     onFocus: () -> Unit = {},
     plain: Boolean = false,
     kind: FireFocusKind = FireFocusKind.Dense,
@@ -188,7 +190,7 @@ fun FocusBox(
     val ends = end != ListEnd.None && scroll != null
     Box(
         modifier
-            .then(if (reveal && !ends) Modifier.reveal(onFocus) else if (ends) Modifier.onFocusChanged { if (it.hasFocus) onFocus() } else Modifier)
+            .then(if (reveal && !ends) Modifier.reveal(air, onFocus) else if (ends) Modifier.onFocusChanged { if (it.hasFocus) onFocus() } else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .then(if (plain) Modifier else Modifier.fireItem(focused, kind, radius, if (bg == Color.Transparent) FireSurface.None else FireSurface.Solid, animate))
@@ -662,7 +664,7 @@ internal fun AccentCircles(chosen: Int, locked: Boolean, side: Dp, modifier: Mod
 private fun Swatch(i: Int, chosen: Boolean, locked: Boolean, onFocus: () -> Unit, onClick: () -> Unit) {
     val fp = LocalFire.current
     val round = RoundedCornerShape(50)
-    FocusBox({ if (!locked) onClick() }, Modifier.size(CIRCLE.dp), round, bg = Color.Transparent, reveal = true, onFocus = onFocus, radius = (CIRCLE / 2).dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
+    FocusBox({ if (!locked) onClick() }, Modifier.size(CIRCLE.dp), round, bg = Color.Transparent, reveal = true, air = 26.dp /* clear of the list's soft ends, so the ring is whole */, onFocus = onFocus, radius = (CIRCLE / 2).dp, plain = true, tapSound = if (locked) null else FireSound.Select) {
         val focused = LocalItemFocused.current
         DeadRow(locked)
         Box(
