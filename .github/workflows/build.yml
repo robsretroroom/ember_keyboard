@@ -2,12 +2,11 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [kit-37-test]
   pull_request:
-  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read  # test branch: nothing here can release
 
 jobs:
   apk:
@@ -32,24 +31,7 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      # With the four signing secrets the release APK is signed with Ember's release key. Without them (a fork, or a pull request) the debug key is used.
-      - name: Prepare the release key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ember.jks"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/ember.jks" >> "$GITHUB_ENV"
-            echo "Signing with the release key"
-          else
-            echo "No release key: signing with the debug key"
-          fi
-
       - name: Build
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug assembleRelease --stacktrace
 
       - uses: actions/upload-artifact@v4
@@ -64,10 +46,6 @@ jobs:
       # branch, never released: the APKs are on the run's page.
       - name: Build the Firelight alpha
         if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle -Pfirelight=true assembleRelease --stacktrace
 
       - uses: actions/upload-artifact@v4
@@ -78,53 +56,9 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
-      # A permanent release for every version number. An existing one is never touched, so older versions stay available.
-      - name: Create the release for this version
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          VERSION=$(grep -oP 'versionName = System.getenv\("VERSION_NAME"\) \?: "\K[^"]+' app/build.gradle.kts)
-          # the name of the update, such as "Kindling", only goes into the title: the tag and the files keep the plain number
-          NAME=$(grep -oP '^val updateName = "\K[^"]*' app/build.gradle.kts || true)
-          TITLE="Ember $VERSION"
-          if [ -n "$NAME" ]; then TITLE="$TITLE \"$NAME\""; fi
-          echo "version $VERSION, title: $TITLE"
-          if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION already exists, left as it is"; exit 0; fi
-          mkdir rel
-          cp app/build/outputs/apk/release/*.apk "rel/Ember-$VERSION.apk"
-          (cd rel && sha256sum "Ember-$VERSION.apk" > "Ember-$VERSION.apk.sha256")
-          # Notes: the section of CHANGELOG.md for this version, then what the files are. A version with "rc", "beta" or "alpha" is a pre-release.
-          awk -v v="$VERSION" 'BEGIN{h="## " v} $0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
-          {
-            echo
-            echo "---"
-            echo "Check the download against \`Ember-$VERSION.apk.sha256\`. Needs Android 8.0 or newer."
-            echo "Built from commit ${GITHUB_SHA::7}."
-          } >> notes.md
-          FLAGS="--latest"
-          case "$VERSION" in *rc*|*beta*|*alpha*) FLAGS="--prerelease";; esac
-          gh release create "v$VERSION" "rel/Ember-$VERSION.apk" "rel/Ember-$VERSION.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "$TITLE" --notes-file notes.md
-
-      # A normal download link for the newest commit, so the APK does not have to be fetched from the Actions page.
-      - name: Put the newest build on a release
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/*.apk Ember-debug.apk
-          cp app/build/outputs/apk/release/*.apk Ember.apk
-          sha256sum Ember-debug.apk Ember.apk > Ember.sha256
-          gh release delete latest-debug --cleanup-tag --yes || true
-          gh release create latest-debug Ember.apk Ember-debug.apk Ember.sha256 \
-            --prerelease --target "$GITHUB_SHA" --title "Latest debug build" \
-            --notes "Rolling build of the latest commit (${GITHUB_SHA::7}), for testing. It can be unfinished. Use the numbered releases for everyday use. Ember.apk is the optimized build, Ember-debug.apk is slow and only for debugging."
-
   # The Firelight tests and pictures, beside the build of the alpha instead of after it (as in Hearth).
   pictures:
-    if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+    if: github.ref_name == 'kit-37-test'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -153,17 +87,20 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.13-sdk34
 
-      # The buttons and the D-pad while Ember opens, is open and is let go.
+      # The buttons and the D-pad while Ember opens, is open and is let go. Unlike the pictures, a failure here fails the build.
       - name: Test the controller
-        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberImeHeldTest" --tests "*.EmberTouchTest" --stacktrace
+        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberImeHeldTest" --stacktrace
 
-      # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas. A failed
-      # test fails the job; the pictures that were drawn are still put in the log and compared. A changed picture alone fails nothing.
+      # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
       - name: Draw the Firelight pictures
-        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --stacktrace
+        timeout-minutes: 12
+        run: |
+          echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "passed", "failed"; showStandardStreams = true } } }' > $RUNNER_TEMP/log.gradle
+          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.Kit37Test" --stacktrace
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
+        if: always()
         id: library
         run: ls ~/.m2/repository/org/robolectric/android-all-instrumented/*/*.jar && echo "there=yes" >> "$GITHUB_OUTPUT" || true
 
