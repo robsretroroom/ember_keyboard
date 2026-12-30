@@ -99,7 +99,7 @@ fun EmberApp(a: SettingsActivity) {
     ProvideFire(look.pal) {
         // tick: the setting "Controller" may have changed; a controller that is noticed or gone tells Compose itself
         val hints = a.tick.let { fireShowsHints(LocalConfiguration.current.screenWidthDp.dp, fireControllerInUse(a.prefs.controllerMode)) }
-        CompositionLocalProvider(LocalTapSound provides a::tapSound, LocalBackButtons provides a.backButtons, LocalHintsShown provides hints) {
+        CompositionLocalProvider(LocalTapSound provides a::tapSound, LocalBackButtons provides a.backButtons, LocalHintsShown provides hints, LocalFireBand provides false /* only the keyboard has the warm band */) {
             FireBackdrop(LocalFire.current) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val step = a.step
@@ -311,15 +311,15 @@ fun ActionRow(title: String, desc: String?, focusRequester: FocusRequester? = nu
 
 /** A row of plain information. It can still be focused, so the controller reaches every part of a list. */
 @Composable
-fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None, about: String? = null) {
-    SettingRow(title, desc, {}, focusRequester, onFocus, end = end, aboutText = about, acts = false) { }
+fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None) {
+    SettingRow(title, desc, {}, focusRequester, onFocus, end = end, acts = false) { }
 }
 
 /** An [InfoRow] whose [text] is there to be read: the kit's row, which ends after two lines, drawn here with all of them. */
 @Composable
-private fun ReadRow(title: String, text: String) {
+private fun ReadRow(title: String, text: String, aboutText: String = text) {
     val about = LocalAbout.current
-    FocusBox({}, Modifier.fillMaxWidth(), onFocus = { about?.invoke(title, text) }, plain = true, tapSound = null) {
+    FocusBox({}, Modifier.fillMaxWidth(), onFocus = { about?.invoke(title, aboutText) }, plain = true, tapSound = null) {
         val fp = LocalFire.current
         val focused = LocalItemFocused.current
         val animate = LocalAnim.current
@@ -788,7 +788,7 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
     ActionRow("Show the tour", TOUR_LINE, first, end = ListEnd.First) { a.openFromSettings(SetupStep.TOUR_TYPE) }
     ActionRow("Run the setup again", "Your settings stay as they are") { a.runSetupAgain() }
     Group("About")
-    InfoRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", about = "Source: github.com/robsretroroom/ember_keyboard")
+    ReadRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", aboutText = "Source: github.com/robsretroroom/ember_keyboard")
     val licences = remember { FocusRequester() }
     ActionRow("Licences", "The full licence text and notices", licences) { a.licences = true }
     // when the pop-up closes, the focus goes back to its row

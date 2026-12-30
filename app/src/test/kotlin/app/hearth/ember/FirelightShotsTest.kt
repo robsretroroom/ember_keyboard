@@ -554,6 +554,10 @@ class FirelightShotsTest {
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
     @Test fun phoneSystem320() = realEmber("phone_320_set_system", press = List(4) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(5))
 
+    // 0.3.0-rc14: Try it on 4:3 without a controller, its buttons in the last line too
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun squareSetupTry() = realEmber("square_setup_try", prefs = { it.setupDone = false }, touch = true) { putInt("step", app.hearth.ember.SetupStep.TRY.ordinal); putIntArray("trail", intArrayOf(0)) }
+
     // a letter typed: "Next" in place of "Skip"; a letter from a keyboard is no controller, so the tasks stay away
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneSetupTryTyped() = realEmber("phone_setup_try_typed", prefs = { it.setupDone = false }, press = listOf(key(android.view.KeyEvent.KEYCODE_H)), touch = true) {
