@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0-rc16
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- "About Ember" in System shows the version and what Ember is, and "Source code" opens its page on GitHub
+- The licences have a page of their own: one row for each part, with its owner and full text
+- The settings stand in the same order as in the other Firelight apps
+
+More changes:
+
+- In Look and sound, "Interface sounds" comes first in its group and "Vibration" last.
+- On a phone, a long name of a setting takes a second line.
+- The text of the Unicode licence was missing in the licences. It is there now.
+- This version uses kit 40 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/56e4fca. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc15
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
