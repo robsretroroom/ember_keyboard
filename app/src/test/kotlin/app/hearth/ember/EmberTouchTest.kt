@@ -359,12 +359,16 @@ class EmberTouchTest {
         Prefs(RuntimeEnvironment.getApplication()).also { it.setupDone = true; prefs(it) }
         val saved = Bundle().apply { putBoolean("settingsAnyway", true); putInt("step", -1); state() }
         val made = Robolectric.buildActivity(SettingsActivity::class.java).create(saved).start().postCreate(saved).resume().visible()
-        close = { made.pause().stop().destroy(); settle() }
+        close = { made.pause().stop().destroy(); isOpen = false; settle() }
+        isOpen = true
         return made.get().also { settle() }
     }
     /** Takes the last [screen] away, so its texts and its focus are gone too. */
     private var close = { }
-    private fun settle() { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)); rule.waitForIdle() }
+    private var pause = 1000L
+    /** Without any screen Compose's own wait would take two seconds each time. */
+    private var isOpen = true
+    private fun settle() { Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(pause)); if (isOpen) rule.waitForIdle() }
     private fun SettingsActivity.press(code: Int) {
         for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) dispatchKeyEvent(android.view.KeyEvent(0L, 0L, action, code, 0))
         settle()
@@ -534,6 +538,83 @@ class EmberTouchTest {
             }
         } finally { noticed(false) }
     }
+
+    /**
+     * The setup's last line on a phone held upright, at three widths, with the normal and the largest text, without and with a controller: no word on the
+     * screen is cut, the buttons stand whole in one line at the same height in every step, clear of Android's own bar, and an open
+     * keyboard or a controller's first press doesn't take the focus.
+     */
+    private fun lastLine(width: Int, height: Int) {
+        val inUse = app.hearth.ember.firelight.FireController.javaClass.getDeclaredMethod("setInUse", Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+        fun noticed(on: Boolean) { inUse.invoke(app.hearth.ember.firelight.FireController, on); settle() }
+        val androidsBar = 48
+        val wrong = mutableListOf<String>()
+        isOpen = false
+        pause = 120L // many screens, so without animations
+        android.provider.Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            for (scale in listOf(1f, 1.3f)) for (controller in listOf(false, true)) {
+                RuntimeEnvironment.setFontScale(scale)
+                val lines = mutableSetOf<Float>()
+                for (step in listOf(SetupStep.WELCOME, SetupStep.HEARTH, SetupStep.TURN_ON, SetupStep.LAYOUT, SetupStep.CONFIRM, SetupStep.LETTER, SetupStep.LOOK, SetupStep.TRY, SetupStep.READY)) {
+                    val at = "$width, text $scale, controller $controller, $step"
+                    noticed(controller)
+                    val a = screen({ it.setupDone = false; it.controllerMode = FireControllerMode.Auto }) { putInt("step", step.ordinal); if (step != SetupStep.WELCOME) putIntArray("trail", intArrayOf(0)) }
+                    /* the keyboard, as adjustResize gives it to the window: the room at the bottom that isn't the app's */
+                    fun bars(bottom: Int) {
+                        val insets = androidx.core.view.WindowInsetsCompat.Builder()
+                            .setInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars(), androidx.core.graphics.Insets.of(0, 24, 0, 0))
+                            .setInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars(), androidx.core.graphics.Insets.of(0, 0, 0, bottom)).build()
+                        a.window.decorView.dispatchApplyWindowInsets(insets.toWindowInsets()!!)
+                        settle()
+                    }
+                    bars(androidsBar)
+                    fun check(bottom: Int, what: String) {
+                        val buttons = rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().filter { n -> texts(n).any { it in forward || it == "I only use touch" } }
+                        if (buttons.isEmpty()) wrong += "$what: no buttons"
+                        for (b in buttons) {
+                            val r = b.boundsInWindow
+                            if (r.left < 0f || r.right > width || r.bottom > bottom || r.height < 41f) wrong += "$what: ${texts(b)} at $r"
+                        }
+                        if (buttons.map { it.boundsInWindow.center.y }.toSet().size > 1) wrong += "$what: not in one line"
+                        for (n in rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
+                            val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
+                            val t = l.singleOrNull() ?: continue
+                            val button = buttons.any { b -> texts(b) == texts(n) }
+                            val word = t.multiParagraph.intrinsics.minIntrinsicWidth > n.size.width + 1
+                            if (word || t.didOverflowHeight || (0 until t.lineCount).any { t.isLineEllipsized(it) } || (button && t.lineCount > 1)) wrong += "$what: cut: ${texts(n)} ${n.boundsInWindow.width} wide, ${t.lineCount} lines, whole ${t.multiParagraph.intrinsics.maxIntrinsicWidth}"
+                        }
+                        if (what == at) lines += buttons.first().boundsInWindow.center.y
+                    }
+                    check(height - androidsBar, at)
+                    if (step == SetupStep.TRY) {
+                        fun typing() = rule.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().size
+                        assertEquals("$at: the field has the focus", 1, typing())
+                        bars(280)
+                        check(height - 280, "$at, keyboard open")
+                        assertEquals("$at, keyboard open: the field keeps the focus", 1, typing())
+                    } else if (!controller && step != SetupStep.WELCOME) {
+                        for (i in 0..12) { if (focused().any { it in forward }) break; a.press(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }
+                        val before = focused()
+                        assertTrue("$at: on a button, $before", step == SetupStep.CONFIRM || before.any { it in forward })
+                        noticed(true)
+                        assertEquals("$at: the first press moves nothing", before, focused())
+                    }
+                    close()
+                }
+                println("LAST LINE $width $scale $controller: $lines")
+                if (lines.size != 1) wrong += "$width, text $scale, controller $controller: the line stands at $lines"
+            }
+        } finally { noticed(false); RuntimeEnvironment.setFontScale(1f) }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun theSetupsLastLineOnAPhone320() = lastLine(320, 640)
+    @Config(qualifiers = "w360dp-h740dp-port-mdpi")
+    @Test fun theSetupsLastLineOnAPhone360() = lastLine(360, 740)
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun theSetupsLastLineOnAPhone411() = lastLine(411, 891)
 
     /** "Private by design" and where Ember comes from are there to be read: on the narrowest phone all of it is. */
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
