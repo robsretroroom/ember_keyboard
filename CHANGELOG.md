@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc14
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The button hints in Settings and in the setup stand straight on the background, without a band behind them
+- On a 4:3 screen, Back, Skip and Next in the setup always stand in the last line, also before a controller is used
+- Ember's icon has a brighter red
+
+More changes:
+
+- On a phone, the System page shows the whole address of Ember's source code.
+- This version uses kit 38 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/86fb70b. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc13
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
