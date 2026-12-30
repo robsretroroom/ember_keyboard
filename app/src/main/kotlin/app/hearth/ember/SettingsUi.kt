@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -103,8 +104,10 @@ fun EmberApp(a: SettingsActivity) {
             FireBackdrop(LocalFire.current) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val step = a.step
-                    if (step != null) key(step) { SetupScreen(a, step) } else SettingsScreen(a)
-                    if (a.licences) LicencesPopup(a)
+                    // the licences are a page over the settings, which stay there unseen, so their focus and scrolling stay too
+                    if (step != null) key(step) { SetupScreen(a, step) } else Box(if (a.licences) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier) { SettingsScreen(a) }
+                    if (a.licences) LicencesScreen(a)
+                    if (a.about) AboutEmber(a)
                     if (a.controllerList >= 0) ControllerList(a)
                 }
             }
@@ -317,25 +320,17 @@ fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null
 
 /** An [InfoRow] whose [text] is there to be read: the kit's row, which ends after two lines, drawn here with all of them. */
 @Composable
-private fun ReadRow(title: String, text: String, aboutText: String = text) {
+private fun ReadRow(title: String, text: String, aboutText: String = text, end: ListEnd = ListEnd.None) {
     val about = LocalAbout.current
-    FocusBox({}, Modifier.fillMaxWidth(), onFocus = { about?.invoke(title, aboutText) }, plain = true, tapSound = null) {
+    FocusBox({}, Modifier.fillMaxWidth(), onFocus = { about?.invoke(title, aboutText) }, plain = true, end = end, tapSound = null) {
         DeadRow(true)
         WholeWords(title, text)
     }
 }
 
-/** A [ToggleRow] of the setup on a narrow screen: its title takes a second line where the kit's row would cut it. */
-@Composable
-fun WholeToggleRow(title: String, text: String, on: Boolean, focusRequester: FocusRequester? = null, onChange: (Boolean) -> Unit) {
-    FocusBox({ onChange(!on) }, Modifier.fillMaxWidth(), focusRequester = focusRequester, plain = true) {
-        WholeWords(title, text) { FireSwitch(on, LocalFire.current, onFocusFill = LocalItemFocused.current) }
-    }
-}
-
 /** The kit's setting row, drawn here with every line of its words. */
 @Composable
-private fun WholeWords(title: String, text: String, right: (@Composable () -> Unit)? = null) {
+private fun WholeWords(title: String, text: String) {
         val fp = LocalFire.current
         val focused = LocalItemFocused.current
         val animate = LocalAnim.current
@@ -349,7 +344,6 @@ private fun WholeWords(title: String, text: String, right: (@Composable () -> Un
                 BasicText(title, style = fireText(FireType.ROW, fireInk(focused, fp.onFocus, fp.text, animate), FontWeight.SemiBold))
                 BasicText(text, style = fireText(FireType.SMALL, fireInk(focused, fp.onFocusSub, fp.sub, animate)))
             }
-            right?.invoke()
         }
 }
 
@@ -594,13 +588,12 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester) {
     ToggleRow("Show button hints", "The bar under the keys", pr.showHints) { pr.showHints = it; a.refresh() }
     ToggleRow("Key popups", "The letter under your finger, larger above its key", pr.keyPopups) { pr.keyPopups = it; a.refresh() }
     Group("Sound and feel")
-    ToggleRow("Vibration", "On each key", pr.haptics) { pr.haptics = it; a.refresh() }
-    ToggleRow("Key click sound", "The typing sounds of the keys", pr.clickSound) { pr.clickSound = it; a.refresh() }
     // the settings', setup's and tour's sounds (the kit's table); A on the switch plays Select either way
-    val hearthHere = HearthTheme.installed
-    ToggleRow("Interface sounds", "Moving, choosing, going back", pr.menuSounds, end = if (hearthHere) ListEnd.None else ListEnd.Last) { pr.menuSounds = it; a.refresh() }
+    ToggleRow("Interface sounds", "Moving, choosing, going back", pr.menuSounds) { pr.menuSounds = it; a.refresh() }
+    ToggleRow("Key click sound", "The typing sounds of the keys", pr.clickSound) { pr.clickSound = it; a.refresh() }
     // only while Hearth is installed: as loud as its Sound volume; off, Android's media volume alone
-    if (hearthHere) ToggleRow("Follow Hearth\u2019s Sound volume", "Off: Android\u2019s media volume", pr.followHearthVolume, end = ListEnd.Last) { pr.followHearthVolume = it; a.refresh() }
+    if (HearthTheme.installed) ToggleRow("Follow Hearth\u2019s Sound volume", "Off: Android\u2019s media volume", pr.followHearthVolume) { pr.followHearthVolume = it; a.refresh() }
+    ToggleRow("Vibration", "On each key", pr.haptics, end = ListEnd.Last) { pr.haptics = it; a.refresh() }
 }
 
 /** Hearth's two switches: its colours, and its button layout. */
@@ -797,29 +790,38 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester) {
     }
 }
 
+/** When what a row opened ([open]) closes, the focus is on that row, also after a turn of the screen. */
+@Composable
+private fun FocusAfter(open: Boolean, row: FocusRequester) {
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(open) {
+        if (wasOpen && !open) runCatching { row.requestFocus() }
+        wasOpen = open
+    }
+}
+
 @Composable
 private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
     // the settings live outside Compose, and Compose skips a page whose inputs did not change: reading tick here redraws it after every change
     @Suppress("UNUSED_VARIABLE") val tick = a.tick
+    Group("Access")
+    ActionRow("Android keyboard list", "Turn keyboards on or off", first, end = ListEnd.First) { a.openKeyboardSettings() }
     Group("Help")
-    ActionRow("Show the tour", TOUR_LINE, first, end = ListEnd.First) { a.openFromSettings(SetupStep.TOUR_TYPE) }
+    ActionRow("Show the tour", TOUR_LINE) { a.openFromSettings(SetupStep.TOUR_TYPE) }
     ActionRow("Run the setup again", "Your settings stay as they are") { a.runSetupAgain() }
     Group("About")
-    ReadRow("Ember ${BuildConfig.VERSION_NAME} \"${BuildConfig.UPDATE_NAME}\"", "A controller-first keyboard in Hearth’s design. Source: github.com/robsretroroom/ember_keyboard", aboutText = "Source: github.com/robsretroroom/ember_keyboard")
+    val about = remember { FocusRequester() }
     val licences = remember { FocusRequester() }
-    ActionRow("Licences", "The full licence text and notices", licences) { a.licences = true }
-    // when the pop-up closes, the focus goes back to its row
-    var wasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(a.licences) {
-        if (wasOpen && !a.licences) runCatching { licences.requestFocus() }
-        wasOpen = a.licences
-    }
+    ActionRow(FireAboutWords.about(FireApp.Ember), FireAboutWords.version(BuildConfig.VERSION_NAME), about) { a.about = true }
+    ActionRow(FireAboutWords.SOURCE, SettingsActivity.SOURCE_PAGE, about = "Opens Ember\u2019s page on GitHub in your browser.") { a.openSource() }
+    ActionRow(FireAboutWords.LICENCES, FireAboutWords.LICENCES_SUB, licences) { a.openLicences() }
     ReadRow(
         "Private by design",
         "No internet access, and nothing you type is kept. Clipboard history, if you turn it on, stays in memory for an hour. Recent emoji stay on this device.",
+        end = ListEnd.Last,
     )
-    Group("Android")
-    ActionRow("Android keyboard list", "Turn keyboards on or off", end = ListEnd.Last) { a.openKeyboardSettings() }
+    FocusAfter(a.about, about)
+    FocusAfter(a.licences, licences)
 }
 
 /**

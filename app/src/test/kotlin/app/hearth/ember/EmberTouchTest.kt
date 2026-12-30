@@ -384,7 +384,7 @@ class EmberTouchTest {
     /** Every window opens on a very small screen with its button at its full height, above the hints. */
     private fun windows() {
         for ((state, button) in listOf<Pair<Bundle.() -> Unit, String>>(
-            { b: Bundle -> b.putInt("tab", 5); b.putBoolean("detail", true); b.putBoolean("licences", true) } to "Close",
+            { b: Bundle -> b.putInt("tab", 5); b.putBoolean("detail", true); b.putBoolean("about", true) } to "Close",
             { b: Bundle -> b.putInt("tab", 4); b.putBoolean("detail", true); b.putInt("controllerList", 0) } to "Cancel",
         )) {
             val a = screen(state = state)
@@ -400,7 +400,7 @@ class EmberTouchTest {
     @Config(qualifiers = "w320dp-h480dp-port-mdpi")
     @Test fun everyWindowKeepsItsButtonsOnANarrowScreen() = windows()
     /** A new window has to be added to [windows]. */
-    @Test fun allWindowsAreTested() = assertEquals(2, sources().sumOf { f -> f.readLines().count { "FireDialogCard(" in it && !it.trim().startsWith("*") } })
+    @Test fun allWindowsAreTested() = assertEquals(2, sources().sumOf { f -> f.readLines().count { ("FireDialogCard(" in it || "FireAboutDialog(" in it) && !it.trim().startsWith("*") } })
 
     /** In the controller's list the choice with the focus is seen whole, clear of the soft edges. */
     @Config(qualifiers = "w480dp-h320dp-land-mdpi")
@@ -616,16 +616,143 @@ class EmberTouchTest {
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
     @Test fun theSetupsLastLineOnAPhone411() = lastLine(411, 891)
 
-    /** "Private by design" and where Ember comes from are there to be read: on the narrowest phone all of it is. */
+    // ---- 0.3.0-rc16: About, the licences, no word cut in the settings on a phone
+
+    /** "Private by design" is there to be read: on the narrowest phone all of it is. No row of System is cut there either. */
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
-    @Test fun privateByDesignShowsWhole() {
+    @Test fun systemShowsWhole() {
         screen { putInt("tab", 5); putBoolean("detail", true) }
-        for (words in listOf("No internet access", "Source: github.com/robsretroroom/ember_keyboard")) {
-            val n = rule.onAllNodes(androidx.compose.ui.test.hasText(words, substring = true), useUnmergedTree = true).fetchSemanticsNodes().single()
+        val all = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+        val words = mutableListOf<String>()
+        for (n in all) {
             val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
-            assertTrue("$words: ${l.single().lineCount} lines", !l.single().didOverflowHeight && !l.single().isLineEllipsized(l.single().lineCount - 1) && l.single().lineCount > 2)
+            val t = l.single()
+            words += t.layoutInput.text.text
+            assertTrue("cut: ${words.last()}", !t.didOverflowHeight && (0 until t.lineCount).none { t.isLineEllipsized(it) })
         }
+        for (w in listOf("Android keyboard list", "Show the tour", "Run the setup again", "About Ember", "Source code", "Licences", "Private by design")) assertTrue("$w in $words", w in words)
+        assertTrue("$words", words.any { it.startsWith("No internet access") })
+        // in the guide's order
+        assertEquals(listOf("ACCESS", "HELP", "ABOUT"), words.map { it.uppercase() }.filter { it in listOf("ACCESS", "HELP", "ABOUT") })
         close()
+    }
+
+    private val up = android.view.KeyEvent.KEYCODE_DPAD_UP
+    private val down = android.view.KeyEvent.KEYCODE_DPAD_DOWN
+    private val confirm = android.view.KeyEvent.KEYCODE_BUTTON_A
+    private val back = android.view.KeyEvent.KEYCODE_BUTTON_B
+
+    /** From the first row of System down to the row [name]. */
+    private fun SettingsActivity.goTo(name: String) {
+        for (i in 0..12) { if (focused().any { it == name }) return; press(down) }
+        throw AssertionError("$name never has the focus: ${focused()}")
+    }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun theLicencesWithAController() {
+        val a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("tab", 5); putBoolean("detail", true) }
+        a.goTo("Licences")
+        a.press(confirm)
+        assertTrue("open", a.licences && !a.licencesNarrow)
+        assertEquals(0, a.licence)
+        a.press(android.view.KeyEvent.KEYCODE_BUTTON_R1)
+        assertTrue("R1 scrolls", a.licenceText.value > 0)
+        a.press(android.view.KeyEvent.KEYCODE_BUTTON_L1)
+        assertEquals("L1 scrolls back", 0, a.licenceText.value)
+        a.press(confirm)
+        assertTrue("confirm on a row does nothing here", a.licences && !a.licenceOpen)
+        // every row, seen whole when it has the focus
+        for (i in 1..a.licenceList.lastIndex) {
+            a.press(down)
+            assertEquals(i, a.licence)
+            assertEquals("each text starts at its top", 0, a.licenceText.value)
+            val name = a.licenceList[i].name
+            val n = rule.onAllNodes(androidx.compose.ui.test.hasText(name), useUnmergedTree = true).fetchSemanticsNodes().first()
+            assertEquals("$name is seen whole: ${n.boundsInRoot}", n.size.height.toFloat(), n.boundsInRoot.height, 0.6f)
+        }
+        a.press(down)
+        assertEquals("the last row is the end", a.licenceList.lastIndex, a.licence)
+        repeat(a.licenceList.size) { a.press(up) }
+        assertTrue("above the first row is the back button", a.licenceBack)
+        a.press(down)
+        assertTrue("and down leads back", !a.licenceBack && a.licence == 0)
+        a.press(back)
+        assertTrue("closed", !a.licences && a.detail)
+        assertTrue("the focus is on its row: ${focused()}", "Licences" in focused())
+        close()
+    }
+
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun theLicencesOnANarrowScreen() {
+        val a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("tab", 5); putBoolean("detail", true) }
+        a.goTo("Licences")
+        a.press(confirm)
+        assertTrue(a.licences && a.licencesNarrow && !a.licenceOpen)
+        a.press(down)
+        a.press(confirm)
+        assertTrue("the text has its own page", a.licenceOpen && a.licence == 1)
+        a.press(down)
+        assertTrue("down scrolls", a.licenceText.value > 0)
+        a.press(up)
+        a.press(up)
+        assertTrue("above the text is the back button", a.licenceBack)
+        a.press(confirm)
+        assertTrue("which leads to the list", a.licences && !a.licenceOpen && a.licence == 1 && !a.licenceBack)
+        a.press(confirm)
+        a.press(back)
+        assertTrue("as B does", a.licences && !a.licenceOpen)
+        a.press(back)
+        assertTrue("then to the settings", !a.licences && a.detail && "Licences" in focused())
+        close()
+    }
+
+    /** By touch, on a phone without a controller: a row opens its text, and the header's button leads back. */
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun theLicencesByTouch() {
+        val a = screen({ it.controllerMode = FireControllerMode.Off }) { putInt("tab", 5); putBoolean("detail", true); putBoolean("licences", true) }
+        rule.onNode(androidx.compose.ui.test.hasText("Fraunces") and androidx.compose.ui.test.hasClickAction()).performTouchInput { click() }
+        settle()
+        assertTrue(a.licenceOpen && a.licenceList[a.licence].name == "Fraunces")
+        a.onBackPressedDispatcher.onBackPressed(); settle()
+        assertTrue(a.licences && !a.licenceOpen)
+        a.onBackPressedDispatcher.onBackPressed(); settle()
+        assertTrue(!a.licences && a.detail)
+        close()
+    }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun aboutEmberOpensAndCloses() {
+        val a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("tab", 5); putBoolean("detail", true) }
+        a.goTo("About Ember")
+        for (button in listOf(confirm, back)) {
+            a.press(confirm)
+            assertTrue(a.about)
+            a.press(android.view.KeyEvent.KEYCODE_BUTTON_R1)
+            assertEquals("nothing behind it moves", 5, a.tab)
+            a.press(button)
+            assertTrue(!a.about && "About Ember" in focused())
+        }
+        a.goTo("Source code")
+        a.press(confirm)
+        val opened = Shadows.shadowOf(a).nextStartedActivity
+        assertEquals(android.content.Intent.ACTION_VIEW, opened.action)
+        assertEquals("https://github.com/robsretroroom/ember_keyboard", opened.dataString)
+        close()
+    }
+
+    /** Every part has its owner and its own full text, and the page and NOTICE.md name the same ones. */
+    @Test fun everyLicenceIsWhole() {
+        val all = emberLicences(RuntimeEnvironment.getApplication()).associateBy { it.name }
+        fun has(name: String, vararg words: String) = words.forEach { assertTrue("$name: $it", it in all.getValue(name).text) }
+        has("Ember", "GNU GENERAL PUBLIC LICENSE", "END OF TERMS AND CONDITIONS", "why-not-lgpl.html")
+        for (n in listOf("AndroidX and Jetpack Compose", "Kotlin", "kotlinx.coroutines", "JetBrains Annotations", "Guava (ListenableFuture)")) has(n, "1. Definitions.", "END OF TERMS AND CONDITIONS", "limitations under the License.")
+        has("Fraunces", "The Fraunces Project Authors", "PREAMBLE", "OTHER DEALINGS IN THE FONT SOFTWARE.")
+        has("emoji-data", "Cal Henderson", "Permission is hereby granted", "THE USE OR OTHER DEALINGS IN THE SOFTWARE.")
+        has("Unicode data files", "1991-2022 Unicode, Inc.", "Permission is hereby granted", "authorization of the copyright holder.")
+        assertTrue("one text never runs into the next", all.values.none { l -> listOf("MIT LICENSE", "UNICODE LICENSE", "APACHE LICENSE, VERSION 2.0").any { it in l.text } })
+        val notices = java.io.File("../NOTICE.md").readText().substringAfter("THIRD-PARTY SOFTWARE").substringBefore("APACHE LICENSE, VERSION 2.0")
+        assertEquals("a part in NOTICE.md is missing here, or the other way round", notices.lines().count { it.startsWith("- ") } + 2, all.size) // Kotlin and its coroutines share a line there; Ember has none
+        for (l in all.values) assertTrue(l.name, l.owner.isNotBlank() && l.licence.isNotBlank())
     }
 }

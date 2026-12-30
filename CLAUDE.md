@@ -16,6 +16,7 @@ missing or unclear, stop and tell Paul, so he can ask the guide chat. Its `CLAUD
 - **On "start" you build, test and release the test version as a pre-release yourself,** when every test ran and passed (read the log, not the green tick) and only the expected pictures changed. An unexpected picture: stop and show him.
 - **Stop before the release and report first** when it changes backups, restoring, saves, or deleting and moving files, or when data could get lost.
 - **A full release and any push to `main` only on his word.** Never overwrite a numbered release.
+- **Going back by going forward:** never offer or publish an older version; Android refuses it. If a version is bad, release the last good one again under a higher number, after checking that it reads what the bad one wrote. On his word, like every release.
 - New instructions come on top of his earlier decisions. If one clashes, stop at that point and ask, with a suggestion.
 - Focus, keys and typing stay as they are unless he asks. Everything can be reached with the controller, with a visible focus; touch keeps working.
 - Privacy: no internet permission, nothing typed is kept, clipboard history only in memory for an hour, recent emoji without text, no Android backup.
@@ -25,7 +26,7 @@ missing or unclear, stop and tell Paul, so he can ask the guide chat. Its `CLAUD
 ## Where things are
 
 - **Branches:** `firelight-kit` is the work branch (draft pull request #1 into `main`: never merge it unasked). `release-0.3.0` makes the test versions. `main` is the public version. `kit-…-test` belong to the guide chat: leave them, never copy their workflow.
-- **Code,** in `app/src/main/kotlin/app/hearth/ember/`: `EmberIme` (the keyboard service), `KeyboardUi`, `Layouts` (keys, layers, focus), `Ui`; `SettingsActivity` (settings and setup, steps), `SettingsUi`, `Setup` (setup, tour, Try it), `LicencesPopup`, `Handheld` (the drawing); `Prefs`, `HearthTheme` (what Hearth sends), `HeldBefore`. Ember's own Firelight drawing is in `firelight/ember/`. The kit is the submodule `firelight_kit`: `git submodule update --init firelight_kit`.
+- **Code,** in `app/src/main/kotlin/app/hearth/ember/`: `EmberIme` (the keyboard service), `KeyboardUi`, `Layouts` (keys, layers, focus), `Ui`; `SettingsActivity` (settings and setup, steps), `SettingsUi`, `Setup` (setup, tour, Try it), `Licences` (the page, and the window About), `Handheld` (the drawing); `Prefs`, `HearthTheme` (what Hearth sends), `HeldBefore`. Ember's own Firelight drawing is in `firelight/ember/`. The kit is the submodule `firelight_kit`: `git submodule update --init firelight_kit`.
 - **Tests,** in `app/src/test/…/ember/`: `EmberTouchTest` and `EmberImeHeldTest` (behaviour), `FirelightShotsTest` (pictures; references in `docs/firelight-pictures`). A new screen, window or list needs its test or picture.
 
 ## Tests
