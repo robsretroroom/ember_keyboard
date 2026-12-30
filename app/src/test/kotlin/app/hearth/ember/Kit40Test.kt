@@ -64,6 +64,7 @@ class Kit40Test {
         rule.waitForIdle(); rule.onRoot().captureRoboImage("build/screens/k40_$name.png")
     }
     private fun box(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+    private fun hints(vararg h: Pair<String, String>) = fireInOrder(h.map { FireHint(it.first, it.second) })
     private val long = "Keep the clipboard history after the device was restarted"
     private val file = "Screenshot_2026-12-30_the_whole_long_evening_in_Lanternfall-112403.png"
     private fun lic(n: String, l: String, o: String) = FireLicence(n, l, o, (1..14).joinToString("\n\n") { "$it. Permission is hereby granted, free of charge, to any person who has a copy of this software, to use, copy and change it, as long as this notice stays with every copy." })
@@ -119,7 +120,7 @@ class Kit40Test {
     @Test fun titles() { board("titles") { Titles(it, 28) }; rule.onNodeWithContentDescription(file).assertExists() }
     @Test @Config(qualifiers = UP0) fun titlesPhone() = board("titles_phone") { Titles(it, 16) }
     @Test fun shortNames() {
-        for (room in 6..60) { val s = fireShortName(file) { it.length <= room }; assertTrue("$room: $s", s.length <= room && s.endsWith(".png") == (room >= 8 || s.endsWith(".png")) && (s.length > 7 && s.endsWith(".png") || room < 9)) }
+        for (room in 6..60) { val s = fireShortName(file) { it.length <= room }; assertTrue("$room: $s", s.length <= room && s.endsWith(".png") && "\u2026" in s) }
         assertEquals("Trip.mkv", fireShortName("Trip.mkv") { true }); assertEquals("abc", fireShortName("abc") { false })
         val smile = "a\uD83D\uDE00".repeat(20) + ".png"; for (room in 8..30) { val s = fireShortName(smile) { it.length <= room }; assertTrue("no half sign in $s", s.indices.none { i -> s[i].isHighSurrogate() && (i == s.lastIndex || !s[i + 1].isLowSurrogate()) || s[i].isLowSurrogate() && (i == 0 || !s[i - 1].isHighSurrogate()) }) }
         assertTrue(fireShortName("no ending at all but a very long name") { it.length <= 12 }.contains("\u2026"))
