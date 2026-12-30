@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
+import app.hearth.ember.firelight.FIRE_LICENCES_WIDE
 import app.hearth.ember.firelight.FireController
 import app.hearth.ember.firelight.FireControllerMode
 import app.hearth.ember.firelight.FireSounds
