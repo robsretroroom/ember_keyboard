@@ -320,20 +320,37 @@ fun InfoRow(title: String, desc: String?, focusRequester: FocusRequester? = null
 private fun ReadRow(title: String, text: String, aboutText: String = text) {
     val about = LocalAbout.current
     FocusBox({}, Modifier.fillMaxWidth(), onFocus = { about?.invoke(title, aboutText) }, plain = true, tapSound = null) {
+        DeadRow(true)
+        WholeWords(title, text)
+    }
+}
+
+/** A [ToggleRow] of the setup on a narrow screen: its title takes a second line where the kit's row would cut it. */
+@Composable
+fun WholeToggleRow(title: String, text: String, on: Boolean, focusRequester: FocusRequester? = null, onChange: (Boolean) -> Unit) {
+    FocusBox({ onChange(!on) }, Modifier.fillMaxWidth(), focusRequester = focusRequester, plain = true) {
+        WholeWords(title, text) { FireSwitch(on, LocalFire.current, onFocusFill = LocalItemFocused.current) }
+    }
+}
+
+/** The kit's setting row, drawn here with every line of its words. */
+@Composable
+private fun WholeWords(title: String, text: String, right: (@Composable () -> Unit)? = null) {
         val fp = LocalFire.current
         val focused = LocalItemFocused.current
         val animate = LocalAnim.current
         val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
-        DeadRow(true)
-        Column(
+        Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).fireFocus(focused, FireFocusKind.Dense, FireSpec.ROW_RADIUS, fp, animate).clip(shape)
                 .fireFocusFill(focused, fp, shape, animate).padding(horizontal = 18.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(title, style = fireText(FireType.ROW, fireInk(focused, fp.onFocus, fp.text, animate), FontWeight.SemiBold))
-            BasicText(text, style = fireText(FireType.SMALL, fireInk(focused, fp.onFocusSub, fp.sub, animate)))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BasicText(title, style = fireText(FireType.ROW, fireInk(focused, fp.onFocus, fp.text, animate), FontWeight.SemiBold))
+                BasicText(text, style = fireText(FireType.SMALL, fireInk(focused, fp.onFocusSub, fp.sub, animate)))
+            }
+            right?.invoke()
         }
-    }
 }
 
 /** A row with a choice of a few options; each option is its own focus stop, as before. The chosen one is lit; focus is Dense. */

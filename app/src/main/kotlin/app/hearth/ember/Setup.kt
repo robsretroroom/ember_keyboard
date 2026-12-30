@@ -1,5 +1,10 @@
 package app.hearth.ember
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.CompositionLocalProvider
 import app.hearth.ember.firelight.fireListFade
@@ -280,24 +285,54 @@ private fun TurnOn(a: SettingsActivity) {
     // the two tasks as option cards with an ember each (a coal until done); root is another way, not a task, so it has no ember.
     // The step can't be skipped and doesn't go on by itself: once both are done, Next shows and takes the focus.
     Frame(a, SetupStep.TURN_ON, "Turn the keyboard on", text, content = {
-        CardRow {
-            OptionCard("Turn on Ember", if (enabled) "Done" else "Android\u2019s keyboard list", Modifier.weight(1f).fillMaxHeight(), FireSetupTask(enabled, !enabled), if (!enabled) first else null, canFocus = !enabled) { a.openKeyboardSettings() }
-            OptionCard("Make it your keyboard", if (selected) "Done" else "Pick Ember in Android\u2019s list", Modifier.weight(1f).fillMaxHeight(), FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
-        }
-        if (!enabled) CardRow {
-            OptionCard("Use root instead", "Without Android\u2019s list", Modifier.weight(1f), quiet = true) { a.useRoot() }
-            Spacer(Modifier.weight(1f))
-        }
+        val on = "Turn on Ember" to if (enabled) "Done" else "Android\u2019s keyboard list"
+        val pick = "Make it your keyboard" to if (selected) "Done" else "Pick Ember in Android\u2019s list"
+        val beside = cardsBeside(listOf(on, pick))
+        CardRow(beside, {
+            OptionCard(on.first, on.second, it, FireSetupTask(enabled, !enabled), if (!enabled) first else null, canFocus = !enabled) { a.openKeyboardSettings() }
+        }, {
+            OptionCard(pick.first, pick.second, it, FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
+        })
+        if (!enabled) CardRow(beside, { OptionCard("Use root instead", "Without Android\u2019s list", it, quiet = true) { a.useRoot() } }, null)
     }) {
         BackButton(a)
         if (enabled && selected) Pill("Next", primary = true, focusRequester = first) { a.next() }
     }
 }
 
-/** Two option cards beside each other, equally high also when only one of them needs another line (the guide's rule). */
+/**
+ * Two option cards beside each other, equally high also when only one of them needs another line (the guide's rule). Not [beside]: one
+ * under the other. Null leaves the place empty. Each card gets its place as a modifier.
+ */
 @Composable
-private fun CardRow(content: @Composable RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(4.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), content = content)
+private fun CardRow(beside: Boolean, vararg cards: (@Composable (Modifier) -> Unit)?, padding: PaddingValues = PaddingValues(4.dp)) {
+    if (beside) Row(Modifier.fillMaxWidth().padding(padding).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+        cards.forEach { card -> card?.invoke(Modifier.weight(1f).fillMaxHeight()) ?: Spacer(Modifier.weight(1f)) }
+    } else Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        cards.forEach { it?.invoke(Modifier.fillMaxWidth()) }
+    }
+}
+
+/**
+ * Whether these option cards (title and line, each with an ember) have room beside each other: on a narrow screen only while no word is
+ * cut. The kit's card has 20 at each side, an ember of 8 with 10 beside it, two lines for the title and three under it.
+ */
+@Composable
+private fun cardsBeside(cards: List<Pair<String, String>>): Boolean {
+    val screen = LocalConfiguration.current.screenWidthDp.dp
+    if (screen >= FireSpec.NARROW) return true
+    val measurer = rememberTextMeasurer()
+    val card = (screen - FireSetupSpec.WORDS_COMPACT * 2 - 8.dp - FireSpec.GAP) / 2 - 40.dp
+    val density = LocalDensity.current
+    fun fits(text: String, style: TextStyle, room: Dp, lines: Int): Boolean {
+        val px = with(density) { room.roundToPx() }
+        val l = measurer.measure(text, style, constraints = Constraints(maxWidth = px))
+        return l.lineCount <= lines && l.multiParagraph.intrinsics.minIntrinsicWidth <= px
+    }
+    val title = fireText(FireType.SETUP_CHOICE, LocalFire.current.text, FontWeight.SemiBold)
+    val line = fireText(FireType.SMALL, LocalFire.current.text)
+    return cards.all { (t, l) -> fits(t, title, card - 18.dp, 2) && fits(l, line, card, 3) }
+}
 
 /**
  * A setup choice or task: the kit's [FireOptionCard] (Grow focus) in Ember's focus handling. [task]: an ember before the
@@ -325,14 +360,11 @@ private fun ChooseLayout(a: SettingsActivity) {
     val text = if (remember { a.prefs.layout.isEmpty() }) "Chosen from the language of your device. Holding a letter still gives its accents."
     else "Holding a letter still gives its accents, on every layout. You can change this later in the settings."
     Frame(a, SetupStep.LAYOUT, "Which letters do you type with?", text, content = {
+        val beside = cardsBeside(LetterLayout.entries.map { it.title to it.sub })
         LetterLayout.entries.chunked(2).forEach { row ->
-            CardRow {
-                row.forEach { l ->
-                    // the layout in use has a lit ember, the others a coal
-                    OptionCard(l.title, l.sub, Modifier.weight(1f).fillMaxHeight(), FireSetupTask(l == now, next = true), if (l == now) first else null) { a.chooseLayout(l) }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
+            // the layout in use has a lit ember, the others a coal
+            fun card(l: LetterLayout): @Composable (Modifier) -> Unit = { OptionCard(l.title, l.sub, it, FireSetupTask(l == now, next = true), if (l == now) first else null) { a.chooseLayout(l) } }
+            CardRow(beside, card(row[0]), row.getOrNull(1)?.let { card(it) })
         }
     }) {
         BackButton(a)
@@ -392,10 +424,15 @@ private fun FollowHearth(a: SettingsActivity) {
     Frame(a, SetupStep.HEARTH, "Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", content = {
         // two rows with a switch, as in the settings and in the other apps: two cards under each other don't fit a handheld
         Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(6.dp)) {
-            ToggleRow("Match Hearth", "Theme and accent come from Hearth", match, first) { pr.matchHearth = it; a.refresh() }
-            ToggleRow(
+            // on a phone the long title may need a second line
+            val narrow = LocalConfiguration.current.screenWidthDp.dp < FireSpec.NARROW
+            val row: @Composable (String, String, Boolean, FocusRequester?, (Boolean) -> Unit) -> Unit = { title, text, on, focus, set ->
+                if (narrow) WholeToggleRow(title, text, on, focus, set) else ToggleRow(title, text, on, focus, onChange = set)
+            }
+            row("Match Hearth", "Theme and accent come from Hearth", match, first) { pr.matchHearth = it; a.refresh() }
+            row(
                 "Use Hearth\u2019s button layout",
-                if (pr.hearthLetter.isNotEmpty()) "The confirm button and its letter come from Hearth" else "The confirm button comes from Hearth", layout,
+                if (pr.hearthLetter.isNotEmpty()) "The confirm button and its letter come from Hearth" else "The confirm button comes from Hearth", layout, null,
             ) { pr.hearthLayout = it; a.refresh() }
         }
     }) {
@@ -411,9 +448,13 @@ private fun ConfirmButton(a: SettingsActivity) {
     if (!a.confirmAnswered) {
         // until the answer, the buttons of this page all mean an answer: pressing the button is the answer
         Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of the four on the right. Ember sets the rest from it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
-            BackButton(a, focusable = false)
-            // for touch alone
-            Pill(if (a.fromSettings) "Cancel" else "I only use touch", back = a.fromSettings) { a.onlyTouch() }
+            // closer together on the narrowest phones with a large text, so the long words are whole
+            val tight = LocalConfiguration.current.screenWidthDp < 340 && LocalDensity.current.fontScale > 1.15f
+            Row(horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                BackButton(a, focusable = false)
+                // for touch alone
+                Pill(if (a.fromSettings) "Cancel" else "I only use touch", back = a.fromSettings) { a.onlyTouch() }
+            }
         }
     } else {
         // the answer is shown and the step waits for Next; the confirm button now selects and the other goes back
@@ -435,14 +476,13 @@ private fun ButtonLetter(a: SettingsActivity) {
     Frame(
         a, SetupStep.LETTER, "Which letter is on that button?", "For the hints and the tour, so they show what is printed on your controller.",
         content = {
-            CardRow {
-                for (letter in listOf("A", "B")) {
-                    // choosing one lights its ember; Next goes on
-                    OptionCard(letter, "The letter on it is $letter", Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = letter }, FireSetupTask(letter == now, next = true), if (letter == now) first else null) {
-                        a.chooseLetter(letter)
-                    }
-                }
+            // choosing one lights its ember; Next goes on
+            val letters = listOf("A" to "The letter on it is A", "B" to "The letter on it is B")
+            fun card(i: Int): @Composable (Modifier) -> Unit = { place ->
+                val (letter, line) = letters[i]
+                OptionCard(letter, line, place.semantics { contentDescription = letter }, FireSetupTask(letter == now, next = true), if (letter == now) first else null) { a.chooseLetter(letter) }
             }
+            CardRow(cardsBeside(letters), card(0), card(1))
         },
     ) {
         BackButton(a)
@@ -742,13 +782,14 @@ private fun tryLabel(a: SettingsActivity, allDone: Boolean): String =
 
 /**
  * A field with Ember open and four small tasks. Nothing typed here is kept. With the keyboard closed it is a step like the
- * others (the kit's panel, the words, the tasks as option cards, Back and Skip in the line of the hints). While the keyboard is open the window
+ * others (the kit's panel, the words, the tasks as option cards, Back and Skip in the last line). While the keyboard is open the window
  * gets shorter (adjustResize): then the panel, the sentence and the bar step aside, and a one-line title, the field with
  * Back and Skip beside it and the four tasks in one row stay above the keys. The field never changes its place in the
  * layout, so it keeps the focus (and the keyboard) when the rest changes around it.
  * The tasks are all about buttons: while the hints are hidden (a phone without a controller) there is only the field, and one
  * letter is enough for "Next". What was typed counts for the tasks too, should a controller be connected meanwhile.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) // FlowRow
 @Composable
 private fun TryIt(a: SettingsActivity, wide: Boolean) {
     val fp = LocalFire.current
@@ -783,10 +824,11 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         // the keyboard is open: too little room for the whole step (the G2 keeps 140 to 160 above Ember's keys)
         val typing = maxHeight < 360.dp
         val panel = !typing && !a.fromSettings && maxWidth >= FireSpec.NARROW
-        // held sideways and on 4:3, with and without hints, Back and Skip stand in the line of the hints, as in every step, so there is room. Opened from the settings
+        val upright = maxWidth < FireSpec.NARROW
+        // Back and Skip stand in the last line on every screen, with and without hints, as in every step. Opened from the settings
         // they stand under the step, which then just fits a handheld: they keep 16 above the bar (the guide: at least 12), and
         // the gaps tighten a little more where Android's status bar takes some of the height.
-        val oneLine = panel || (!typing && !a.fromSettings && maxWidth >= FireSetupSpec.ONE_LINE)
+        val oneLine = !typing && !a.fromSettings
         val roomy = maxHeight >= 500.dp || oneLine
         // the words begin where the kit's frame has them, and so do the hints' end and the buttons
         val edge = if (a.fromSettings) 28.dp else FireSetupSpec.WORDS_COMPACT
@@ -817,17 +859,20 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                         BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = if (roomy) 10.dp else (2f - 2f * squeeze).dp), style = fireText(FireType.SETUP_TEXT, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f)) { TryField(text, change, field, if (buttonsToo) "Press ${l.letter(Pad.CONFIRM)} here, then type" else "Tap here, then type") { a.next() } }
+                        Box(Modifier.weight(1f)) { TryField(text, change, field, if (typing && upright) "" /* the caret stands there, and the words have no room */ else if (buttonsToo) "Press ${l.letter(Pad.CONFIRM)} here, then type" else "Tap here, then type") { a.next() } }
                         if (typing) buttons()
                     }
                     if (!buttonsToo) Unit
+                    else if (typing && upright) FlowRow(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        tasks.forEachIndexed { i, (key, label, _) -> Task(key, label, i in done, i == current) }
+                    }
                     else if (typing) Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
                         tasks.forEachIndexed { i, (key, label, _) -> Task(key, label, i in done, i == current) }
-                    } else tasks.indices.chunked(2).forEach { row ->
+                    } else {
                         // the tasks as the kit's task cards: a coal until done, then a lit ember; the next one brighter
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-                            row.forEach { i -> FireOptionCard(tasks[i].second, tasks[i].third, fp, false, Modifier.weight(1f).fillMaxHeight(), LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
-                        }
+                        val beside = cardsBeside(tasks.map { it.second to it.third })
+                        fun card(i: Int): @Composable (Modifier) -> Unit = { FireOptionCard(tasks[i].second, tasks[i].third, fp, false, it, LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
+                        tasks.indices.chunked(2).forEach { row -> CardRow(beside, card(row[0]), card(row[1]), padding = PaddingValues(horizontal = 4.dp)) }
                     }
                     if (!typing && !oneLine) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
                 } }

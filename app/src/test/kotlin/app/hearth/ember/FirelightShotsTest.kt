@@ -558,6 +558,16 @@ class FirelightShotsTest {
     @Config(qualifiers = "w622dp-h467dp-land-mdpi")
     @Test fun squareSetupTry() = realEmber("square_setup_try", prefs = { it.setupDone = false }, touch = true) { putInt("step", app.hearth.ember.SetupStep.TRY.ordinal); putIntArray("trail", intArrayOf(0)) }
 
+    // 0.3.0-rc15: the narrowest phone with the largest text: the cards stand one under the other, so no word is cut
+    private fun large(name: String, step: app.hearth.ember.SetupStep) = try {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        withController(name, step)
+    } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun phoneLargeTurnOn() = large("phone_320_setup_turn_on_large", app.hearth.ember.SetupStep.TURN_ON)
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun phoneLargeHearth() = large("phone_320_setup_hearth_large", app.hearth.ember.SetupStep.HEARTH)
+
     // a letter typed: "Next" in place of "Skip"; a letter from a keyboard is no controller, so the tasks stay away
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneSetupTryTyped() = realEmber("phone_setup_try_typed", prefs = { it.setupDone = false }, press = listOf(key(android.view.KeyEvent.KEYCODE_H)), touch = true) {

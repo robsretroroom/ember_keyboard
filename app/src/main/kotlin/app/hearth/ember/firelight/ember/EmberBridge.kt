@@ -26,13 +26,13 @@ import app.hearth.ember.LocalPal
  * The bridge from Ember's own drawing parts to Firelight.
  *
  * Ember's screens are drawn by its own small kit: Ui.kt and SettingsUi.kt (FocusBox, Pill, ToggleRow, Hint). Those parts decide focus (focus requesters, onFocus,
- * long press, where focus goes) and that stays exactly as it is. Only what they draw moves to Firelight, through this
+ * long press, where focus goes) and that stays exactly as it is. Only what they draw is Firelight's, through this
  * file:
  *
  *  1. Wrap the app's root once in [ProvideFire]: it gives every screen the Firelight palette ([LocalFire]) and type.
  *  2. In the app's own parts, replace the drawing (background, border, shadow, the focus ring) by [fireItem] and the
  *     text colours by [onItem] / [onItemSub]. Keep every focus and click modifier where it is, in the same order.
- *  3. Then move whole screens onto the layouts of Ember's kit, one at a time, as docs/FIRELIGHT-MOVE.md lists them.
+ *  3. Whole screens use the layouts of the kit; what Ember draws itself is in this folder.
  */
 
 /** The Firelight palette for Ember's palette: its theme picks Dark, Light or AMOLED, and its accent tints the glow. */
