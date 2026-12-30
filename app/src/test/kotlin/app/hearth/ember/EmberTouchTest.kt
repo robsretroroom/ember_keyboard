@@ -512,14 +512,39 @@ class EmberTouchTest {
         assertEquals(listOf("L1/R1", "B", "A", "Start"), order(true))
     }
 
-    /** "Private by design" is there to be read: on the narrowest phone all of it is. */
+    /** On 4:3 without hints: with the focus on the last button, a controller's first press brings the hints, and the button stays where it is, focus and all. */
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun theFirstPressOnAControllerMovesNoButton() {
+        val inUse = app.hearth.ember.firelight.FireController.javaClass.getDeclaredMethod("setInUse", Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+        fun noticed(on: Boolean) { inUse.invoke(app.hearth.ember.firelight.FireController, on); settle() }
+        try {
+            for ((step, button) in listOf(SetupStep.LAYOUT to "Next", SetupStep.LOOK to "Next", SetupStep.TRY to "Skip")) {
+                noticed(false)
+                val a = screen({ it.setupDone = false; it.controllerMode = FireControllerMode.Auto }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+                for (i in 0..12) { if (focused().any { it in forward }) break; a.press(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }
+                if (button !in focused()) a.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+                val before = focused()
+                assertTrue("$step: on $button, $before", button in before)
+                fun hints() = rule.onAllNodes(androidx.compose.ui.test.hasText("Select"), useUnmergedTree = true).fetchSemanticsNodes().size
+                assertEquals("$step: no hints yet", 0, hints())
+                noticed(true)
+                assertEquals("$step: the hints are there", 1, hints())
+                assertEquals("$step: same button, same place, still the focus", before, focused())
+                close()
+            }
+        } finally { noticed(false) }
+    }
+
+    /** "Private by design" and where Ember comes from are there to be read: on the narrowest phone all of it is. */
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
     @Test fun privateByDesignShowsWhole() {
         screen { putInt("tab", 5); putBoolean("detail", true) }
-        val n = rule.onAllNodes(androidx.compose.ui.test.hasText("No internet access", substring = true), useUnmergedTree = true).fetchSemanticsNodes().single()
-        val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
-        assertTrue("${l.single().lineCount} lines", !l.single().didOverflowHeight && !l.single().isLineEllipsized(l.single().lineCount - 1) && l.single().lineCount > 2)
+        for (words in listOf("No internet access", "Source: github.com/robsretroroom/ember_keyboard")) {
+            val n = rule.onAllNodes(androidx.compose.ui.test.hasText(words, substring = true), useUnmergedTree = true).fetchSemanticsNodes().single()
+            val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
+            assertTrue("$words: ${l.single().lineCount} lines", !l.single().didOverflowHeight && !l.single().isLineEllipsized(l.single().lineCount - 1) && l.single().lineCount > 2)
+        }
         close()
     }
 }

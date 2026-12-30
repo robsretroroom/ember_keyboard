@@ -783,10 +783,10 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         // the keyboard is open: too little room for the whole step (the G2 keeps 140 to 160 above Ember's keys)
         val typing = maxHeight < 360.dp
         val panel = !typing && !a.fromSettings && maxWidth >= FireSpec.NARROW
-        // held sideways, and on 4:3 with a controller, Back and Skip stand in the line of the hints, as in every step, so there is room. Opened from the settings
+        // held sideways and on 4:3, with and without hints, Back and Skip stand in the line of the hints, as in every step, so there is room. Opened from the settings
         // they stand under the step, which then just fits a handheld: they keep 16 above the bar (the guide: at least 12), and
         // the gaps tighten a little more where Android's status bar takes some of the height.
-        val oneLine = panel || (!typing && !a.fromSettings && buttonsToo && maxWidth >= FireSetupSpec.ONE_LINE)
+        val oneLine = panel || (!typing && !a.fromSettings && maxWidth >= FireSetupSpec.ONE_LINE)
         val roomy = maxHeight >= 500.dp || oneLine
         // the words begin where the kit's frame has them, and so do the hints' end and the buttons
         val edge = if (a.fromSettings) 28.dp else FireSetupSpec.WORDS_COMPACT
@@ -813,8 +813,8 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                     } else {
                         if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accent))
                         // from the settings the header already says "Try it"
-                        if (!a.fromSettings) BasicText("Try it yourself", style = fireTitle(28.sp, fp.text), maxLines = 2)
-                        BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = if (roomy) 10.dp else (2f - 2f * squeeze).dp), style = fireText(16.sp, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
+                        if (!a.fromSettings) BasicText("Try it yourself", style = fireTitle(FireType.SETUP_TITLE, fp.text), maxLines = 2)
+                        BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = if (roomy) 10.dp else (2f - 2f * squeeze).dp), style = fireText(FireType.SETUP_TEXT, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.weight(1f)) { TryField(text, change, field, if (buttonsToo) "Press ${l.letter(Pad.CONFIRM)} here, then type" else "Tap here, then type") { a.next() } }

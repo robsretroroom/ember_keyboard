@@ -75,9 +75,9 @@ fun EmberSetupFrame(
         val words: @Composable ColumnScope.() -> Unit = {
             if (steps.isNotEmpty()) BasicText("STEP ${step + 1} OF ${steps.size}", style = fireCaps(pal.accent))
             if (buttonsBeside) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText(title, Modifier.weight(1f), style = fireTitle(28.sp, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(title, Modifier.weight(1f), style = fireTitle(FireType.SETUP_TITLE, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 buttons()
-            } else BasicText(title, style = fireTitle(28.sp, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            } else BasicText(title, style = fireTitle(FireType.SETUP_TITLE, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (text != null) BasicText(text, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 22.sp))
         }
         if (wide) Row(Modifier.fillMaxSize()) {
@@ -155,7 +155,7 @@ private fun StepList(steps: List<String>, step: Int, pal: FirePal, rowHeight: Dp
                 Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) { FireEmberDot(i <= step, pal, size = if (i == step) 10.dp else 8.dp, strong = i == step) }
                 BasicText(
                     s,
-                    style = fireText(14.sp, when { i == step -> pal.text; i < step -> pal.sub; else -> pal.sub.copy(alpha = 0.55f) }, if (i == step) FontWeight.Bold else FontWeight.Medium),
+                    style = fireText(FireType.SETUP_STEP, when { i == step -> pal.text; i < step -> pal.sub; else -> pal.sub.copy(alpha = 0.55f) }, if (i == step) FontWeight.Bold else FontWeight.Medium),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
