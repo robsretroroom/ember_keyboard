@@ -81,7 +81,7 @@ class Kit38Test {
     /** Kit 37 squeezed A until its word was gone and still counted it as fitting. */
     @Test @Config(qualifiers = "w330dp-h300dp-hdpi") fun hintsOrNone() {
         val seen = mutableStateMapOf<String, Int>()
-        board("or_none") { pal -> Column { listOf(90, 200).forEach { w -> Box(Modifier.width(w.dp).height(56.dp).testTag("row$w")) { FireHintRow(hints("A" to "Select this one", "B" to "Back"), Modifier.testTag("in$w"), orNone = true) { FireHintItem(it, pal, Modifier.testTag("$w${it.key}")) } } } } }
+        board("or_none") { pal -> Column { listOf(90, 200).forEach { w -> Box(Modifier.width(w.dp).height(56.dp).testTag("row$w")) { FireHintRow(hints("A" to "Select this one", "B" to "Back"), Modifier.testTag("in$w"), orNone = true) { FireHintItem(it, pal, Modifier.testTag("$w-${it.key}")) } } } } }
         assertEquals("no room for the word: no hint at all", 0f, (box("in90").right - box("in90").left).value, 0.6f)
         assertTrue("room for A alone", (box("in200").right - box("in200").left).value > 120f); assertTrue(seen.isEmpty())
     }
@@ -138,8 +138,7 @@ class Kit38Test {
 
     // ---- the finished pictures ----
 
-    @Composable private fun TourBar(pal: FirePal, m: Modifier, own: @Composable () -> Unit = {}) = FireBottomBar(pal, hints("A" to "Next", "B" to "Back", "Start" to "Skip tour"), m, own = own)
-    @Composable private fun FireBottomBar(pal: FirePal, h: List<FireHint>, m: Modifier, own: @Composable () -> Unit) = FireBottomBar(pal, h, m) { own() }
+    @Composable private fun TourBar(pal: FirePal, m: Modifier, own: @Composable () -> Unit = {}) = FireBottomBar(pal, hints("A" to "Next", "B" to "Back", "Start" to "Skip tour"), m) { own() }
     @Test fun hearthTour() = board("fin_hearth") { pal -> Middle("hearth_list.png", 833, 469, 0); val d = LocalDensity.current.density
         fun r(l: Float, t: Float, rr: Float, b: Float) = Rect(l * d, t * d, rr * d, b * d)
         FireTourVeil(pal, r(28f, 68f, 805f, 128f), FireSpec.ROW_RADIUS, hole = FireTourSpec.HOLE_ROW)
