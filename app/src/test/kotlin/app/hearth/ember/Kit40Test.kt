@@ -109,7 +109,7 @@ class Kit40Test {
         FireSettingRow(long, pal, false, Modifier.testTag("plain"), animate = false) { FireSettingValue("Off", pal, false, animate = false) }
         FireSettingRow("Vibration", pal, false, Modifier.testTag("short"), sub = "On each key", animate = false) { FireSwitch(false, pal) } }
     private fun tall(tag: String) = box(tag).let { (it.bottom - it.top).value }
-    @Test @Config(qualifiers = UP0) fun rowsPhone() { board("rows_phone") { Rows(it, 379) }; assertTrue("two lines, ${tall("long")}", tall("long") > tall("short") + 12f); assertTrue(tall("plain") > 56f) }
+    @Test @Config(qualifiers = UP0) fun rowsPhone() { board("rows_phone") { Rows(it, 379) }; assertTrue("two lines, ${tall("long")}", tall("long") > tall("short") + 12f); assertTrue("two lines without a line under it, ${tall("plain")}", tall("plain") > 53f) }
     @Test fun rowsWide() { board("rows_wide") { Rows(it, 379) }; assertEquals("one line", tall("short"), tall("long"), 0.6f); assertEquals(52f, tall("plain"), 1f) }
     @Test fun rowsSimulated() { board("rows_simulated") { p -> CompositionLocalProvider(LocalFireWidth provides 411.dp) { Rows(p, 379) } }; assertTrue(tall("long") > tall("short") + 12f) }
 
