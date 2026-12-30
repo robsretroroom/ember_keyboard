@@ -92,6 +92,12 @@ class Kit41Test {
     @Test @Config(qualifiers = "w320dp-h480dp-port-hdpi", fontScale = 1.3f) fun cardsUprightLeast() { cardStep("cards_upright_least", true, true); assertTrue(box("cards").bottom < box("Back").top && box("Back").bottom.value <= 480f) }
     @Test @Config(qualifiers = UP1) fun firstUpright() = setup("first_upright", FireApp.Wildfire, 0, true, true, "Welcome to Wildfire", "A calm browser for your handheld.", buttons = listOf("Next"))
 
+    /** Next stands at the same place alone and beside Back; a button is never wider than half the row, or than 320. */
+    private fun place(name: String, compact: Boolean, buttons: List<String>) = setup(name, FireApp.Ember, 1, compact, false, "Turn it on", "One button, or two.", buttons = buttons)
+    @Test fun nextAloneWide() { place("next_alone", false, listOf("Next")); assertEquals(793f, box("Next").right.value, 1f); assertEquals(248.5f, w("Next"), 1.5f) }
+    @Test fun nextAndBackWide() { place("next_and_back", false, listOf("Back", "Next")); assertEquals(793f, box("Next").right.value, 1f); assertEquals(248.5f, w("Next"), 1.5f) }
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun nextAndBackBig() { place("next_and_back_big", false, listOf("Back", "Next")); assertEquals(1240f, box("Next").right.value, 1f); assertEquals(320f, w("Next"), 1f); assertEquals(320f, w("Back"), 1f) }
+
     // ---- the actions at the bottom of a page
 
     private fun actions(name: String, labels: List<Pair<String, List<String>?>>, main: Boolean, search: Boolean = false) = board("actions_$name") { pal ->

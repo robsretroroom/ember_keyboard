@@ -169,6 +169,10 @@ private fun Frame(
         val steps = a.tick.let { a.stepNames }
         val index = setupIndex(step, steps)
         val (page, pages) = a.tick.let { a.pageOf(step) }
+        // the drawing takes the room the words leave it: as wide as they are, unless that is too high, and never smaller than it was
+        val across = maxWidth - if (maxWidth < FireSpec.NARROW) FireSetupSpec.WORDS_COMPACT * 2 else FireSetupSpec.PANEL_WIDTH + FireSpec.EDGE + FireSetupSpec.WORDS * 2
+        val high = maxHeight - 104.dp - 148.dp * LocalDensity.current.fontScale
+        val drawing = minOf(across, high * (470f / 216f), 640.dp).coerceAtLeast(minOf(across, 300.dp))
         FireSetupFrame(
             FireApp.Ember, fp, steps, index, title, text = text, compact = maxWidth < FireSpec.NARROW, upright = heldUpright(),
             animate = LocalAnim.current, within = page.toFloat() / pages, count = fireSetupCount(index, steps.size, page, pages),
@@ -182,7 +186,7 @@ private fun Frame(
                     verticalArrangement = Arrangement.spacedBy(if (full) 0.dp else 8.dp),
                 ) {
                     CompositionLocalProvider(LocalInFade provides true) {
-                        picture?.invoke(Modifier.width(300.dp))
+                        picture?.invoke(Modifier.width(drawing))
                         content()
                     }
                 }
@@ -315,6 +319,8 @@ private fun TurnOn(a: SettingsActivity) {
     }) {
         BackButton(a)
         if (enabled && selected) Pill("Next", primary = true, focusRequester = first) { a.next() }
+        // Next will stand here
+        else if (!heldUpright()) Spacer(Modifier)
     }
 }
 
@@ -888,7 +894,7 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
             // held upright: the logo and the embers at the top and the words above the buttons, as in every step
             if (heldUpright() && !a.fromSettings) FireSetupUpright(
                 FireApp.Ember, fp, steps.size, index, Modifier.weight(1f), LocalAnim.current, words = { words(Modifier) },
-                buttons = { if (oneLine) FireSetupBar(start = FireWideSpec.EDGE) { SetupButtons(buttons) } },
+                buttons = { if (oneLine) FireSetupBar(start = FireWideSpec.EDGE, upright = true) { SetupButtons(buttons) } },
             ) else Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (panel) EmberSetupPanel(fp, steps, index)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
