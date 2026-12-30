@@ -786,7 +786,7 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         // held sideways and on 4:3, with and without hints, Back and Skip stand in the line of the hints, as in every step, so there is room. Opened from the settings
         // they stand under the step, which then just fits a handheld: they keep 16 above the bar (the guide: at least 12), and
         // the gaps tighten a little more where Android's status bar takes some of the height.
-        val oneLine = panel || (!typing && !a.fromSettings && maxWidth >= FireSetupSpec.ONE_LINE)
+        val oneLine = panel || (!typing && !a.fromSettings)
         val roomy = maxHeight >= 500.dp || oneLine
         // the words begin where the kit's frame has them, and so do the hints' end and the buttons
         val edge = if (a.fromSettings) 28.dp else FireSetupSpec.WORDS_COMPACT
