@@ -172,7 +172,7 @@ class FirelightShotsTest {
     /**
      * Ember's own settings screen in a state. [prefs] is set before the screen opens (the setup counts as done unless it
      * says otherwise); [state] is the screen's saved state, so it opens straight in that state, as after a turn of the
-     * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "licences".
+     * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "about", "licences".
      * [press]: buttons pressed once it is open.
      */
     private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), touch: Boolean = false, state: android.os.Bundle.() -> Unit = {}) {
@@ -252,7 +252,7 @@ class FirelightShotsTest {
         putBoolean("fromSettings", true)
     }
 
-    // the licences over the System page
+    // the licences
     @Test fun realLicences() = realEmber("real_licences") { page(5)(this); putBoolean("licences", true) }
 
     // the setup, step by step (a first start: the setup is not done yet), with Welcome behind each step
@@ -552,7 +552,27 @@ class FirelightShotsTest {
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneSetupTryController() = withController("phone_setup_try_controller", app.hearth.ember.SetupStep.TRY)
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
-    @Test fun phoneSystem320() = realEmber("phone_320_set_system", press = List(4) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(5))
+    @Test fun phoneSystem320() = realEmber("phone_320_set_system", press = List(6) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(5))
+
+    // 0.3.0-rc16: the group About, its window, and the licences on the G2 and on narrow screens
+    private fun downs(n: Int) = List(n) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }
+    private val licences: android.os.Bundle.() -> Unit = { page(5)(this); putBoolean("licences", true) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetSystemAbout() = realEmber("real_set_system_about_handheld", press = downs(3), state = page(5))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realSetLookSounds() = realEmber("real_set_look_sounds_handheld", press = downs(16), state = page(3))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realAbout() = realEmber("real_about_handheld") { page(5)(this); putBoolean("about", true) }
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun smallAbout() = realEmber("small_about") { page(5)(this); putBoolean("about", true) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realLicencesHandheld() = realEmber("real_licences_handheld", press = downs(6), state = licences)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun realLicencesBack() = realEmber("real_licences_back_handheld", press = listOf(key(android.view.KeyEvent.KEYCODE_DPAD_UP)), state = licences)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneLicences() = phone("licences", state = licences)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneLicencesText() = phone("licences_text") { licences(this); putInt("licence", 6); putBoolean("licenceOpen", true) }
 
     // 0.3.0-rc14: Try it on 4:3 without a controller, its buttons in the last line too
     @Config(qualifiers = "w622dp-h467dp-land-mdpi")

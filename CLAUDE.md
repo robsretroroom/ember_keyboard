@@ -16,6 +16,7 @@ missing or unclear, stop and tell Paul, so he can ask the guide chat. Its `CLAUD
 - **On "start" you build, test and release the test version as a pre-release yourself,** when every test ran and passed (read the log, not the green tick) and only the expected pictures changed. An unexpected picture: stop and show him.
 - **Stop before the release and report first** when it changes backups, restoring, saves, or deleting and moving files, or when data could get lost.
 - **A full release and any push to `main` only on his word.** Never overwrite a numbered release.
+- **Going back by going forward:** never offer or publish an older version; Android refuses it. If a version is bad, release the last good one again under a higher number, after checking that it reads what the bad one wrote. On his word, like every release.
 - New instructions come on top of his earlier decisions. If one clashes, stop at that point and ask, with a suggestion.
 - Focus, keys and typing stay as they are unless he asks. Everything can be reached with the controller, with a visible focus; touch keeps working.
 - Privacy: no internet permission, nothing typed is kept, clipboard history only in memory for an hour, recent emoji without text, no Android backup.
@@ -25,13 +26,14 @@ missing or unclear, stop and tell Paul, so he can ask the guide chat. Its `CLAUD
 ## Where things are
 
 - **Branches:** `firelight-kit` is the work branch (draft pull request #1 into `main`: never merge it unasked). `release-0.3.0` makes the test versions. `main` is the public version. `kit-…-test` belong to the guide chat: leave them, never copy their workflow.
-- **Code,** in `app/src/main/kotlin/app/hearth/ember/`: `EmberIme` (the keyboard service), `KeyboardUi`, `Layouts` (keys, layers, focus), `Ui`; `SettingsActivity` (settings and setup, steps), `SettingsUi`, `Setup` (setup, tour, Try it), `LicencesPopup`, `Handheld` (the drawing); `Prefs`, `HearthTheme` (what Hearth sends), `HeldBefore`. Ember's own Firelight drawing is in `firelight/ember/`. The kit is the submodule `firelight_kit`: `git submodule update --init firelight_kit`.
+- **Code,** in `app/src/main/kotlin/app/hearth/ember/`: `EmberIme` (the keyboard service), `KeyboardUi`, `Layouts` (keys, layers, focus), `Ui`; `SettingsActivity` (settings and setup, steps), `SettingsUi`, `Setup` (setup, tour, Try it), `Licences` (the page, and the window About), `Handheld` (the drawing); `Prefs`, `HearthTheme` (what Hearth sends), `HeldBefore`. Ember's own Firelight drawing is in `firelight/ember/`. The kit is the submodule `firelight_kit`: `git submodule update --init firelight_kit`.
 - **Tests,** in `app/src/test/…/ember/`: `EmberTouchTest` and `EmberImeHeldTest` (behaviour), `FirelightShotsTest` (pictures; references in `docs/firelight-pictures`). A new screen, window or list needs its test or picture.
 
 ## Tests
 
 - **On GitHub:** a push to `firelight-kit` runs them, in the job "pictures" of pull request #1 (about 10 minutes), and releases nothing. No run at all: the pull request conflicts with `main` (`gh api …/pulls/1`, `mergeable_state`); merge `main` into `firelight-kit`.
 - **Here:** JDK 17 or newer, Gradle 8.10.2 (there is no wrapper), Android SDK 35 with `ANDROID_HOME`, all outside the repo: `gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberTouchTest" --max-workers=1`. Pictures land in `app/build/screens`, pixel for pixel as GitHub's. If Maven answers 429, wait and try again, 15 minutes at most, then use GitHub.
+- **Android's SDK:** Paul accepts Google's licence for it. Every chat for this app may download the SDK into its own workspace, outside the repo, without asking again. If Google's servers can't be reached, don't look for a way around it: GitHub builds.
 - **Pictures:** `python3 -I tools/firelight-pictures.py decode <log of the job "pictures"> <folder> ember`; `FIRECHANGE` lines name every change. After looking at them: `… update <folder> docs/firelight-pictures`.
 - `gh api` with REST works; GraphQL (`gh pr`, `gh release download`) doesn't: download assets by their id. Never "Run workflow" on `firelight-kit`: it replaces "Latest debug build".
 

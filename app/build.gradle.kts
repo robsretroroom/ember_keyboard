@@ -85,7 +85,7 @@ android {
     }
 }
 
-/** Copies LICENSE and NOTICE.md into the app, so the Licences pop-up always shows the same texts as the repo. */
+/** Copies LICENSE and NOTICE.md into the app, so the licences always show the same texts as the repo. */
 abstract class LicenceTexts : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)

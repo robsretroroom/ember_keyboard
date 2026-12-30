@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
+import app.hearth.ember.firelight.FIRE_LICENCES_WIDE
 import app.hearth.ember.firelight.FireController
 import app.hearth.ember.firelight.FireControllerMode
 import app.hearth.ember.firelight.FireSounds
@@ -83,12 +84,28 @@ class SettingsActivity : ComponentActivity() {
     /** The list of "Controller" is open: the row with the focus (3 is Cancel), or -1. It then takes every button, see controllerKey. */
     var controllerList by mutableIntStateOf(-1)
 
-    /** The Licences pop-up is open. It then takes every button, see licencesKey. */
+    /** The window "About Ember" is open. It then takes every button, see aboutKey. */
+    var about by mutableStateOf(false)
+
+    /** The licences are open. They then take every button, see licencesKey. */
     var licences by mutableStateOf(false)
-    /** Scrolls the open pop-up: -1 up or 1 down, and whether the button is being held. */
-    var licencesScroll: ((Int, Boolean) -> Unit)? = null
-    /** Goes up with each button press in the pop-up, so its Close button takes the focus back after a touch. */
-    var licencesPress by mutableIntStateOf(0)
+    /** The row in the licences, see [showLicence]. */
+    var licence by mutableIntStateOf(0)
+        private set
+    /** On a narrow screen: the text of [licence] is open on its own page. */
+    var licenceOpen by mutableStateOf(false)
+        private set
+    /** The focus is on the licences' back button. */
+    var licenceBack by mutableStateOf(false)
+        private set
+    /** Where the text of [licence] is scrolled to; each text starts at its top. */
+    var licenceText by mutableStateOf(androidx.compose.foundation.ScrollState(0))
+        private set
+    val licenceList by lazy { emberLicences(this) }
+    /** Too narrow for a licence's text beside the list: measured as the kit does. */
+    val licencesNarrow: Boolean get() = resources.displayMetrics.let { it.widthPixels / it.density } < FIRE_LICENCES_WIDE.value
+    /** Scrolls the open text (a licence, or the window "About Ember"): -1 up or 1 down, and whether the button is being held. */
+    var textScroll: ((Int, Boolean) -> Unit)? = null
 
     /** 1 while the focused settings row is one A does nothing on (locked by Hearth, or plain information), see LocalDeadRows. */
     val deadRows = mutableIntStateOf(0)
@@ -131,7 +148,10 @@ class SettingsActivity : ComponentActivity() {
             tab = savedInstanceState.getInt("tab")
             detail = savedInstanceState.getBoolean("detail")
             settingsAnyway = savedInstanceState.getBoolean("settingsAnyway")
+            about = savedInstanceState.getBoolean("about")
             licences = savedInstanceState.getBoolean("licences")
+            licence = savedInstanceState.getInt("licence")
+            licenceOpen = savedInstanceState.getBoolean("licenceOpen")
             controllerList = savedInstanceState.getInt("controllerList", -1)
             confirmAsked = savedInstanceState.getBoolean("confirmAsked")
             confirmAnswered = savedInstanceState.getBoolean("confirmAnswered")
@@ -155,8 +175,11 @@ class SettingsActivity : ComponentActivity() {
         outState.putInt("tab", tab)
         outState.putBoolean("detail", detail)
         outState.putBoolean("settingsAnyway", settingsAnyway)
-        // a turn of the screen keeps the Licences pop-up open
+        // a turn of the screen keeps the licences open, and "About Ember"
+        outState.putBoolean("about", about)
         outState.putBoolean("licences", licences)
+        outState.putInt("licence", licence)
+        outState.putBoolean("licenceOpen", licenceOpen)
         outState.putInt("controllerList", controllerList)
         outState.putBoolean("confirmAsked", confirmAsked)
         outState.putBoolean("confirmAnswered", confirmAnswered)
@@ -433,6 +456,7 @@ class SettingsActivity : ComponentActivity() {
         val right = look.confirmRight
         val confirm = if (right) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         val back = if (right) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
+        if (about) return aboutKey(event, confirm, back)
         if (licences) return licencesKey(event, confirm, back)
         if (controllerList >= 0) return controllerKey(event, confirm, back)
         val now = step
@@ -529,41 +553,94 @@ class SettingsActivity : ComponentActivity() {
             confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
                 if (up) { sound(if (controllerList == cancel) FireSound.Back else FireSound.Select); closeControllerList(controllerList) }
             back -> if (up) { sound(FireSound.Back); closeControllerList(cancel) }
-            else -> {
-                // Android's own Back, the volume keys and so on keep working
-                val ours = KeyEvent.isGamepadButton(event.keyCode) || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
-                    event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || event.keyCode == KeyEvent.KEYCODE_TAB
-                if (!ours) return super.dispatchKeyEvent(event)
-            }
+            else -> return keptFromBehind(event)
         }
         return true
     }
 
+    /** The buttons while "About Ember" is open: up and down scroll, confirm (Close has the focus) and back close it. */
+    private fun aboutKey(event: KeyEvent, confirm: Int, back: Int): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) textScroll?.invoke(-1, event.repeatCount > 0)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) textScroll?.invoke(1, event.repeatCount > 0)
+            confirm, back, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                if (!down) { sound(FireSound.Back); about = false }
+            else -> return keptFromBehind(event)
+        }
+        return true
+    }
+
+    /** Opens the licences, on Ember's own. */
+    fun openLicences() { licenceOpen = false; showLicence(0); licences = true }
+
+    /** Puts the focus on row [i] of the licences; its text starts at the top. */
+    fun showLicence(i: Int) { licence = i; licenceBack = false; licenceText = androidx.compose.foundation.ScrollState(0) }
+
+    /** On a narrow screen: opens the text of the row with the focus. */
+    fun openLicence() { licenceOpen = true }
+
+    /** One step back: from a text's own page to the list, from the list to the settings. */
+    fun leaveLicences() {
+        if (licencesNarrow && licenceOpen) { licenceOpen = false; licenceBack = false } else licences = false
+    }
+
     /**
-     * The buttons while the Licences pop-up is open: up and down scroll, confirm (Close has the focus) and back close it.
-     * The rest do nothing, so Start and L1/R1 cannot change the settings behind it. Closing waits for the release,
-     * so no part of the press reaches the settings.
+     * The buttons while the licences are open: up and down move in the list (above its first row is the back button), L1 and R1
+     * scroll the text beside it. On a narrow screen confirm opens a text on its own page, where up and down scroll too. The rest do
+     * nothing, and confirm and back wait for the release, so no part of a press reaches the settings.
      */
     private fun licencesKey(event: KeyEvent, confirm: Int, back: Int): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
+        val held = event.repeatCount > 0
+        val reading = licencesNarrow && licenceOpen
         when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) licencesScroll?.invoke(-1, event.repeatCount > 0)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) licencesScroll?.invoke(1, event.repeatCount > 0)
-            confirm, back, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
-                if (event.action == KeyEvent.ACTION_UP) { sound(FireSound.Back); licences = false }
-            else -> {
-                // Android's own Back, the volume keys and so on keep working
-                val ours = KeyEvent.isGamepadButton(event.keyCode) || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
-                    event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || event.keyCode == KeyEvent.KEYCODE_TAB
-                if (!ours) return super.dispatchKeyEvent(event)
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) when {
+                licenceBack -> sound(FireSound.Edge)
+                // held, a text stops at its top; the next press goes on to the back button
+                reading && (licenceText.canScrollBackward || held) -> textScroll?.invoke(-1, held)
+                reading || licence == 0 -> { licenceBack = true; sound(FireSound.Move) }
+                else -> { showLicence(licence - 1); sound(FireSound.Move) }
             }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) when {
+                licenceBack -> { licenceBack = false; sound(FireSound.Move) }
+                reading -> textScroll?.invoke(1, held)
+                licence == licenceList.lastIndex -> sound(FireSound.Edge)
+                else -> { showLicence(licence + 1); sound(FireSound.Move) }
+            }
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (down && (reading || !licencesNarrow)) textScroll?.invoke(-1, held)
+            KeyEvent.KEYCODE_BUTTON_R1 -> if (down && (reading || !licencesNarrow)) textScroll?.invoke(1, held)
+            confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (!down) when {
+                licenceBack -> { sound(FireSound.Back); leaveLicences() }
+                licencesNarrow && !reading -> { sound(FireSound.Select); openLicence() }
+            }
+            back -> if (!down) { sound(FireSound.Back); leaveLicences() }
+            else -> return keptFromBehind(event)
         }
-        if (down) licencesPress++
         return true
+    }
+
+    /** A button that does nothing over the settings; Android's own Back, the volume keys and so on keep working. */
+    private fun keptFromBehind(event: KeyEvent): Boolean {
+        val ours = KeyEvent.isGamepadButton(event.keyCode) || event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+            event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || event.keyCode == KeyEvent.KEYCODE_TAB
+        return ours || super.dispatchKeyEvent(event)
+    }
+
+    // ---------------------------------------------------------------- the page on GitHub
+
+    /** Opens Ember's page in the browser; Ember itself has no internet permission. */
+    fun openSource() {
+        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://$SOURCE_PAGE"))) } catch (_: Exception) {
+            sound(FireSound.Notify)
+            Toast.makeText(this, "No app here opens web pages", Toast.LENGTH_SHORT).show()
+        }
     }
 
     companion object {
         /** The settings pages: Typing, Try it, Hearth, Look and sound, Controls, System. */
         const val PAGES = 6
+        /** Ember's page on GitHub, as the row "Source code" shows it. */
+        const val SOURCE_PAGE = "github.com/robsretroroom/ember_keyboard"
     }
 }

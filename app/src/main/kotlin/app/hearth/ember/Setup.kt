@@ -424,15 +424,10 @@ private fun FollowHearth(a: SettingsActivity) {
     Frame(a, SetupStep.HEARTH, "Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", content = {
         // two rows with a switch, as in the settings and in the other apps: two cards under each other don't fit a handheld
         Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(6.dp)) {
-            // on a phone the long title may need a second line
-            val narrow = LocalConfiguration.current.screenWidthDp.dp < FireSpec.NARROW
-            val row: @Composable (String, String, Boolean, FocusRequester?, (Boolean) -> Unit) -> Unit = { title, text, on, focus, set ->
-                if (narrow) WholeToggleRow(title, text, on, focus, set) else ToggleRow(title, text, on, focus, onChange = set)
-            }
-            row("Match Hearth", "Theme and accent come from Hearth", match, first) { pr.matchHearth = it; a.refresh() }
-            row(
+            ToggleRow("Match Hearth", "Theme and accent come from Hearth", match, first) { pr.matchHearth = it; a.refresh() }
+            ToggleRow(
                 "Use Hearth\u2019s button layout",
-                if (pr.hearthLetter.isNotEmpty()) "The confirm button and its letter come from Hearth" else "The confirm button comes from Hearth", layout, null,
+                if (pr.hearthLetter.isNotEmpty()) "The confirm button and its letter come from Hearth" else "The confirm button comes from Hearth", layout,
             ) { pr.hearthLayout = it; a.refresh() }
         }
     }) {
