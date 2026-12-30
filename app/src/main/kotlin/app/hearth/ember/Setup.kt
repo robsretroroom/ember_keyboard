@@ -170,8 +170,8 @@ private fun Frame(
         val index = setupIndex(step, steps)
         val (page, pages) = a.tick.let { a.pageOf(step) }
         FireSetupFrame(
-            FireApp.Ember, fp, steps, index, title, text = text, compact = maxWidth < FireSpec.NARROW, hints = setupHints(a, step),
-            animate = LocalAnim.current, within = page.toFloat() / pages, count = fireSetupCount(index, steps.size, page, pages), bar = LocalHintsShown.current,
+            FireApp.Ember, fp, steps, index, title, text = text, compact = maxWidth < FireSpec.NARROW, upright = heldUpright(),
+            animate = LocalAnim.current, within = page.toFloat() / pages, count = fireSetupCount(index, steps.size, page, pages),
             content = {
                 // as Hearth does: the step's choices scroll when they don't fit, and the words above them stay
                 // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)
@@ -187,10 +187,28 @@ private fun Frame(
                     }
                 }
             },
-            buttons = buttons,
+            buttons = { SetupButtons(buttons) },
         )
     }
 }
+
+/** The setup's buttons in the kit's large row: each [Pill] is one of them. */
+@Composable
+private fun SetupButtons(buttons: @Composable RowScope.() -> Unit) = CompositionLocalProvider(LocalWideRow provides true) {
+    // the row places what is in here itself; the scope is only what the buttons of the settings' pages need
+    buttons(NoScope)
+}
+private object NoScope : RowScope {
+    override fun Modifier.weight(weight: Float, fill: Boolean) = this
+    override fun Modifier.align(alignment: Alignment.Vertical) = this
+    override fun Modifier.alignBy(alignmentLine: androidx.compose.ui.layout.HorizontalAlignmentLine) = this
+    override fun Modifier.alignByBaseline() = this
+    override fun Modifier.alignBy(alignmentLineBlock: (androidx.compose.ui.layout.Measured) -> Int) = this
+}
+
+/** Held upright, also while a keyboard takes some of the height. */
+@Composable
+private fun heldUpright(): Boolean = LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
 
 /** Lays this out [by] wider at each side than its place, which stays as it is. */
 private fun Modifier.widerBy(by: Dp): Modifier = this.layout { part, limits ->
@@ -211,7 +229,7 @@ private fun settingsPart(step: SetupStep): String = when (step) {
  */
 @Composable
 private fun BackButton(a: SettingsActivity, focusable: Boolean = true) {
-    if (a.canGoBack) Pill("Back", canFocus = focusable, back = true) { a.onBackPressedDispatcher.onBackPressed() }
+    if (a.canGoBack) Pill("Back", canFocus = focusable, back = true, key = a.look.letter(Pad.BACK).takeIf { focusable && a.tick.let { app.hearth.ember.firelight.fireControllerInUse(a.prefs.controllerMode) } }) { a.onBackPressedDispatcher.onBackPressed() }
 }
 
 /** The hints of a step, as Hearth's setup: A Select and B Back; the tour adds Start Skip tour. Each also works as a tap. */
@@ -321,6 +339,8 @@ private fun CardRow(beside: Boolean, vararg cards: (@Composable (Modifier) -> Un
 private fun cardsBeside(cards: List<Pair<String, String>>): Boolean {
     val screen = LocalConfiguration.current.screenWidthDp.dp
     if (screen >= FireSpec.NARROW) return true
+    // held upright one card per row, always
+    if (heldUpright()) return false
     val measurer = rememberTextMeasurer()
     val card = (screen - FireSetupSpec.WORDS_COMPACT * 2 - 8.dp - FireSpec.GAP) / 2 - 40.dp
     val density = LocalDensity.current
@@ -443,13 +463,9 @@ private fun ConfirmButton(a: SettingsActivity) {
     if (!a.confirmAnswered) {
         // until the answer, the buttons of this page all mean an answer: pressing the button is the answer
         Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of the four on the right. Ember sets the rest from it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
-            // closer together on the narrowest phones with a large text, so the long words are whole
-            val tight = LocalConfiguration.current.screenWidthDp < 340 && LocalDensity.current.fontScale > 1.15f
-            Row(horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(a, focusable = false)
-                // for touch alone
-                Pill(if (a.fromSettings) "Cancel" else "I only use touch", back = a.fromSettings) { a.onlyTouch() }
-            }
+            BackButton(a, focusable = false)
+            // for touch alone
+            Pill(if (a.fromSettings) "Cancel" else "I only use touch", back = a.fromSettings) { a.onlyTouch() }
         }
     } else {
         // the answer is shown and the step waits for Next; the confirm button now selects and the other goes back
@@ -838,8 +854,8 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
             if (a.fromSettings && !typing) FireHeader(side = 28.dp) { EmberTitle(settingsPart(SetupStep.TRY), "Settings") { a.onBackPressedDispatcher.onBackPressed() } }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (panel) EmberSetupPanel(fp, steps, index)
-                CompositionLocalProvider(LocalInFade provides true) { Column(
-                    Modifier.weight(1f).fillMaxHeight().fireListFade(scroll).verticalScroll(scroll)
+                Column(Modifier.weight(1f).fillMaxHeight()) { CompositionLocalProvider(LocalInFade provides true) { Column(
+                    Modifier.weight(1f).fillMaxWidth().fireListFade(scroll).verticalScroll(scroll)
                         .padding(horizontal = if (typing) 20.dp else if (panel) FireSetupSpec.WORDS else edge)
                         .padding(top = if (typing) 10.dp else (14f - 8f * squeeze).dp, bottom = if (typing) 10.dp else if (roomy) 14.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
@@ -871,11 +887,10 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                     }
                     if (!typing && !oneLine) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
                 } }
+                    if (oneLine) FireSetupBar(start = if (panel) FireSetupSpec.WORDS else if (heldUpright()) FireWideSpec.EDGE else edge) { SetupButtons(buttons) }
+                }
             }
-            val hints = if (buttonsToo) setupHints(a, SetupStep.TRY) else emptyList()
-            if (panel) FireSetupBar(fp, hints, buttons = buttons)
-            else if (oneLine) FireSetupBar(fp, hints, start = edge, side = edge, buttons = buttons)
-            else if (!typing && buttonsToo) FireBottomBar(fp, hints, side = edge)
+            if (!oneLine && !typing && buttonsToo) FireBottomBar(fp, setupHints(a, SetupStep.TRY), side = edge)
         }
     }
 }
@@ -945,6 +960,7 @@ private fun Ready(a: SettingsActivity) {
         a, SetupStep.READY, "Ember is ready",
         "Open any text field and Ember appears. The Ember icon on the keyboard opens the settings; the tour is there again under Try it.",
     ) {
+        BackButton(a)
         Pill("Open settings") { a.openSettings() }
         Pill("Done", primary = true, focusRequester = first) { a.next() }
     }

@@ -243,8 +243,12 @@ fun EmberTitle(title: String, sub: String?, canFocus: Boolean = true, onBack: ()
 }
 
 /** A button: the kit's pill ([FireButton]); [primary] is the page's main action, [back] one that leads back (it sounds like B). Ember's FocusBox keeps its focus and click. */
+/** Inside a setup's large row ([FireSetupBar]): a [Pill] is one of its large buttons. */
+val LocalWideRow = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
-fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, canFocus: Boolean = true, back: Boolean = false, onClick: () -> Unit) {
+fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, canFocus: Boolean = true, back: Boolean = false, /** The controller's key that does the same, in a large button. */ key: String? = null, onClick: () -> Unit) {
+    val wide = LocalWideRow.current
     FocusBox(
         // a button for a finger alone (the setup's Back: B does it on the controller) never takes the controller's focus
         onClick, Modifier.focusProperties { this.canFocus = canFocus }.alpha(if (enabled) 1f else 0.5f), RoundedCornerShape(50),
@@ -252,7 +256,8 @@ fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focus
         tapSound = if (back) FireSound.Back else FireSound.Select,
     ) {
         CountWhile(LocalBackButtons.current, back && LocalItemFocused.current)
-        FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
+        if (wide) app.hearth.ember.firelight.FireWideButton(label, LocalFire.current, LocalItemFocused.current, main = primary, key = key, animate = LocalAnim.current)
+        else FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
     }
 }
 
