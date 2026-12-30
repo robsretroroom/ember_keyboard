@@ -95,9 +95,9 @@ class Kit41Test {
     // ---- the actions at the bottom of a page
 
     private fun actions(name: String, labels: List<Pair<String, List<String>?>>, main: Boolean, search: Boolean = false) = board("actions_$name") { pal ->
-        FireWideRow(Modifier.align(Alignment.BottomCenter).padding(start = FireWideSpec.EDGE, end = FireWideSpec.EDGE, top = FireWideSpec.TOP, bottom = FireWideSpec.EDGE), end = if (search) { { Box(Modifier.testTag("search")) { FireIconButton(FireIcons.Search, "Search", pal, false, size = 56.dp) } } } else null) {
+        FireWideRow(Modifier.align(Alignment.BottomCenter).padding(start = FireWideSpec.EDGE, end = FireWideSpec.EDGE, top = FireWideSpec.TOP, bottom = FireWideSpec.EDGE), end = if (search) { { Box(Modifier.testTag("search")) { FireIconButton(FireIcons.search, "Search", pal, false, size = 56.dp) } } } else null) {
             labels.forEachIndexed { i, (l, icon) -> FireWideButton(l, pal, false, Modifier.testTag(l), main = main && i == labels.lastIndex, icon = icon, animate = false) } } }
-    @Test @Config(qualifiers = UP1) fun actionsIcons() { actions("icons", listOf("Copy" to FireIcons.Search, "Move" to FireIcons.Search, "Delete" to FireIcons.Search), false, search = true)
+    @Test @Config(qualifiers = UP1) fun actionsIcons() { actions("icons", listOf("Copy" to FireIcons.copy, "Move" to FireIcons.move, "Delete" to FireIcons.trash), false, search = true)
         assertEquals(56f, w("search"), 1f); assertEquals(395f, box("search").right.value, 1f); assertEquals(w("Copy"), w("Delete"), 1f) }
     @Test @Config(qualifiers = UP1) fun actionsTwo() { actions("two", listOf("Cancel" to null, "Bring over" to null), true); assertEquals(w("Cancel"), w("Bring over"), 1f) }
     @Test @Config(qualifiers = UPS1) fun actionsLong() { actions("long", listOf("Leave out" to null, "Choose a folder" to null, "Bring over 12 saved games" to null), true)
