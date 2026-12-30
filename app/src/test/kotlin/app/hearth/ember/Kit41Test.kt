@@ -80,7 +80,7 @@ class Kit41Test {
     @Test @Config(qualifiers = T1) fun last43() { lastStep("last_43", true, false, "B", "Start Hearth"); oneRow() }
     @Test @Config(qualifiers = SQ1) fun lastSquare() { lastStep("last_square", true, false, "B", "Back"); oneRow() }
     @Test @Config(qualifiers = SIDE1) fun lastSideways() { lastStep("last_sideways", false, false, light = true); oneRow() }
-    @Test @Config(qualifiers = UP1) fun lastUpright() { lastStep("last_upright", true, true); oneRow(); assertEquals("16 from the edge", 16f, box("Back").left.value, 1f); assertEquals(814f, box("Back").bottom.value, 1f) }
+    @Test @Config(qualifiers = UP1) fun lastUpright() { lastStep("last_upright", true, true); assertTrue("its own row above", box("Use as home app").bottom < box("Back").top); assertEquals("16 from the edge", 16f, box("Back").left.value, 1f); assertEquals(814f, box("Back").bottom.value, 1f) }
     @Test @Config(qualifiers = UPS1, fontScale = 1.3f) fun lastUprightLarge() { lastStep("last_upright_large", true, true)
         assertTrue("its own row above", box("Use as home app").bottom < box("Back").top); assertEquals(box("Back").top.value, box("Start Hearth").top.value, 0.7f); assertEquals(328f, w("Use as home app"), 1f) }
 

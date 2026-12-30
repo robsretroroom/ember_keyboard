@@ -59,7 +59,7 @@ internal fun noticeText(notices: String, heading: String): String {
  */
 internal fun emberLicences(ctx: Context): List<FireLicence> {
     fun read(name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
-    fun flow(text: String) = licenceParagraphs(text).joinToString("\n\n")
+    fun flow(text: String) = text /* the kit joins the lines */
     val notices = read("NOTICE.md")
     val apache = flow(noticeText(notices, APACHE))
     fun apache(name: String, owner: String) = FireLicence(name, "Apache License 2.0", owner, apache)

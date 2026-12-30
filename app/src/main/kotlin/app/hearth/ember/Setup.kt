@@ -852,10 +852,8 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         }
         Column(Modifier.fillMaxSize()) {
             if (a.fromSettings && !typing) FireHeader(side = 28.dp) { EmberTitle(settingsPart(SetupStep.TRY), "Settings") { a.onBackPressedDispatcher.onBackPressed() } }
-            Row(Modifier.weight(1f).fillMaxWidth()) {
-                if (panel) EmberSetupPanel(fp, steps, index)
-                Column(Modifier.weight(1f).fillMaxHeight()) { CompositionLocalProvider(LocalInFade provides true) { Column(
-                    Modifier.weight(1f).fillMaxWidth().fireListFade(scroll).verticalScroll(scroll)
+            val words: @Composable (Modifier) -> Unit = { room -> CompositionLocalProvider(LocalInFade provides true) { Column(
+                    room.fillMaxWidth().fireListFade(scroll).verticalScroll(scroll)
                         .padding(horizontal = if (typing) 20.dp else if (panel) FireSetupSpec.WORDS else edge)
                         .padding(top = if (typing) 10.dp else (14f - 8f * squeeze).dp, bottom = if (typing) 10.dp else if (roomy) 14.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
@@ -886,8 +884,16 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                         tasks.indices.chunked(2).forEach { row -> CardRow(beside, card(row[0]), card(row[1]), padding = PaddingValues(horizontal = 4.dp)) }
                     }
                     if (!typing && !oneLine) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
-                } }
-                    if (oneLine) FireSetupBar(start = if (panel) FireSetupSpec.WORDS else if (heldUpright()) FireWideSpec.EDGE else edge) { SetupButtons(buttons) }
+                } } }
+            // held upright: the logo and the embers at the top and the words above the buttons, as in every step
+            if (heldUpright() && !a.fromSettings) FireSetupUpright(
+                FireApp.Ember, fp, steps.size, index, Modifier.weight(1f), LocalAnim.current, words = { words(Modifier) },
+                buttons = { if (oneLine) FireSetupBar(start = FireWideSpec.EDGE) { SetupButtons(buttons) } },
+            ) else Row(Modifier.weight(1f).fillMaxWidth()) {
+                if (panel) EmberSetupPanel(fp, steps, index)
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    words(Modifier.weight(1f))
+                    if (oneLine) FireSetupBar(start = if (panel) FireSetupSpec.WORDS else edge) { SetupButtons(buttons) }
                 }
             }
             if (!oneLine && !typing && buttonsToo) FireBottomBar(fp, setupHints(a, SetupStep.TRY), side = edge)
