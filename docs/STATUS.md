@@ -51,7 +51,8 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Later
 
-- **The full 0.3.0,** on Paul's word, best after a few days with a test version. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
+- **The full 0.3.0,** on Paul's word, best after a few days with a test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
+- Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; nothing to do here.
 - The `kit-…-test` branches: the guide chat decides when they go.
 - The kit's setting row cuts a title after one line. The Hearth step draws its own on a phone; in the settings a long title is still cut there. An idea for the guide chat, not decided.
 
@@ -62,7 +63,3 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - Compose keeps the focus off clickable things in touch mode; `FocusBox` sets `canFocus` itself. A frame in a `BoxWithConstraints` comes a moment later: ask for the focus with `ask()`.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
 - Kit commits that a released version uses must never be deleted: the builds fetch them.
-
-## Questions for Paul
-
-- He accepted Google's Android SDK licence for the old chat only. May the next chat download the SDK too, into its workspace and never into the repo? Without it only GitHub tests.

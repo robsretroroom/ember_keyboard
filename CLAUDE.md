@@ -32,6 +32,7 @@ missing or unclear, stop and tell Paul, so he can ask the guide chat. Its `CLAUD
 
 - **On GitHub:** a push to `firelight-kit` runs them, in the job "pictures" of pull request #1 (about 10 minutes), and releases nothing. No run at all: the pull request conflicts with `main` (`gh api …/pulls/1`, `mergeable_state`); merge `main` into `firelight-kit`.
 - **Here:** JDK 17 or newer, Gradle 8.10.2 (there is no wrapper), Android SDK 35 with `ANDROID_HOME`, all outside the repo: `gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberTouchTest" --max-workers=1`. Pictures land in `app/build/screens`, pixel for pixel as GitHub's. If Maven answers 429, wait and try again, 15 minutes at most, then use GitHub.
+- **Android's SDK:** Paul accepts Google's licence for it. Every chat for this app may download the SDK into its own workspace, outside the repo, without asking again. If Google's servers can't be reached, don't look for a way around it: GitHub builds.
 - **Pictures:** `python3 -I tools/firelight-pictures.py decode <log of the job "pictures"> <folder> ember`; `FIRECHANGE` lines name every change. After looking at them: `… update <folder> docs/firelight-pictures`.
 - `gh api` with REST works; GraphQL (`gh pr`, `gh release download`) doesn't: download assets by their id. Never "Run workflow" on `firelight-kit`: it replaces "Latest debug build".
 
