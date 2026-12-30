@@ -146,22 +146,22 @@ class Kit38Test {
         TourBar(pal, Modifier.align(Alignment.BottomCenter)) }
 
     @Composable private fun SkewerHead(pal: FirePal, tabs: List<String>, side: Int = 28) = FireHeader(side = side.dp, right = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) }) {
-        FireMark(FireApp.Skewer, pal, 36.dp, label = null); Spacer(Modifier.width(14.dp)); FireHintKey("L1", pal, dim = true, size = 28.dp); Spacer(Modifier.width(8.dp)); FireTabs(tabs.map { FireTab(it) }, 0, pal, focused = false, animate = false); Spacer(Modifier.width(8.dp)); FireHintKey("R1", pal, dim = true, size = 28.dp) }
+        FireMark(FireApp.Skewer, pal, 36.dp, label = null); Spacer(Modifier.width(14.dp)); FireTabs(tabs.map { FireTab(it) }, 0, pal, focused = false, animate = false) }
     @Test fun skewerTour() = board("fin_skewer_tour") { pal -> Middle("skewer_home.jpg", 833, 469); SkewerHead(pal, listOf("All", "Favorites", "Recent", "Ready", "To build"))
         var at by remember { mutableStateOf<Rect?>(null) }
         TourBar(pal, Modifier.align(Alignment.BottomCenter)) { FireBarButton("Builds", FireIcons.layers, pal, false, Modifier.testTag("own"), animate = false) }
         val d = LocalDensity.current.density
-        FireTourVeil(pal, Rect(28f * d, 420f * d, 126f * d, 462f * d), 21.dp)
-        Box(Modifier.offset(28.dp, 190.dp)) { FireTourCard("Each game is built once", "That takes a few minutes, and you can play other games meanwhile. Builds shows what is being built and what waits.", 3, 6, pal) { FireButton("Skip tour", pal, false, animate = false); FireButton("Next", pal, true, style = FireButtonStyle.Primary, animate = false) } }
+        FireTourVeil(pal, Rect(28f * d, 421f * d, 126f * d, 463f * d), 21.dp)
+        Box(Modifier.offset(28.dp, 166.dp)) { FireTourCard("Each game is built once", "That takes a few minutes, and you can play other games meanwhile. Builds shows what is being built and what waits.", 3, 6, pal) { FireButton("Skip tour", pal, false, animate = false); FireButton("Next", pal, true, style = FireButtonStyle.Primary, animate = false) } }
         TourBar(pal, Modifier.align(Alignment.BottomCenter)) { FireBarButton("Builds", FireIcons.layers, pal, false, animate = false) } }
 
     @Test @Config(qualifiers = S43) fun skewer43() { board("fin_skewer_43") { pal -> Middle("skewer_43.jpg", 622, 467, 176); Column { SkewerHead(pal, listOf("All", "Favorites", "Recent", "Ready"), 16)
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).height(96.dp), Arrangement.spacedBy(24.dp)) {
             val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
             Row(Modifier.weight(230f).fillMaxHeight().fireFocus(true, FireFocusKind.Grow, FireSpec.TILE_RADIUS, pal, false).clip(shape).fireFocusFill(true, pal, shape, false, Modifier).padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Box(Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)).background(Brush.verticalGradient(listOf(Color(0xFF22485C), Color(0xFF12303C)))))
+                Box(Modifier.size(60.dp).clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(Color(0xFF22485C), Color(0xFF12303C)))))
                 Column(Modifier.weight(1f).testTag("name")) { BasicText("CONTINUE", style = fireCaps(pal.onFocusAccent), maxLines = 1); BasicText("Lanternfall", style = fireTitle(FireType.CARD_TITLE_NARROW, pal.onFocus), maxLines = 2) }
-                FireIcon(FireIcons.play, pal.onFocusAccent, size = 18.dp) }
+                FireIcon(FireIcons.play, pal.onFocusAccent, size = 16.dp) }
             listOf(Triple("UPDATE FOUND", "Copper Tides", "Update 1.3.0 found"), Triple("NEXT ON THE FIRE", "3 games waiting", "About 55 min in all")).forEach { (a, b, c) ->
                 Column(Modifier.weight(165f).fillMaxHeight().fireGlass(pal, shape).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.SpaceBetween) { BasicText(a, style = fireCaps(pal.sub), maxLines = 1); Column { BasicText(b, style = fireTitle(FireType.CARD_TITLE_NARROW, pal.text), maxLines = 1); BasicText(c, style = fireText(FireType.SMALL, pal.sub), maxLines = 1) } } } } }
         FireBottomBar(pal, hints("A" to "Play", "X" to "Options", "Y" to "Favorite", "Start" to "Menu"), Modifier.align(Alignment.BottomCenter), side = 16.dp) { FireBarButton("Builds", FireIcons.layers, pal, false, work = FireWork.Done, progress = 0.62f, animate = false) } }
@@ -174,7 +174,7 @@ class Kit38Test {
     @Test fun woodpileMenu() = board("fin_woodpile") { pal -> Middle("woodpile_home.png", 833, 469, 0); FireBottomBar(pal, hints("A" to "Open", "X" to "Options", "Y" to "Search", "Start" to "Menu"), Modifier.align(Alignment.BottomCenter)) { FireBarButton("Trash", FireIcons.trash, pal, false, animate = false) }
         FireMenuScrim(pal, null, null); Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 56.dp)) { FireMenuPanel("Menu", pal) { listOf("Settings" to FireIcons.settings, "Search" to FireIcons.search, "Free up space" to FireIcons.biggest, "Trash" to FireIcons.trash).forEachIndexed { i, (n, ic) -> FireRow(n, pal, i == 0, icon = ic, animate = false) } } } }
 
-    @Test fun wildfireMenu() = board("fin_wildfire") { pal -> Shot("wildfire_private.png"); Box(Modifier.fillMaxSize().background(pal.scrim))
+    @Test fun wildfireMenu() = board("fin_wildfire") { pal -> Shot("wildfire_private.png"); Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(50.dp).background(Color.Black)); FireBottomBar(pal, hints("A" to "Click", "B" to "Back", "X" to "Address", "Y" to "Bookmarks", "Select" to "Menu", "Start" to "Tabs"), Modifier.align(Alignment.BottomCenter)) { FireBarButton("Downloads", FireIcons.download, pal, false, short = true, animate = false) }; Box(Modifier.fillMaxSize().background(pal.scrim))
         Column(Modifier.align(Alignment.CenterEnd).width(300.dp).fillMaxHeight().background(pal.bg).padding(start = 18.dp, end = 18.dp, top = 22.dp), Arrangement.spacedBy(8.dp)) {
             BasicText("This page", style = fireTitle(FireType.MENU_TITLE, pal.text)); BasicText("en.wikipedia.org · 23 blocked", style = fireText(FireType.SMALL, pal.sub))
             FireQuickRow("Settings", pal, false, icon = FireIcons.settings, animate = false)
@@ -183,5 +183,5 @@ class Kit38Test {
             FireQuickRow("Find in page", pal, false, icon = FireIcons.search, animate = false); FireQuickRow("Share", pal, false, icon = FireIcons.share, animate = false) } }
 
     @Test fun cauldronSplash() = board("fin_cauldron") { pal -> Column(Modifier.align(Alignment.Center), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) { FireMark(FireApp.Cauldron, pal, 150.dp); BasicText("Cauldron", style = fireTitle(FireType.SPLASH_NAME, pal.text)) } }
-    @Test fun emberSettings() = board("fin_ember") { pal -> FireSettingsHome(FireApp.Ember, "Ember", listOf(FireCardSpec(FireIcons.document, "Typing", "Letters, accents, emoji"), FireCardSpec(FireIcons.cursor, "Try it", "A field to try Ember"), FireCardSpec(FireIcons.apps, "Hearth", "Hearth’s look and buttons", mark = FireApp.Hearth)), pal, 0, animate = false, onBack = {}) }
+    @Test fun emberSettings() = board("fin_ember") { pal -> FireSettingsHome(FireApp.Ember, "Ember", EmberSettingsCards, pal, 0, animate = false, onBack = {}) }
 }
