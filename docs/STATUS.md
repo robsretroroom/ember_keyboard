@@ -6,7 +6,9 @@ Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Nothing yet. The next step is Paul's: another test version, or the full 0.3.0.
+**0.3.0-rc16 waits for kit 40** (Paul, 30 December). Kit 40 isn't out yet; when it is, wait for Paul's "start".
+
+- Kit 40. Nothing else yet.
 
 ## Only Paul can try
 
