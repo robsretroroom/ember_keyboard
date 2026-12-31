@@ -161,16 +161,14 @@ class Kit43Test {
     // ---- Hearth's rows in the setup
 
     private fun hearth(name: String, light: Boolean = false, upright: Boolean = false, compact: Boolean = upright) = board("setup_$name", light) { pal ->
-        FireSetupFrame(FireApp.Woodpile, pal, listOf("Welcome", "Files", "Look", "Done"), 0, "Welcome to Woodpile", compact = compact, upright = upright, text = "Your files, by the fire.", animate = false, buttons = {
-            FireWideButton("Next", pal, false, Modifier.testTag("next"), main = true, animate = false)
-        }) {
+        FireSetupFrame(FireApp.Woodpile, pal, listOf("Welcome", "Files", "Look", "Done"), 0, "Welcome to Woodpile", compact = compact, upright = upright, text = "Your files, by the fire.", animate = false, content = {
             FireSetupRows(pal, Modifier.weight(1f, fill = false).testTag("rows"), scroll = rememberScrollState()) {
                 FireSettingRow(FireHearthWords.MATCH, pal, true, sub = FireHearthWords.matchSub(), animate = false) { FireSwitch(true, pal, onFocusFill = true) }
                 FireSettingRow(FireHearthWords.LAYOUT, pal, false, sub = FireHearthWords.LAYOUT_SUB, animate = false) { FireSwitch(false, pal) }
                 FireSettingRow("Connect Hearth's folder", pal, false, Modifier.testTag("connect"), sub = "Its folder for backups and saves", mark = FireApp.Hearth, animate = false) { FireSettingValue("", pal, false) }
                 FireSettingRow(FireHearthWords.CONFIRM, pal, false, sub = FireHearthWords.CONFIRM_SUB, animate = false)
             }
-        }
+        }) { FireWideButton("Next", pal, false, Modifier.testTag("next"), main = true, animate = false) }
     }
     private fun clear() { val rows = rule.onNodeWithTag("rows", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot; val next = rule.onNodeWithTag("next", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot; assertTrue("$rows ends above $next", rows.bottom <= next.top) }
     @Test fun setupWide() { hearth("wide"); clear() }
@@ -219,6 +217,12 @@ class Kit43Test {
         rule.onRoot().performTouchInput { val p = Offset(((hint.left + hint.right) / 2).toPx(), (bar.bottom - 3.dp).toPx()); down(p); advanceEventTime(50); up() }
         assertEquals(listOf("down", "up"), seen)
         rule.onNodeWithTag("hint").performTouchInput { down(center); up() }; assertEquals("once, not twice", listOf("down", "up", "down", "up"), seen)
+    }
+
+    @Test fun logoSizes() {
+        val wide = fireLogoSize(6f, 520.dp); val tall = fireLogoSize(0.7f, 520.dp)
+        assertTrue("$wide $tall", wide.width <= 520.dp && wide.height >= 36.dp && tall.height <= 150.dp); assertEquals("its shape stays", 6f, wide.width / wide.height, 0.01f)
+        val narrow = fireLogoSize(8f, 200.dp); assertEquals(200f, narrow.width.value, 0.1f); assertEquals(25f, narrow.height.value, 0.1f)
     }
 
     @Test fun startingWord() = board("starting") { pal -> FireStarting(FireApp.Skewer, "Super Mario 3D World", pal, progress = 0.4f, animate = false, word = "Preparing the graphics") }
