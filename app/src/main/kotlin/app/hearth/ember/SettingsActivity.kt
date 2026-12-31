@@ -38,7 +38,10 @@ class SettingsActivity : ComponentActivity() {
     /** Goes up whenever something outside Compose may have changed (Android's keyboard list, Hearth's answer). */
     var tick by mutableIntStateOf(0)
     /** The settings page last opened (0 to 5, as the cards), and whether it is open or the cards are shown. */
-    var tab by mutableIntStateOf(0)
+    private val page = mutableIntStateOf(0)
+    var tab: Int
+        get() = page.intValue
+        set(to) { page.intValue = to; lastPage = to }
     var detail by mutableStateOf(false)
     /** "Show the settings" was chosen on "Ember is not your keyboard": the cards are shown for the rest of this visit. */
     var settingsAnyway by mutableStateOf(false)
@@ -67,6 +70,22 @@ class SettingsActivity : ComponentActivity() {
 
     /** The answer on the confirm step: which button was taken, shown until Next. */
     var confirmAnswered by mutableStateOf(false)
+
+    /**
+     * The row of the settings that opened a part of the setup (its title) and how far its page was scrolled: when that part closes, the
+     * focus is on this row again. Null: nothing was left, a page starts on its first row.
+     */
+    var leftRow by mutableStateOf<String?>(null)
+        private set
+    var leftScroll = 0
+        private set
+    /** The scroll of the settings page being shown. */
+    var pageScroll: androidx.compose.foundation.ScrollState? = null
+
+    private fun leave(row: String) { leftRow = row; leftScroll = pageScroll?.value ?: 0 }
+
+    /** The page is there again, with the focus on its way to [leftRow]. */
+    fun cameBack() { leftRow = null }
 
     /** The page of the setup, or null for the settings. */
     var step by mutableStateOf<SetupStep?>(null)
@@ -150,6 +169,8 @@ class SettingsActivity : ComponentActivity() {
             trail = savedInstanceState.getIntArray("trail").orEmpty().toList().mapNotNull { SetupStep.entries.getOrNull(it) }
             fromSettings = savedInstanceState.getBoolean("fromSettings")
             tab = savedInstanceState.getInt("tab")
+            leftRow = savedInstanceState.getString("leftRow")
+            leftScroll = savedInstanceState.getInt("leftScroll")
             detail = savedInstanceState.getBoolean("detail")
             settingsAnyway = savedInstanceState.getBoolean("settingsAnyway")
             about = savedInstanceState.getBoolean("about")
@@ -160,7 +181,10 @@ class SettingsActivity : ComponentActivity() {
             confirmAsked = savedInstanceState.getBoolean("confirmAsked")
             confirmAnswered = savedInstanceState.getBoolean("confirmAnswered")
             again = savedInstanceState.getBoolean("again")
-        } else if (!prefs.setupDone) step = SetupStep.WELCOME
+        } else {
+            tab = lastPage
+            if (!prefs.setupDone) step = SetupStep.WELCOME
+        }
         HearthTheme.addListener(hearthChanged)
         FireSounds.init(this)
         FireController.start(this)
@@ -177,6 +201,8 @@ class SettingsActivity : ComponentActivity() {
         outState.putIntArray("trail", trail.map { it.ordinal }.toIntArray())
         outState.putBoolean("fromSettings", fromSettings)
         outState.putInt("tab", tab)
+        outState.putString("leftRow", leftRow)
+        outState.putInt("leftScroll", leftScroll)
         outState.putBoolean("detail", detail)
         outState.putBoolean("settingsAnyway", settingsAnyway)
         // a turn of the screen keeps the licences open, and "About Ember"
@@ -378,7 +404,9 @@ class SettingsActivity : ComponentActivity() {
         refresh()
     }
 
-    fun openFromSettings(part: SetupStep) {
+    /** Opens [part] of the setup from the settings' row [row], which has the focus again afterwards. */
+    fun openFromSettings(part: SetupStep, row: String) {
+        leave(row)
         trail = emptyList()
         tourPitch = null
         fromSettings = true
@@ -386,7 +414,8 @@ class SettingsActivity : ComponentActivity() {
     }
 
     /** The whole setup once more, from the settings. Every setting stays as it is; the choices show what is set now. */
-    fun runSetupAgain() {
+    fun runSetupAgain(row: String) {
+        leave(row)
         trail = emptyList()
         tourPitch = null
         fromSettings = false
@@ -642,6 +671,8 @@ class SettingsActivity : ComponentActivity() {
     }
 
     companion object {
+        /** The page that was open last, for the card that has the focus when the settings open. Only in memory: after a new start it is the first one. */
+        internal var lastPage = 0
         /** The settings pages: Typing, Try it, Hearth, Look and sound, Controls, System. */
         const val PAGES = 6
         /** Ember's page on GitHub, as the row "Source code" shows it. */

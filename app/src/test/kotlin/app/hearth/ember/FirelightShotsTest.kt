@@ -179,6 +179,8 @@ class FirelightShotsTest {
         // not called "app": that name would hide the package app.hearth.ember
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
+        // Ember remembers its last page until it is closed: each picture starts Ember anew
+        app.hearth.ember.SettingsActivity.lastPage = 0
         val saved = android.os.Bundle().apply { putInt("step", -1); state() }
         // drawn as with a controller (not in touch mode), so the focused item shows: Compose's clickables take focus only then
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(touch)
@@ -619,6 +621,32 @@ class FirelightShotsTest {
     @Test fun uprightReady() = byTouch("upright_setup_ready", app.hearth.ember.SetupStep.READY)
     @Config(qualifiers = "w411dp-h830dp-port-mdpi")
     @Test fun uprightConfirmController() = withController("upright_setup_confirm_controller", app.hearth.ember.SetupStep.CONFIRM)
+
+    // 0.3.0-rc19: the tour's cards on every shape: with a controller the hint "Start Skip tour", without the hints the button
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun tour43() = byTouch("tour_43", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun tour43Controller() = withController("tour_43_controller", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun tourSquare() = byTouch("tour_square", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun tourSquareController() = withController("tour_square_controller", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun tourSideways() = byTouch("tour_sideways", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun tourSidewaysController() = withController("tour_sideways_controller", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun tourUpright() = byTouch("tour_upright", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun tourUprightController() = withController("tour_upright_controller", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun tourEdit43Controller() = withController("tour_edit_43_controller", app.hearth.ember.SetupStep.TOUR_EDIT)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun tourEditUpright() = byTouch("tour_edit_upright", app.hearth.ember.SetupStep.TOUR_EDIT)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun tourUprightLarge() = try { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); byTouch("tour_upright_large", app.hearth.ember.SetupStep.TOUR_TYPE) } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun tourSquareLarge() = try { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); withController("tour_square_large_controller", app.hearth.ember.SetupStep.TOUR_TYPE) } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
 
     // 0.3.0-rc18: a tablet held upright has room for the panel, in "Try it yourself" too
     @Config(qualifiers = "w800dp-h1280dp-port-mdpi")

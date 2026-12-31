@@ -2,11 +2,15 @@
 
 Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc17**, version code 25, commit `ea0d7bd` on `release-0.3.0`, kit 41 (`d5612c8`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc18**, version code 26, commit `ba483c6` on `release-0.3.0`, kit 41 (`d5612c8`). Newest full release: 0.2.2.
 
 ## List for the next version
 
-Nothing yet. The next step is Paul's: another test version, or the full 0.3.0.
+Paul's plan of 31 December. Not started: wait for his "start", with the kit's commit and the details of the menus.
+
+1. **Kit 42.**
+2. **The new menus,** in all seven apps at once, as the next round of test versions.
+3. Then the full 0.3.0, if everything is right, on his word.
 
 ## Only Paul can try
 
@@ -35,6 +39,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **Key popups:** the lighter brown with the thin accent edge; for keys that type one letter, digit or symbol, not emoji, ".com" or accents; never in password and PIN fields. On at first. The clear strip above the keys is there only when popups are.
 - **Setup:** Welcome (confirm button by a press, then Hearth), Turn on (can't be skipped), Your keys, Look, Tour and try, Done. "Look" is left out while Match Hearth is on and Hearth is there. "Next" on the first step brings the confirm question later; "I only use touch" goes on to the letter layout, which starts with the device's language on new installs only. "Run the setup again" asks nothing first and keeps the settings.
 - **Without button hints** (narrow, no controller) the setup keeps its words; the one exception is "Tap here, then type", without tasks, "Skip" until something is typed. The tasks come back with a controller, and what was typed counts.
+- "Skip" in "Try it yourself" is glass, not in the accent colour (Paul, 31 December).
 - **Hints by touch:** a finger takes the focus away (Android), so "A Select" does what A did on the thing that had it when the finger came down (`ConfirmTap`). After a page change by touch nothing has the focus yet, and it does nothing, as A.
 - "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there.
 - "Show button hints" off always wins and hides the slim touch row too. The keyboard decides when it opens, so its height doesn't change while typing.
@@ -45,7 +50,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - On 4:3 and square screens option cards stand one under the other as soon as a word would be cut (rc15, Claude's way to meet "no word is cut").
 - "Latest debug build" (25 December, a Firelight build) stays; the full release replaces it.
 
-- **Licences:** the kit joins their lines. The texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
+- **Licences:** lines made only of dashes or equals signs (five or more) are left out, no word changes (Paul, rc18; a test compares the words). The kit joins the other lines. The texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
 
 ## Decided against
 
@@ -56,7 +61,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Later
 
-- **The full 0.3.0,** on Paul's word, best after a few days with a test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
+- **The full 0.3.0,** on Paul's word, after the round with the new menus and best after a few days with that test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
 - Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; nothing to do here.
 - The `kit-…-test` branches: the guide chat decides when they go.
 
