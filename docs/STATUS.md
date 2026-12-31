@@ -2,11 +2,11 @@
 
 Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc19**, version code 27, commit `b46dff0` on `release-0.3.0`, kit 42 (`cbb11ad`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc20**, version code 28, commit `70c1823` on `release-0.3.0`, kit 42 (`cbb11ad`). Newest full release: 0.2.2.
 
 ## List for the next version
 
-- In work for 0.3.0-rc20 (Paul's "start", 31 December): Ember's own licence names the owner with "(Rob's Retro Room)", from the kit; a test, and pictures in 4:3, square and on a phone.
+- Nothing is open. New wishes go here; build only on Paul's "start".
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
@@ -17,7 +17,8 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
 - **G2:** Match Hearth switched on in the first step with the real Hearth: 6 steps become 5. The letter of the confirm button coming from the real Hearth.
 - **G2:** the setup with the controller, "Try it yourself" while the keyboard opens and closes, the "Controller" list, the red icon.
-- **G2, new in rc19:** the settings open on the last page's card, also from the Ember icon on the keyboard; the focus is back on the row after a window, the tour and "Try it", also after a finger; Android's back gesture; Start on every card of the tour.
+- **G2, new in rc20:** only the owner line at the top of Ember's licence.
+- **G2, since rc19:** the settings open on the last page's card, also from the Ember icon on the keyboard; the focus is back on the row after a window, the tour and "Try it", also after a finger; Android's back gesture; Start on every card of the tour.
 - **G2, since rc17:** the setup's large buttons with the controller and by touch, B in "Back"; "Try it yourself" while the keyboard opens. A finger on "A Select" in the settings: it does what A does on the row that had the focus. The windows' own hints.
 - **G2, since rc16:** "About Ember", "Source code" (opens the browser) and the licences: up and down in the list, L1 and R1 for the text, B back to the row. Whether the long text of the first row opens without a wait.
 - **Phone or 4:3:** the setup by touch, the logo at the top held upright, its buttons above Android's own bar and above the open keyboard, then a controller's first press. Typing fast with two fingers.
