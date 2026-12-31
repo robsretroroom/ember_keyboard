@@ -53,9 +53,15 @@ internal fun noticeText(notices: String, heading: String): String {
     return lines.drop(from + 1).takeWhile { it !in listOf(APACHE, OFL, MIT, UNICODE) }.joinToString("\n").trim('\n')
 }
 
+/** A line made only of dashes or equals signs, with the empty lines around it. */
+private val RULED_LINE = Regex("(?:[ \\t]*\\n)*^[ \\t]*(?:-{5,}|={5,})[ \\t]*$(?:\\n[ \\t]*$)*\\n?", RegexOption.MULTILINE)
+
+/** A licence's text without its ruled lines: an empty line stands in their place. No word changes. */
+internal fun withoutRuledLines(text: String): String = text.replace("\r\n", "\n").replace(RULED_LINE, "\n\n").trim('\n')
+
 /**
  * Everything Ember is built with, Ember first: one row for each part, with its owner and full text. The texts are LICENSE and
- * NOTICE.md as they are (the kit joins their lines), which the build copies from the repo into the app; a new part goes into NOTICE.md and here (a test compares them).
+ * NOTICE.md without their ruled lines (the kit joins the rest), which the build copies from the repo into the app; a new part goes into NOTICE.md and here (a test compares them).
  */
 internal fun emberLicences(ctx: Context): List<FireLicence> {
     fun read(name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
@@ -72,7 +78,7 @@ internal fun emberLicences(ctx: Context): List<FireLicence> {
         FireLicence("Fraunces", "SIL Open Font License 1.1", "Copyright 2020 The Fraunces Project Authors", noticeText(notices, OFL)),
         FireLicence("emoji-data", "MIT License", "Copyright \u00A9 2013 Cal Henderson", noticeText(notices, MIT)),
         FireLicence("Unicode data files", "Unicode License", "Copyright \u00A9 1991-2022 Unicode, Inc.", noticeText(notices, UNICODE)),
-    )
+    ).map { FireLicence(it.name, it.licence, it.owner, withoutRuledLines(it.text)) }
 }
 
 /** Gives the activity the way to scroll [state] with the buttons, see [SettingsActivity.textScroll]. */
