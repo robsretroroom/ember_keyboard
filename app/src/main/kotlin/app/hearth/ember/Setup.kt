@@ -630,6 +630,9 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
 /** How the list of a tour page stands: the drawing's width, the words' width, one or two columns, and whether they stand below the drawing. */
 private class ListPlan(val picture: Int, val words: Int, val columns: Int, val below: Boolean, val gap: Int, val score: Float)
 
+/** A [ListPlan] with its last numbers: the distance of the rows and how high each one is. [fits]: all of it shows without scrolling. */
+private class ListPlace(val plan: ListPlan, val gap: Int, val rows: List<Int>, val fits: Boolean)
+
 /**
  * The handheld and what its buttons do, as a list, on a screen too small for the labels around it. All of it shows at once in [room], because
  * nothing there can be scrolled with a controller: the list stands below the drawing or beside it, whichever leaves the larger drawing, and the rows
@@ -638,6 +641,9 @@ private class ListPlan(val picture: Int, val words: Int, val columns: Int, val b
 @Composable
 private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modifier: Modifier) {
     val items = page.items
+    val density = LocalDensity.current
+    // where everything stands is worked out once for a screen, not again in every frame while the handheld tilts
+    val known = remember(items.map { it.keys + it.title + it.text }, wide, density.density, density.fontScale) { mutableMapOf<Pair<Int, Int>, ListPlace>() }
     androidx.compose.ui.layout.Layout(
         content = {
             HandheldPicture(page.lit, Modifier, pitch, page.caps)
@@ -661,39 +667,48 @@ private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modi
         val inner = c.maxWidth - 2 * side
         val high = room.roundToPx() - 2 * air
         val keyW = keys.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val titleW = titles.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val fullW = maxOf(titleW, subs.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) })
-        fun row(i: Int, w: Int) = maxOf(keys[i].minIntrinsicHeight(Constraints.Infinity), titles[i].minIntrinsicHeight(w) + if (items[i].text.isEmpty()) 0 else subs[i].minIntrinsicHeight(w))
         fun split(columns: Int) = if (columns == 1) listOf(0 until n) else listOf(0 until (n + 1) / 2, (n + 1) / 2 until n)
-        fun listHeight(w: Int, columns: Int, gap: Int) = split(columns).maxOf { part -> part.sumOf { row(it, w) } + gap * (part.count() - 1) }
-        val least = 100.dp.roundToPx()
-        val plans = mutableListOf<ListPlan>()
-        for (gap in listOf(13, 8, 4).map { it.dp.roundToPx() }) {
-            val under = minOf(fullW, inner - keyW - air)
-            if (under > 0) {
-                val w = minOf(inner, ((high - air - listHeight(under, 1, gap)) / ratio).toInt())
-                if (w >= least) plans += ListPlan(w, under, 1, true, gap, w * (if (wide) 1f else 1.25f))
+        fun listHeight(rows: List<Int>, columns: Int, gap: Int) = split(columns).maxOf { part -> part.sumOf { rows[it] } + gap * (part.count() - 1) }
+        fun work(): ListPlace {
+            val titleW = titles.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
+            val fullW = maxOf(titleW, subs.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) })
+            val heights = mutableMapOf<Int, List<Int>>()
+            fun rows(w: Int) = heights.getOrPut(w) { List(n) { i ->
+                maxOf(keys[i].minIntrinsicHeight(Constraints.Infinity), titles[i].minIntrinsicHeight(w) + if (items[i].text.isEmpty()) 0 else subs[i].minIntrinsicHeight(w))
+            } }
+            val least = 100.dp.roundToPx()
+            val plans = mutableListOf<ListPlan>()
+            for (gap in listOf(13, 8, 4).map { it.dp.roundToPx() }) {
+                val under = minOf(fullW, inner - keyW - air)
+                if (under > 0) {
+                    val w = minOf(inner, ((high - air - listHeight(rows(under), 1, gap)) / ratio).toInt())
+                    if (w >= least) plans += ListPlan(w, under, 1, true, gap, w * (if (wide) 1f else 1.25f))
+                }
+                for (columns in 1..2) for (k in 0..6) {
+                    val words = titleW + (fullW - titleW) * k / 6
+                    val w = minOf(inner - between - columns * (keyW + air + words) - (columns - 1) * between, (high / ratio).toInt(), (inner * 0.56f).toInt())
+                    // the same drawing with longer lines is the better one
+                    if (w >= least && listHeight(rows(words), columns, gap) <= high) plans += ListPlan(w, words, columns, false, gap, w * (if (wide) 1.25f else 1f) * (if (columns == 1) 1f else 0.8f) + k * 0.01f)
+                }
             }
-            for (columns in 1..2) for (k in 0..12) {
-                val words = titleW + (fullW - titleW) * k / 12
-                val w = minOf(inner - between - columns * (keyW + air + words) - (columns - 1) * between, (high / ratio).toInt(), (inner * 0.56f).toInt())
-                // the same drawing with longer lines is the better one
-                if (w >= least && listHeight(words, columns, gap) <= high) plans += ListPlan(w, words, columns, false, gap, w * (if (wide) 1.25f else 1f) * (if (columns == 1) 1f else 0.8f) + k * 0.01f)
-            }
+            fun best(gap: Int, width: Int) = plans.filter { it.gap == gap.dp.roundToPx() && it.picture >= width.dp.roundToPx() }.maxByOrNull { it.score }
+            val fits = best(13, 200) ?: best(8, 150) ?: plans.maxByOrNull { it.score }
+            val plan = fits ?: if (wide) (inner * 0.5f).toInt().let { ListPlan(it, maxOf(1, minOf(fullW, inner - it - between - keyW - air)), 1, false, 13.dp.roundToPx(), 0f) }
+                else ListPlan(inner, maxOf(1, minOf(fullW, inner - keyW - air)), 1, true, 13.dp.roundToPx(), 0f)
+            // the rows take the room that is left, up to their usual distance
+            val picture = if (plan.below) (plan.picture * ratio).toInt() + air else 0
+            val spare = high - picture - listHeight(rows(plan.words), plan.columns, 0)
+            val gap = if (fits == null) plan.gap else (spare / (split(plan.columns).maxOf { it.count() } - 1)).coerceIn(plan.gap, 13.dp.roundToPx())
+            return ListPlace(plan, gap, rows(plan.words), fits != null)
         }
-        fun best(gap: Int, width: Int) = plans.filter { it.gap == gap.dp.roundToPx() && it.picture >= width.dp.roundToPx() }.maxByOrNull { it.score }
-        val fits = best(13, 200) ?: best(8, 150) ?: plans.maxByOrNull { it.score }
-        val plan = fits ?: if (wide) (inner * 0.5f).toInt().let { ListPlan(it, maxOf(1, minOf(fullW, inner - it - between - keyW - air)), 1, false, 13.dp.roundToPx(), 0f) }
-            else ListPlan(inner, maxOf(1, minOf(fullW, inner - keyW - air)), 1, true, 13.dp.roundToPx(), 0f)
+        val place = known.getOrPut(c.maxWidth to high) { work() }
+        val plan = place.plan
+        val gap = place.gap
         val pictureH = (plan.picture * ratio).toInt()
         val parts = split(plan.columns)
-        // the rows take the room that is left, up to their usual distance
-        val rows = parts.maxOf { part -> part.sumOf { row(it, plan.words) } }
-        val spare = high - (if (plan.below) pictureH + air else 0) - rows
-        val gap = if (fits == null) plan.gap else (spare / (parts.maxOf { it.count() } - 1)).coerceIn(plan.gap, 13.dp.roundToPx())
-        val listH = listHeight(plan.words, plan.columns, gap)
+        val listH = listHeight(place.rows, plan.columns, gap)
         val height = if (plan.below) pictureH + air + listH else maxOf(pictureH, listH)
-        val edge = if (fits == null) air else ((room.roundToPx() - height) / 2).coerceIn(air, side)
+        val edge = if (place.fits) ((room.roundToPx() - height) / 2).coerceIn(air, side) else air
         val listW = plan.columns * (keyW + air + plan.words) + (plan.columns - 1) * between
         val picture = m[0].measure(Constraints.fixed(plan.picture, pictureH))
         val placed = List(n) { i -> Triple(keys[i].measure(Constraints()), titles[i].measure(Constraints(maxWidth = plan.words)), subs[i].measure(Constraints(maxWidth = plan.words))) }
@@ -710,7 +725,7 @@ private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modi
                     key.place(x + keyW - key.width, y)
                     title.place(x + keyW + air, y)
                     sub.place(x + keyW + air, y + title.height)
-                    y += row(i, plan.words) + gap
+                    y += place.rows[i] + gap
                 }
             }
         }
