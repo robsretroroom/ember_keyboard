@@ -6,7 +6,14 @@ Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-- Nothing is open. New wishes go here; build only on Paul's "start".
+Not started: wait for Paul's "start". Three points on the tour (Paul, 31 December), each with a test:
+
+1. **Square screen with a controller:** X, Y and B of the card "Move and type" can't be seen or reached. Check the card "More buttons, less moving" too. Everything has to show without scrolling, for example with a smaller drawing. If that doesn't fit, also with large letters: show Paul a mockup first.
+2. **4:3:** the text of the list almost touches the frame at the right. Give it the same space there as in the kit's other panels, on the small screen too.
+3. **The last card, "Fix text with Select":** the hint of A says "Try it", as its button does, not "Next" (the guide: only a last card names what A does there).
+
+Compare the three tour cards in 16:9, 4:3, square and on a phone, upright and sideways, with and without a controller, also with large letters.
+
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
