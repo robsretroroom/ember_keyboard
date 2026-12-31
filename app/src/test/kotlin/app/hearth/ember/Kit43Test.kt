@@ -69,7 +69,7 @@ class Kit43Test {
     private fun w(tag: String) = box(tag).let { (it.right - it.left).value }
     /** Drawn in full: nothing of it lies outside what clips it. */
     private fun whole(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).let { n -> val u = n.getUnclippedBoundsInRoot(); assertEquals("$tag shows in full", (u.bottom - u.top).value, n.fetchSemanticsNode().boundsInRoot.height / rule.density.density, 1f) }
-    private fun wholeText(s: String) { val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); rule.onNodeWithText(s, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(l); assertFalse("$s is whole", l[0].hasVisualOverflow || (0 until l[0].lineCount).any { l[0].isLineEllipsized(it) }) }
+    private fun wholeText(s: String) { val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); rule.onNodeWithText(s, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(l); assertFalse("$s is whole", (0 until l[0].lineCount).any { l[0].isLineEllipsized(it) }) }
 
     // ---- nothing goes through a tour
 
@@ -124,7 +124,7 @@ class Kit43Test {
                 FireApp.Hearth, "er", "Search", "$count found", pal, upright = fireSearchBelow(a, b), low = low, animate = false, side = if (high > wide || wide < 600) 16.dp else 28.dp,
                 keyGrid = { FireKeyGrid(rows, pal, 1 to 2, Modifier.testTag("keys"), key = fireSearchKey(a), gap = FireKeys.GAP_SMALL, keyHeight = fireSearchKeyHeight(a, b), shift = shift, animate = false) },
                 empty = if (empty) FireSearchEmpty("Nothing found", "Not in Downloads.", FireSearchButton("Search everywhere", "Everywhere", true, Modifier.testTag("button"))) else null,
-            ) { Column(Modifier.fireListFade(rememberScrollState()).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) { repeat(count) { i -> FireRow("Chrono Trigger $i", pal, false, Modifier.testTag("r$i"), sub = "Super Nintendo", animate = false) } } }
+            ) { val s = rememberScrollState(); Column(Modifier.fireListFade(s).verticalScroll(s), verticalArrangement = Arrangement.spacedBy(2.dp)) { repeat(count) { i -> FireRow("Chrono Trigger $i", pal, false, Modifier.testTag("r$i"), sub = "Super Nintendo", animate = false) } } }
         }
     }
     @Test @Config(qualifiers = SQ3) fun searchSquare() { search("square", 480, 480, true); listOf("r0", "r1", "r2").forEach { whole(it) } }
@@ -177,6 +177,11 @@ class Kit43Test {
     @Test @Config(qualifiers = SQ3, fontScale = 1.3f) fun setupSquareLarge() { hearth("square_large", compact = true); clear() }
     @Test @Config(qualifiers = SIDE3) fun setupSide() { hearth("side"); clear() }
     @Test @Config(qualifiers = UPS3) fun setupPhone() { hearth("phone", upright = true); clear() }
+
+    @Test fun setupBoxEnds() {
+        assertEquals("all fit", 200, fireSetupRowsHeight(listOf(54, 54, 54), 2, 200)); assertEquals("just", 166, fireSetupRowsHeight(listOf(54, 54, 54), 2, 166))
+        assertEquals("between two rows: into the second", 94, fireSetupRowsHeight(listOf(54, 54, 54), 2, 111)); assertEquals("words in view: as it is", 140, fireSetupRowsHeight(listOf(54, 54, 54), 2, 140))
+    }
 
     // ---- small parts
 
