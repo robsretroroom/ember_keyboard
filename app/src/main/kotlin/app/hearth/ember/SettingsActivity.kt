@@ -118,11 +118,15 @@ class SettingsActivity : ComponentActivity() {
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
         byTouch = true
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) confirmTap.fingerDown()
         return super.dispatchTouchEvent(event)
     }
 
     /** The sound of a tap, the same as the button's for that action. Call it before the action. */
     fun tapSound(s: FireSound) { if (byTouch) sound(s) }
+
+    /** What A does on the thing with the focus; a tap on the hint "A Select" does the same. */
+    val confirmTap = ConfirmTap()
 
     /** Back by a finger: the hint or the header's arrow. */
     fun tapBack() { tapSound(FireSound.Back); onBackPressedDispatcher.onBackPressed() }

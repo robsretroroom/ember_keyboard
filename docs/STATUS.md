@@ -2,18 +2,11 @@
 
 Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc15**, version code 23, commit `7e8eb80` on `release-0.3.0`, kit 39 (`243a43c`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc16**, version code 24, commit `e0cb5d7` on `release-0.3.0`, kit 40 (`56e4fca`). Newest full release: 0.2.2.
 
 ## List for the next version
 
-**0.3.0-rc16 with kit 40** (`56e4fca`), Paul's list of 30 December. Not started: wait for his "start". Read "Kit 40" in the kit's `CHANGES.md`, and in the
-guide "About", "Licences", "Same order everywhere", "Long names" and "Going back by going forward".
-
-1. **System:** Access ("Android keyboard list"), Help, About. About: "About Ember", "Source code", "Licences" (`FireAboutDialog`, `FireAboutWords`), then "Private by design". The version row goes.
-2. **Licences:** the kit's page (`FireLicences`, narrow `FireLicencePage`), one row for each part, with owner and full text, instead of Ember's own window.
-3. **Look and sound:** "Sound and feel" last: Interface sounds, Key click sound, Follow Hearth's Sound volume, Vibration. **Controls** starts with "Buttons": Controller, Button layout, Letter on the button; no "Learn the confirm button". Rows only move, every saved setting stays.
-4. **Long titles** take a second line on a narrow screen (the kit does it). `WholeToggleRow` goes if no word is cut without it, also in the line under the title; else keep it and tell Paul.
-5. **"Going back by going forward"** goes into `CLAUDE.md`.
+Nothing yet. The next step is Paul's: another test version, or the full 0.3.0.
 
 ## Only Paul can try
 
@@ -23,6 +16,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
 - **G2:** Match Hearth switched on in the first step with the real Hearth: 6 steps become 5. The letter of the confirm button coming from the real Hearth.
 - **G2:** the setup with the controller, "Try it yourself" while the keyboard opens and closes, the "Controller" list, the red icon.
+- **G2, new in rc16:** "About Ember", "Source code" (opens the browser) and the licences: up and down in the list, L1 and R1 for the text, B back to the row. Whether the long text of the first row opens without a wait.
 - **Phone or 4:3:** the setup by touch, its last line above Android's own bar and above the open keyboard, then a controller's first press. Typing fast with two fingers.
 
 ## Open faults and known limits
@@ -32,7 +26,6 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - Ember can't know what is held when it opens: it goes by Android's repeats and ignores a direction for 0.3 seconds. A very quick new press can be missed.
 - "Hearth is on this device" is left out when Hearth answers too late. Paul knows; leave it unless he sees it.
 - On 480 x 320 the focused row of the "Controller" list touches the soft edge a little.
-- In the picture of the licences "Close" looks unfocused: only the test.
 
 ## Decisions that stand neither in the guide nor in the code's comments
 
@@ -48,6 +41,8 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - "About this setting" is there only from 800 x 440; a test checks that every text fits.
 - On a narrow screen option cards stand one under the other as soon as a word would be cut (rc15, Claude's way to meet "no word is cut").
 - "Latest debug build" (25 December, a Firelight build) stays; the full release replaces it.
+
+- **Licences:** the texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
 
 ## Decided against
 
