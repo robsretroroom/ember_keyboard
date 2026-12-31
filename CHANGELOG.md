@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0-rc19
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The settings open on the card of the page you had open last, until Ember is fully closed
+- After a window, the tour or "Try it", the focus is back on the row that opened it
+- "Skip tour" is there only once on every card of the tour: as a button hint with a controller, as a button without hints
+
+More changes:
+
+- The cards of the setup stand the same distance apart on every screen.
+- "Cancel" and "Close" in windows, and "Back" and "Skip tour" on the tour's cards, are quieter than the main button.
+- A tap on L1 in the button hints now does what L1 does, and a tap on R1 what R1 does.
+- This version uses kit 42 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/cbb11ad. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc18
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.

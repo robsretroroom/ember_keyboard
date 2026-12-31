@@ -25,8 +25,8 @@ android {
         // a keyboard is useful on older handhelds too, so Ember goes further back than Hearth
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "26").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc18"
+        versionCode = (System.getenv("VERSION_CODE") ?: "27").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc19"
         if (firelight) {
             applicationIdSuffix = ".firelight"
             versionName = "0.2.9.9"
