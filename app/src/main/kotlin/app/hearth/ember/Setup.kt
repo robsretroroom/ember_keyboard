@@ -608,6 +608,7 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
         // the kit's 400-wide card where there is room for it and the large picture under it (about 190 + 272 with the
         // labels); on a short screen, as the G2, the card in one row across the top (title, Skip tour, Next)
         val roomy = maxHeight >= 500.dp
+        val stacked = !wide && !LocalHintsShown.current
         // what the page explains: the handheld with its labels, lit by the veil; the card stands above it
         Column(Modifier.fillMaxSize().padding(start = side, end = side, top = with(density) { cardH.toDp() } + 12.dp + FireSpec.EDGE, bottom = FireSpec.EDGE)) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (wide) Alignment.Center else Alignment.TopCenter) {
@@ -621,8 +622,8 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
         FireTourVeil(fp, lit.rect, 18.dp)
         if (roomy) FireTourCard(title, text, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
             TourButtons(a, "Next", first, fill = true)
-        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
-            TourButtons(a, "Next", first)
+        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, stacked = stacked) {
+            TourButtons(a, "Next", first, fill = stacked)
         }
     }
 }
@@ -863,16 +864,20 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
     val text = "Copy, cut, paste, undo, jump by word or to the next field (also L3 and R3). $out"
     val density = LocalDensity.current
     var cardH by remember { mutableIntStateOf(0) }
+    val hints = LocalHintsShown.current
     BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
         // a screen with room has the tour card beside the field; a handheld's short screen the card in one row, so the keys stay clear
         val roomy = maxHeight >= 560.dp
         kb.keySize = if (roomy) a.prefs.keySize else 0
         // the lit keyboard is as wide as the card above it and clear of every edge, so its frame and glow are seen whole
-        kb.narrow = maxWidth - side * 2 < FireSpec.NARROW
+        // On a narrow screen it is drawn as it is at the screen's full width, with the usual letters, and made smaller as a whole: no word breaks that doesn't
+        // break on the real one
+        val small = if (wide) 1f else (maxWidth - side * 2) / maxOf(maxWidth, 380.dp)
+        kb.narrow = (maxWidth - side * 2) / small < FireSpec.NARROW
         // what is left for it under the card. It has five rows (the edit rows count four thirds) and 21 around them; on a short screen the keys are
         // lower, and before they get too low for their words the card says less: only the way back, then nothing
         val high = maxHeight
-        fun keyRoom(card: Int) = (high - with(density) { card.toDp() } - FireSpec.EDGE * 3 - 21.dp) / 5
+        fun keyRoom(card: Int) = ((high - with(density) { card.toDp() } - FireSpec.EDGE * 3) / small - 21.dp) / 5
         var less by remember(maxWidth, maxHeight, density.fontScale) { mutableIntStateOf(0) }
         fun measured(card: Int) {
             cardH = card
@@ -885,15 +890,19 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
                 if (maxHeight >= 46.dp) sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
             }
-            Box(Modifier.padding(start = side, end = side, bottom = FireSpec.EDGE).testTag("edit tools").litItem(lit).clip(RoundedCornerShape(26.dp))) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+            Box(Modifier.padding(start = side, end = side, bottom = FireSpec.EDGE).testTag("edit tools").litItem(lit).clip(RoundedCornerShape(26.dp))) {
+                CompositionLocalProvider(LocalDensity provides if (wide) density else androidx.compose.ui.unit.Density(density.density * small, minOf(density.fontScale, 1f))) {
+                    KeyboardView(kb, onKey = { _, _ -> }, onHint = {})
+                }
+            }
         }
         FireTourVeil(fp, lit.rect, 26.dp)
         if (roomy) FireTourCard(
             "Fix text with Select", text, 2, 3, fp,
             Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()).testTag("tour card").onSizeChanged { measured(it.height) },
         ) { TourButtons(a, TRY_IT, first, fill = true) }
-        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) }, text = listOf(text, out, null)[less], below = !wide) {
-            TourButtons(a, TRY_IT, first)
+        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) }, text = listOf(text, out, null)[less], below = !wide || !hints, stacked = !wide && !hints) {
+            TourButtons(a, TRY_IT, first, fill = !wide && !hints)
         }
     }
 }

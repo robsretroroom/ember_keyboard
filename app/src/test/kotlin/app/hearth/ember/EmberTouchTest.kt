@@ -1072,16 +1072,23 @@ class EmberTouchTest {
     /** [check] on a card of the tour in every shape, with and without a controller, with the usual and with large letters. All that is wrong comes at once. */
     private fun everyTourCard(steps: List<SetupStep>, check: (SettingsActivity, SetupStep, (String) -> Unit) -> Unit) {
         val wrong = mutableListOf<String>()
-        for (shape in shapes) for (scale in listOf(1f, 1.3f)) for (mode in listOf(FireControllerMode.On, FireControllerMode.Off)) for (step in steps) {
+        for (shape in shapes + "w360dp-h780dp-port-mdpi") for (scale in listOf(1f, 1.3f)) for (mode in listOf(FireControllerMode.On, FireControllerMode.Off)) for (step in steps) {
             // the narrowest phone with large letters: the list is higher than the screen, a finger scrolls it
             if (shape.startsWith("w320") && scale > 1f) continue
             RuntimeEnvironment.setQualifiers(shape)
             RuntimeEnvironment.setFontScale(scale)
             val a = screen({ it.controllerMode = mode; it.setupDone = false }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
             check(a, step) { wrong += "$shape $scale $mode $step: $it" }
+            for (n in words()) if (cutOrBroken(n)) wrong += "$shape $scale $mode $step: a word is cut or broken in ${texts(n)}"
             close()
         }
         assertTrue(wrong.joinToString("\n", "\n"), wrong.isEmpty())
+    }
+    /** Whether a text is cut off (its last lines, or with dots), or a word goes on in the next line. */
+    private fun cutOrBroken(n: androidx.compose.ui.semantics.SemanticsNode): Boolean {
+        val found = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(found)
+        return found.any { r -> r.multiParagraph.didExceedMaxLines || r.didOverflowWidth || (1 until r.lineCount).any { !r.layoutInput.text[r.getLineStart(it) - 1].isWhitespace() } }
     }
     private fun whole(n: androidx.compose.ui.semantics.SemanticsNode) = Math.abs(n.boundsInRoot.width - n.size.width) < 1f && Math.abs(n.boundsInRoot.height - n.size.height) < 1f
 

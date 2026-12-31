@@ -657,23 +657,12 @@ class FirelightShotsTest {
     @Test fun tourSquareLarge() = try { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); withController("tour_square_large_controller", app.hearth.ember.SetupStep.TOUR_TYPE) } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
 
     // 0.3.0-rc21: every card of the tour on every shape, by touch and with a controller, with the usual and with large letters
+    // (from 600 wide the hints show by touch too: the same picture, so there it is drawn once)
     private fun big(shot: () -> Unit) = try { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); shot() } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun cardTourG2() = byTouch("tour_g2", app.hearth.ember.SetupStep.TOUR_TYPE)
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun cardTourG2Large() = big { byTouch("tour_g2_large", app.hearth.ember.SetupStep.TOUR_TYPE) }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun cardTourG2LargeController() = big { withController("tour_g2_large_controller", app.hearth.ember.SetupStep.TOUR_TYPE) }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun cardTourShortcutsG2() = byTouch("tour_shortcuts_g2", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun cardTourShortcutsG2Large() = big { byTouch("tour_shortcuts_g2_large", app.hearth.ember.SetupStep.TOUR_SHORTCUTS) }
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun cardTourShortcutsG2LargeController() = big { withController("tour_shortcuts_g2_large_controller", app.hearth.ember.SetupStep.TOUR_SHORTCUTS) }
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun cardTourEditG2() = byTouch("tour_edit_g2", app.hearth.ember.SetupStep.TOUR_EDIT)
-    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun cardTourEditG2Large() = big { byTouch("tour_edit_g2_large", app.hearth.ember.SetupStep.TOUR_EDIT) }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun cardTourEditG2LargeController() = big { withController("tour_edit_g2_large_controller", app.hearth.ember.SetupStep.TOUR_EDIT) }
     @Config(qualifiers = "w622dp-h467dp-land-mdpi")
@@ -729,23 +718,13 @@ class FirelightShotsTest {
     @Config(qualifiers = "w411dp-h830dp-port-mdpi")
     @Test fun cardTourEditUprightLargeController() = big { withController("tour_edit_upright_large_controller", app.hearth.ember.SetupStep.TOUR_EDIT) }
     @Config(qualifiers = "w830dp-h411dp-land-mdpi")
-    @Test fun cardTourSidewaysLarge() = big { byTouch("tour_sideways_large", app.hearth.ember.SetupStep.TOUR_TYPE) }
-    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
     @Test fun cardTourSidewaysLargeController() = big { withController("tour_sideways_large_controller", app.hearth.ember.SetupStep.TOUR_TYPE) }
-    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
-    @Test fun cardTourShortcutsSideways() = byTouch("tour_shortcuts_sideways", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
     @Config(qualifiers = "w830dp-h411dp-land-mdpi")
     @Test fun cardTourShortcutsSidewaysController() = withController("tour_shortcuts_sideways_controller", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
     @Config(qualifiers = "w830dp-h411dp-land-mdpi")
-    @Test fun cardTourShortcutsSidewaysLarge() = big { byTouch("tour_shortcuts_sideways_large", app.hearth.ember.SetupStep.TOUR_SHORTCUTS) }
-    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
     @Test fun cardTourShortcutsSidewaysLargeController() = big { withController("tour_shortcuts_sideways_large_controller", app.hearth.ember.SetupStep.TOUR_SHORTCUTS) }
     @Config(qualifiers = "w830dp-h411dp-land-mdpi")
-    @Test fun cardTourEditSideways() = byTouch("tour_edit_sideways", app.hearth.ember.SetupStep.TOUR_EDIT)
-    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
     @Test fun cardTourEditSidewaysController() = withController("tour_edit_sideways_controller", app.hearth.ember.SetupStep.TOUR_EDIT)
-    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
-    @Test fun cardTourEditSidewaysLarge() = big { byTouch("tour_edit_sideways_large", app.hearth.ember.SetupStep.TOUR_EDIT) }
     @Config(qualifiers = "w830dp-h411dp-land-mdpi")
     @Test fun cardTourEditSidewaysLargeController() = big { withController("tour_edit_sideways_large_controller", app.hearth.ember.SetupStep.TOUR_EDIT) }
     @Config(qualifiers = "w640dp-h360dp-land-mdpi")
