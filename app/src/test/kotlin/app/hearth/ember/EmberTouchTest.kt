@@ -595,10 +595,12 @@ class EmberTouchTest {
                         assertEquals("$at, keyboard open: the field keeps the focus", 1, typing())
                     } else if (!controller && step != SetupStep.WELCOME) {
                         for (i in 0..12) { if (focused().any { it in forward }) break; a.press(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }
-                        val before = focused()
+                        // the key in "Back" comes with the first press; it is all that may change
+                        fun still() = focused().filter { it != "B" }
+                        val before = still()
                         assertTrue("$at: on a button, $before", step == SetupStep.CONFIRM || before.any { it in forward })
                         noticed(true)
-                        assertEquals("$at: the first press moves nothing", before, focused())
+                        assertEquals("$at: the first press moves nothing", before, still())
                     }
                     close()
                 }
