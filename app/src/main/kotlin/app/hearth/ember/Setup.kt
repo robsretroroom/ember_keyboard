@@ -553,11 +553,25 @@ private val shortcutTour = TourPage(
 @Composable
 private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester, fill: Boolean = false) {
     if (!LocalHintsShown.current) {
-        Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackButton(a, quiet = true)
-            Pill("Skip tour", back = true, quiet = true) { a.skipTour() }
-            if (fill) Spacer(Modifier.weight(1f))
-            Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
+        androidx.compose.ui.layout.Layout(content = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BackButton(a, quiet = true)
+                Pill("Skip tour", back = true, quiet = true) { a.skipTour() }
+            }
+            Row { Pill(nextLabel, primary = true, focusRequester = first) { a.next() } }
+        }) { m, c ->
+            // where the three don't fit beside each other, Next has a line of its own, still at the right
+            val next = m[1].measure(Constraints(maxWidth = c.maxWidth))
+            val quiet = m[0].measure(Constraints(maxWidth = c.maxWidth))
+            val gap = 6.dp.roundToPx()
+            val all = quiet.width + gap + next.width
+            val oneLine = all <= c.maxWidth
+            val high = if (oneLine) maxOf(quiet.height, next.height) else quiet.height + gap + next.height
+            val width = if (fill || !oneLine) c.maxWidth else all
+            layout(width, high) {
+                quiet.place(0, if (oneLine) (high - quiet.height) / 2 else 0)
+                next.place(width - next.width, if (oneLine) (high - next.height) / 2 else quiet.height + gap)
+            }
         }
         return
     }
