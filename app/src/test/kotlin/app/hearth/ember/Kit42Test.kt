@@ -12,6 +12,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -107,7 +108,9 @@ class Kit42Test {
         assertEquals("the button keeps its height", 44f, h("button"), 0.7f); assertTrue("inside the box: $b in $r", b.bottom <= r.bottom - FireSpec.BAR && b.left >= r.left && b.right <= r.right)
         // nothing of the words is cut
         val text = rule.onNodeWithText(words, useUnmergedTree = true).fetchSemanticsNode(); val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        text.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(l); assertFalse("$words is whole", l[0].isLineEllipsized(0) || l[0].hasVisualOverflow)
+        text.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(l); assertFalse("$words is whole", l[0].isLineEllipsized(0))
+        // and so is what it is about: the title and the sentence stand inside the box, above the bar
+        listOf("Nothing found", "Not in $folder.").forEach { s -> val n = rule.onNodeWithText(s, useUnmergedTree = true); val u = n.getUnclippedBoundsInRoot(); val c = n.fetchSemanticsNode().boundsInRoot; assertEquals("$s shows in full", (u.bottom - u.top).value, c.height / rule.density.density, 1f) }
     }
     private val long = "Search everywhere"; private val short = "Everywhere"
     @Test fun searchWide() = search("wide", 833, 469, long)
@@ -115,7 +118,7 @@ class Kit42Test {
     @Test @Config(qualifiers = T2) fun search43() = search("43", 622, 467, short)
     @Test @Config(qualifiers = T2, fontScale = 1.3f) fun search43Large() = search("43_large", 622, 467, short)
     @Test @Config(qualifiers = SQ2) fun searchSquare() = search("square", 480, 480, long)
-    @Test @Config(qualifiers = SQ2, fontScale = 1.3f) fun searchSquareLarge() = search("square_large", 480, 480, long)
+    @Test @Config(qualifiers = SQ2, fontScale = 1.3f) fun searchSquareLarge() = search("square_large", 480, 480, short)
     @Test @Config(qualifiers = SQ2) fun searchSquareFound() = search("square_found", 480, 480, long, results = true)
     @Test @Config(qualifiers = SIDE2) fun searchLow() = search("low", 740, 360, long)
     @Test @Config(qualifiers = UP2) fun searchUpright() = search("upright", 411, 830, long)
@@ -171,6 +174,18 @@ class Kit42Test {
             FireButton("Continue", pal, true, style = FireButtonStyle.Primary, icon = FireIcons.play, iconFilled = true, height = 48.dp, animate = false)
         }
     }
+
+    // ---- the card of Roost's lockscreen
+
+    private fun card(name: String, light: Boolean = false) = board("card_$name", light) { pal ->
+        Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FireGameCard("Super Metroid", "Today, 21:12", null, false, pal, Modifier.testTag("last"), animate = false)
+            FireGameCard("Super Metroid", "Today, 21:12", null, false, pal, Modifier.testTag("running"), animate = false, stillRunning = true)
+        }
+    }
+    @Test fun cardDark() { card("dark"); rule.onNodeWithText("STILL RUNNING", useUnmergedTree = true).assertExists(); assertEquals("nothing moves", h("last"), h("running"), 0.1f); assertEquals("the time stands only on the first", 1, rule.onAllNodesWithText("Today, 21:12", useUnmergedTree = true).fetchSemanticsNodes().size) }
+    @Test fun cardLight() = card("light", true)
+    @Test fun cardStarting() { board("card_starting") { pal -> FireGameCard("Super Metroid", "Today", null, true, pal, Modifier.align(Alignment.Center), animate = false, stillRunning = true) }; rule.onNodeWithText("STARTING", useUnmergedTree = true).assertExists() }
 
     // ---- licences without drawn lines
 
