@@ -85,7 +85,13 @@ class Kit42Test {
     @Test fun tilesWide() { tiles("wide", 350.dp); sameHigh(74f) }
     /** As wide as the panel leaves them on 4:3. */
     @Test @Config(qualifiers = T2) fun tiles43() { tiles("43", 286.dp); sameHigh(74f) }
-    @Test @Config(qualifiers = T2, fontScale = 1.3f) fun tiles43Large() { tiles("43_large", 286.dp); sameHigh(96.2f) }
+    @Test @Config(qualifiers = T2, fontScale = 1.3f) fun tiles43Large() { tiles("43_large", 286.dp); sameHigh(96.2f)
+        // no word of ours is broken in two
+        listOf("Wi-Fi", "Bluetooth", "Do not disturb", "Rotation lock", "Theme", "Keep awake").forEach { s ->
+            val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>(); rule.onNodeWithText(s, useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(l)
+            for (i in 0 until l[0].lineCount - 1) assertTrue("$s breaks between words", s[l[0].getLineEnd(i) - 1] == ' ' || s[l[0].getLineEnd(i)] == ' ')
+        }
+    }
     @Test @Config(qualifiers = UPS2) fun tilesPhone() { tiles("phone", 324.dp, light = true); sameHigh(74f) }
     /** The kit stops at 1.3 ([FireType.MAX_FONT_SCALE]). */
     @Test @Config(qualifiers = UPS2, fontScale = 1.5f) fun tilesPhoneLargest() { tiles("phone_largest", 324.dp); sameHigh(96.2f) }
