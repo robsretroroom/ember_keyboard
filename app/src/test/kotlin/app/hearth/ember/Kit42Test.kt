@@ -1,0 +1,168 @@
+package app.hearth.ember
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import app.hearth.ember.firelight.*
+import app.hearth.ember.firelight.ember.*
+
+private const val W2 = "w833dp-h469dp-land-hdpi"
+private const val T2 = "w622dp-h467dp-land-hdpi"
+private const val SQ2 = "w480dp-h480dp-land-hdpi"
+private const val SIDE2 = "w740dp-h360dp-land-hdpi"
+private const val UP2 = "w411dp-h830dp-port-hdpi"
+private const val UPS2 = "w360dp-h640dp-port-hdpi"
+
+/** Only on the test branch: the new parts of kit 42. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = W2, application = android.app.Application::class)
+class Kit42Test {
+    @get:Rule(order = 0)
+    val register = object : org.junit.rules.TestWatcher() {
+        override fun starting(description: org.junit.runner.Description) {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java))
+        }
+    }
+    @get:Rule(order = 1) val rule = createComposeRule()
+
+    private fun board(name: String, light: Boolean = false, content: @Composable BoxScope.(FirePal) -> Unit) {
+        val pal = firePal(if (light) FireMode.Light else FireMode.Dark, Color(0xFFFFB454))
+        rule.setContent { EmberFireType { CompositionLocalProvider(LocalFireBand provides false) { FireBackdrop(pal) { content(pal) } } } }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("build/screens/k42_$name.png")
+    }
+    private fun box(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    private fun w(tag: String) = box(tag).let { (it.right - it.left).value }
+    private fun h(tag: String) = box(tag).let { (it.bottom - it.top).value }
+
+    // ---- the menus' icons
+
+    private fun menu(name: String, light: Boolean) = board("menu_$name", light) { pal ->
+        FireMenuPanel("Menu", pal, Modifier.align(Alignment.BottomEnd)) {
+            listOf(Triple("Settings", FireIcons.settings, ""), Triple("View", FireIcons.grid, "Grid"), Triple("Sort by", FireIcons.sortBy, "A to Z"), Triple("Look for new games", FireIcons.lookForGames, ""), Triple("Platform settings", FireIcons.pad, ""), Triple("Add platform", FireIcons.addPlatform, ""))
+                .forEachIndexed { i, (l, icon, v) -> FireRow(l, pal, i == 2, icon = icon, animate = false, trailing = if (v.isEmpty()) null else ({ BasicText(v, style = fireText(FireType.HINT, if (i == 2) pal.onFocusSub else pal.sub)) })) }
+        }
+    }
+    @Test fun menuDark() = menu("dark", false)
+    @Test fun menuLight() = menu("light", true)
+
+    // ---- the tiles of a quick menu
+
+    private fun tiles(name: String, wide: Dp, light: Boolean = false) = board("tiles_$name", light) { pal ->
+        Column(Modifier.width(wide).align(Alignment.Center).testTag("panel"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(listOf("Wi-Fi" to "Connected", "Bluetooth" to "On"), listOf("Do not disturb" to "Allow first", "Rotation lock" to "Off"), listOf("Theme" to "Follow system", "Keep awake" to "On"), listOf("A name that is far too long for any tile" to "A state that is far too long as well", "Unbreakablewordwithoutanyspaces" to "")).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { (l, s) -> FireToggleTile(FireIcons.moon, l, s, s == "On", pal, l == "Do not disturb", Modifier.weight(1f).testTag(l), animate = false) } }
+            }
+        }
+    }
+    private fun sameHigh(high: Float) = listOf("Wi-Fi", "Bluetooth", "Do not disturb", "Rotation lock", "Keep awake").forEach { assertEquals(it, high, h(it), 0.7f) }
+    @Test fun tilesWide() { tiles("wide", 350.dp); sameHigh(74f) }
+    /** As wide as the panel leaves them on 4:3. */
+    @Test @Config(qualifiers = T2) fun tiles43() { tiles("43", 286.dp); sameHigh(74f) }
+    @Test @Config(qualifiers = T2, fontScale = 1.3f) fun tiles43Large() { tiles("43_large", 286.dp); sameHigh(96.2f) }
+    @Test @Config(qualifiers = UPS2) fun tilesPhone() { tiles("phone", 324.dp, light = true); sameHigh(74f) }
+    @Test @Config(qualifiers = UPS2, fontScale = 1.5f) fun tilesPhoneLargest() { tiles("phone_largest", 324.dp); sameHigh(111f) }
+
+    // ---- the empty search with a button
+
+    private fun search(name: String, upright: Boolean = false, keys: Boolean = true, folder: String = "Downloads", over: Boolean = false, key: Dp = 38.dp) = board("search_$name") { pal ->
+        FireSearchScreen(
+            FireApp.Woodpile, "zebra", "Search", "", pal, keys = keys, upright = upright, animate = false, side = if (upright) 16.dp else 28.dp,
+            keyGrid = { FireKeyGrid(listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./"), pal, null, key = key, animate = false) },
+            empty = FireSearchEmpty("Nothing found", "Not in $folder.") { FireButton("Search everywhere", pal, true, Modifier.testTag("button"), animate = false) },
+        ) { }
+        if (over) FireScrim(pal) { FireDialogCard("Forget this search?", pal, text = "It goes from the list.") { FireButton("Cancel", pal, true, style = FireButtonStyle.Quiet, animate = false); FireButton("Forget", pal, false, style = FireButtonStyle.Accent, animate = false) } }
+    }
+    private fun searched(run: () -> Unit) { run(); val r = rule.onRoot().getUnclippedBoundsInRoot(); val b = box("button"); assertEquals(44f, h("button"), 0.7f); assertTrue("above the bar: $b in $r", b.bottom <= r.bottom - FireSpec.BAR && b.left >= r.left && b.right <= r.right) }
+    @Test fun searchWide() = searched { search("wide") }
+    @Test fun searchWindow() = searched { search("window", over = true) }
+    @Test @Config(qualifiers = T2) fun search43() = searched { search("43", key = 32.dp) }
+    @Test @Config(qualifiers = SQ2) fun searchSquare() = searched { search("square", key = 24.dp) }
+    @Test @Config(qualifiers = SIDE2) fun searchLow() = searched { search("low", key = 32.dp) }
+    @Test @Config(qualifiers = UP2) fun searchUpright() = searched { search("upright", upright = true, key = 32.dp) }
+    @Test @Config(qualifiers = UPS2, fontScale = 1.3f) fun searchSmallLarge() = searched { search("small_large", upright = true, key = 28.dp, folder = "A folder with a very long name that goes on and on and does not end where anyone would expect it") }
+    @Test @Config(qualifiers = UPS2) fun searchFinger() = searched { search("finger", upright = true, keys = false) }
+
+    // ---- the large row with nothing in it
+
+    @Test fun anEmptyRow() = board("row_empty") { pal ->
+        Column(Modifier.fillMaxWidth()) {
+            FireWideRow(Modifier.testTag("none")) { }
+            FireWideRow(Modifier.testTag("most"), apart = FireWideApart.Middle, most = FireWideSpec.MOST) { }
+            FireWideRow(Modifier.testTag("only"), end = { Box(Modifier.testTag("search")) { FireIconButton(FireIcons.search, "Search", pal, false, size = 56.dp, animate = false) } }) { }
+        }
+    }.also { assertEquals(0f, h("none"), 0.1f); assertEquals(0f, h("most"), 0.1f); assertEquals(56f, h("only"), 0.7f); assertEquals("at the right end", box("only").right.value, box("search").right.value, 0.7f) }
+
+    // ---- a hint with two keys
+
+    private fun taps(name: String, two: Boolean, hints: (MutableList<String>) -> List<FireHint>): List<String?> {
+        val got = mutableListOf<String>()
+        board("hints_$name") { pal -> Box(Modifier.align(Alignment.BottomCenter).testTag("bar")) { FireBottomBar(pal, hints(got)) } }
+        val bar = box("bar"); val d = rule.density.density
+        val rows = listOf(3f, 28f, 53f).map { y -> (0 until (bar.right - bar.left).value.toInt() step 4).map { x ->
+            got.clear(); rule.onNodeWithTag("bar").performTouchInput { click(Offset(x * d, y * d)) }; rule.waitForIdle(); assertTrue("once at $x, $y: $got", got.size <= 1); got.firstOrNull() } }
+        assertEquals("as high as the bar", rows[1], rows[0]); assertEquals(rows[1], rows[2])
+        val hit = rows[1].dropWhile { it == null }.dropLastWhile { it == null }
+        assertTrue("no gap: $hit", hit.none { it == null })
+        return hit
+    }
+    @Test fun bothKeysOfAHint() {
+        val hit = taps("two", true) { got -> listOf(FireHint("L1/R1", "Page", onFirst = { got += "L1" }, onClick = { got += "R1" }), FireHint("A", "Open") { got += "A" }, FireHint("B", "Back") { got += "B" }) }
+        assertEquals(listOf("L1", "R1", "A", "B"), hit.filterNotNull().fold(listOf<String>()) { l, x -> if (l.lastOrNull() == x) l else l + x })
+        assertTrue("L1 is a finger wide", hit.count { it == "L1" } * 4 >= 40)
+    }
+    @Test fun oneActionForBothKeys() {
+        val hit = taps("one", false) { got -> listOf(FireHint("L1/R1", "Page") { got += "R1" }, FireHint("A", "Open") { got += "A" }) }
+        assertEquals(setOf<String?>("R1", "A"), hit.toSet())
+    }
+
+    // ---- quiet buttons and the filled sign
+
+    private val points = FireUpdateNotes(listOf("A new icon for sorting", "The search goes on everywhere", "Tiles with long names"))
+    @Test fun windowUpdate() = board("window_update") { pal -> FireScrim(pal) { FireUpdateDialog(FireUpdate("Ember", "0.3.0-rc18", available = "0.3.0"), points, pal, updateFocused = false, laterFocused = false, animate = false) } }
+    @Test fun windowUpdateFocus() = board("window_update_focus", light = true) { pal -> FireScrim(pal) { FireUpdateDialog(FireUpdate("Ember", "0.3.0-rc18", available = "0.3.0"), points, pal, laterFocused = true, animate = false) } }
+    @Test fun windowChanges() = board("window_changes") { pal -> FireScrim(pal) { FireChangesDialog("Ember", "0.3.0", points, pal, closeFocused = false, animate = false) } }
+    @Test fun play() = board("play") { pal ->
+        Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            FireButton("Play", pal, false, style = FireButtonStyle.Primary, icon = FireIcons.play, iconFilled = true, height = 48.dp, animate = false)
+            FireButton("Continue", pal, true, style = FireButtonStyle.Primary, icon = FireIcons.play, iconFilled = true, height = 48.dp, animate = false)
+        }
+    }
+
+    // ---- licences without drawn lines
+
+    @Test fun licencesWithoutDrawnLines() {
+        val raw = "====================\nMIT License\n-----------\n\nCopyright (c) 2026 Somebody\n\n--------------------\nPermission is granted, free of\ncharge - to any person -- who has a\ncopy.\n---\n| a | b |\n|-----|-----|\n- first\n- second\n====================\n"
+        val out = fireLicenceText(raw)
+        assertFalse(out, Regex("""(?m)^\s*(-{5,}|={5,})\s*$""").containsMatchIn(out))
+        assertTrue(out, out.startsWith("MIT License\n\nCopyright (c) 2026 Somebody\n\nPermission is granted, free of charge - to any person -- who has a copy."))
+        assertTrue("three dashes and a table stay: $out", "\n---\n" in out && "|-----|-----|" in out && "- first\n- second" in out)
+        assertEquals("a finished text stays", out, fireLicenceText(out))
+        assertEquals("no word changes", raw.split(Regex("""\s+""")).filter { it.any(Char::isLetterOrDigit) }, out.split(Regex("""\s+""")).filter { it.any(Char::isLetterOrDigit) })
+        assertEquals("", fireLicenceText("")); assertEquals("", fireLicenceText("-----\n=====\n"))
+    }
+}
