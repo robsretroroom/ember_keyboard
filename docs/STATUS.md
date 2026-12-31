@@ -8,7 +8,11 @@ Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
 Not started: wait for Paul's "start".
 
-- **To ask Paul:** the guide wants the owner in the app's own licence as "Copyright © 2026 Paul Ghimboasa (Rob's Retro Room)". Ember's row "Ember" in the licences has it without "(Rob's Retro Room)". It wasn't in his message for rc19.
+- **The owner in Ember's own licence** gets "(Rob's Retro Room)" (Paul, 31 December):
+  - `Licences.kt`, the row "Ember": `FireAboutWords.COPYRIGHT` from the kit instead of the typed text, as in the other six apps.
+  - `NOTICE.md`, line 2: "Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room)".
+  - A small test that the row "Ember" names the owner as in `FireAboutWords.COPYRIGHT`, as Woodpile has it.
+  - Compare the licence pictures in 16:9, 4:3, square and on a phone: the line is longer. Cut off or overlapping: stop and show Paul the picture. There are none in 4:3 and square yet: add them.
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
