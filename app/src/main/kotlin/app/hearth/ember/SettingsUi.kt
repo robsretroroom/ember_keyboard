@@ -72,6 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalInputModeManager
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -276,12 +278,12 @@ val LocalWideRow = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /**
  * A button: the kit's pill ([FireButton]), or in the setup's large row its [FireWideButton], there with the controller's [key] that does the
- * same. [primary] is the page's main action, [back] one that leads back (it sounds like B). Ember's FocusBox keeps its focus and click.
+ * same. [primary] is the page's main action, [quiet] one beside it, [back] one that leads back (it sounds like B). Ember's FocusBox keeps its focus and click.
  */
 @Composable
 fun Pill(
     label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {},
-    canFocus: Boolean = true, back: Boolean = false, key: String? = null, onClick: () -> Unit,
+    canFocus: Boolean = true, back: Boolean = false, key: String? = null, quiet: Boolean = false, onClick: () -> Unit,
 ) {
     val wide = LocalWideRow.current
     FocusBox(
@@ -292,7 +294,7 @@ fun Pill(
     ) {
         CountWhile(LocalBackButtons.current, back && LocalItemFocused.current)
         if (wide) FireWideButton(label, LocalFire.current, LocalItemFocused.current, main = primary, key = key, animate = LocalAnim.current)
-        else FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
+        else FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else if (quiet) FireButtonStyle.Quiet else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
     }
 }
 
@@ -320,6 +322,20 @@ private fun DeadRow(dead: Boolean) {
     CountWhile(LocalDeadRows.current, dead && LocalItemFocused.current)
 }
 
+/** The row that opened what just closed ([SettingsActivity.leftRow]): it asks for the focus. */
+private val LocalLeftRow = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+
+/**
+ * The focus back on the row that was left. After a finger nothing can have it (Android's touch mode), so the row gets it as soon as a
+ * button is used.
+ */
+private suspend fun FocusRequester.comeBack(input: androidx.compose.ui.input.InputModeManager) {
+    ask()
+    if (input.inputMode == androidx.compose.ui.input.InputMode.Keyboard) return
+    androidx.compose.runtime.snapshotFlow { input.inputMode }.first { it == androidx.compose.ui.input.InputMode.Keyboard }
+    ask()
+}
+
 /** One setting as the kit draws it ([FireSettingRow]), in Ember's FocusBox. [acts] false: A does nothing here (plain information). */
 @Composable
 private fun SettingRow(
@@ -327,9 +343,15 @@ private fun SettingRow(
     end: ListEnd = ListEnd.None, ember: Boolean? = null, aboutText: String? = null, acts: Boolean = true, right: @Composable RowScope.(Boolean) -> Unit = {},
 ) {
     val about = LocalAbout.current
+    val own = remember { FocusRequester() }
+    val requester = focusRequester ?: own
+    if (LocalLeftRow.current == title) {
+        val input = LocalInputModeManager.current
+        LaunchedEffect(Unit) { requester.comeBack(input) }
+    }
     // a locked row ("Set in Hearth") stays a focus stop, greyed, and A does nothing there
     FocusBox(
-        { if (!locked) onClick() }, Modifier.fillMaxWidth(), focusRequester = focusRequester,
+        { if (!locked) onClick() }, Modifier.fillMaxWidth(), focusRequester = requester,
         onFocus = { about?.invoke(title, aboutText ?: desc); onFocus() }, plain = true, end = end,
         tapSound = if (locked || !acts) null else FireSound.Select,
     ) {
@@ -457,9 +479,9 @@ private fun windowHints(a: SettingsActivity): List<FireHint>? {
     }
 }
 
-/** The hints of the settings, with the controller's real letters; each also works as a tap. [confirm] null: A does nothing right now, so it has no hint. [pages] null: there are none to change. */
-private fun settingsHints(a: SettingsActivity, confirm: String?, pages: (() -> Unit)?): List<FireHint> = inOrder(a.look, windowHints(a) ?: listOfNotNull(
-    pages?.let { FireHint("L1/R1", "Page", 4) { a.tapSound(FireSound.Tab); it() } },
+/** The hints of the settings, with the controller's real letters; each also works as a tap. [confirm] null: A does nothing right now, so it has no hint. [pages] is what L1 (-1) and R1 (1) do; null: there are none to change. */
+private fun settingsHints(a: SettingsActivity, confirm: String?, pages: ((Int) -> Unit)?): List<FireHint> = inOrder(a.look, windowHints(a) ?: listOfNotNull(
+    pages?.let { FireHint("L1/R1", "Page", 4, onFirst = { a.tapSound(FireSound.Tab); it(-1) }) { a.tapSound(FireSound.Tab); it(1) } },
     confirm?.let { FireHint(a.look.letter(Pad.CONFIRM), it, 0) { a.confirmTap.tap() } },
     FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() },
 ))
@@ -481,7 +503,8 @@ private fun SettingsScreen(a: SettingsActivity) {
         val page = a.tab.coerceIn(0, settingsCards.lastIndex)
         // the back button is shut while a page is swapped, so the focus can't land on it on the way
         val (backFocused, backModifier) = rememberBack(!a.parking) { a.onBackPressedDispatcher.onBackPressed() }
-        val pages = { a.parkFocus(); a.tab = (page + 1) % settingsCards.size; a.detail = true }
+        // on the cards both keys open the page that was open last
+        val pages = { _: Int -> a.parkFocus(); a.detail = true }
         val ours = remember(a.tick) { a.enabled() && a.selected() }
         when {
             a.detail -> key(page) { SettingsPage(a, page, side, wide, backFocused, backModifier) }
@@ -534,15 +557,18 @@ private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, b
 private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean, backFocused: Boolean, backModifier: Modifier) {
     val fp = LocalFire.current
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // back from a part of the setup, the page is as it was left, with the focus on the row that opened it ([SettingRow] asks for it)
+    val left = remember { a.leftRow }
+    LaunchedEffect(Unit) { if (left == null) runCatching { first.requestFocus() } else a.cameBack() }
     var about by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val go = { d: Int -> a.parkFocus(); a.tab = (page + d + settingsCards.size) % settingsCards.size }
-    val scroll = remember { ScrollState(0) }
+    val scroll = remember { ScrollState(if (left == null) 0 else a.leftScroll) }
+    SideEffect { a.pageScroll = scroll }
     val own = EmberSettingsCards.size
     FireSettingsPage(
         FireApp.Ember, "Ember", settingsCards[page].title, fireSettingsTabs(EmberSettingsCards, emberSharedCards), fireSettingsTabIndex(page, own), fp, bar = LocalHintsShown.current,
         side = side, animate = LocalAnim.current,
-        hints = settingsHints(a, if (a.deadRows.intValue == 0) "Select" else null) { go(1) },
+        hints = settingsHints(a, if (a.deadRows.intValue == 0) "Select" else null, go),
         tabModifier = { t ->
             val target = if (t < own) t else t - 1
             Modifier.pointerInput(target) { detectTapGestures { a.tapSound(FireSound.Tab); a.parkFocus(); a.tab = target } }
@@ -554,7 +580,7 @@ private fun SettingsPage(a: SettingsActivity, page: Int, side: Dp, wide: Boolean
             FireAboutPanel(now?.first ?: settingsCards[page].title, now?.second ?: settingsCards[page].sub, fp, Modifier.width(244.dp))
         }) else null,
     ) {
-        CompositionLocalProvider(LocalAbout provides if (wide) ({ t, d -> about = t to d }) else null, LocalPageScroll provides scroll, LocalDeadRows provides a.deadRows) {
+        CompositionLocalProvider(LocalAbout provides if (wide) ({ t, d -> about = t to d }) else null, LocalPageScroll provides scroll, LocalDeadRows provides a.deadRows, LocalLeftRow provides left) {
             when (page) {
                 0 -> TypingTab(a, first)
                 1 -> TryTab(a, first)
@@ -687,8 +713,8 @@ private fun HearthTab(a: SettingsActivity, first: FocusRequester) {
 @Composable
 private fun TryTab(a: SettingsActivity, first: FocusRequester) {
     Group("Try it")
-    ActionRow("Try Ember", "A field to type in. Nothing typed there is kept", first, end = ListEnd.First) { a.openFromSettings(SetupStep.TRY) }
-    ActionRow("Show the tour", TOUR_LINE, end = ListEnd.Last) { a.openFromSettings(SetupStep.TOUR_TYPE) }
+    ActionRow("Try Ember", "A field to type in. Nothing typed there is kept", first, end = ListEnd.First) { a.openFromSettings(SetupStep.TRY, "Try Ember") }
+    ActionRow("Show the tour", TOUR_LINE, end = ListEnd.Last) { a.openFromSettings(SetupStep.TOUR_TYPE, "Show the tour") }
 }
 
 private const val SET_BY_HEARTH = "Set in Hearth"
@@ -822,9 +848,10 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester) {
         "Controller", "Shows button hints or touch buttons", { a.openControllerList() }, first, {}, end = ListEnd.First,
         aboutText = "Shows button hints or touch buttons on a narrow screen. On a wide screen the hints always stay.",
     ) { focused -> FireSettingValue(pr.controllerMode.name, LocalFire.current, focused, animate = LocalAnim.current) }
+    FocusAfter(a.controllerList >= 0, first)
     // the value names the printed letter, as the hints do; no arrow on the locked row, where A opens nothing
     SettingRow(
-        "Button layout", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", { a.openFromSettings(SetupStep.CONFIRM) }, null, {}, locked = locked,
+        "Button layout", if (locked) SET_BY_HEARTH else "Press the button you want to confirm with", { a.openFromSettings(SetupStep.CONFIRM, "Button layout") }, null, {}, locked = locked,
         aboutText = if (locked) "Set in Hearth: \u201CUse Hearth\u2019s button layout\u201D is on, so Ember takes Hearth\u2019s button. Turn it off under Hearth to choose here." else null,
     ) { focused -> FireSettingValue("${l.letter(Pad.CONFIRM)} confirms", LocalFire.current, focused, opens = !locked, animate = LocalAnim.current) }
     Group("Letter on the button")
@@ -853,9 +880,11 @@ private fun ControllerTab(a: SettingsActivity, first: FocusRequester) {
 @Composable
 private fun FocusAfter(open: Boolean, row: FocusRequester) {
     var wasOpen by remember { mutableStateOf(false) }
+    val input = LocalInputModeManager.current
     LaunchedEffect(open) {
-        if (wasOpen && !open) runCatching { row.requestFocus() }
+        val closed = wasOpen && !open
         wasOpen = open
+        if (closed) row.comeBack(input)
     }
 }
 
@@ -866,8 +895,8 @@ private fun AboutTab(a: SettingsActivity, first: FocusRequester) {
     Group("Access")
     ActionRow("Android keyboard list", "Turn keyboards on or off", first, end = ListEnd.First) { a.openKeyboardSettings() }
     Group("Help")
-    ActionRow("Show the tour", TOUR_LINE) { a.openFromSettings(SetupStep.TOUR_TYPE) }
-    ActionRow("Run the setup again", "Your settings stay as they are") { a.runSetupAgain() }
+    ActionRow("Show the tour", TOUR_LINE) { a.openFromSettings(SetupStep.TOUR_TYPE, "Show the tour") }
+    ActionRow("Run the setup again", "Your settings stay as they are") { a.runSetupAgain("Run the setup again") }
     Group("About")
     val about = remember { FocusRequester() }
     val licences = remember { FocusRequester() }
@@ -922,7 +951,7 @@ private fun ControllerList(a: SettingsActivity) {
                 } }
             },
         ) {
-            FireButton("Cancel", fp, a.controllerList == cancel, Modifier.semantics(mergeDescendants = true) { }, animate = anim, height = 42.dp, onTap = { a.tapSound(FireSound.Back); a.closeControllerList(cancel) })
+            FireButton("Cancel", fp, a.controllerList == cancel, Modifier.semantics(mergeDescendants = true) { }, style = FireButtonStyle.Quiet, animate = anim, height = 42.dp, onTap = { a.tapSound(FireSound.Back); a.closeControllerList(cancel) })
         }
     }
 }

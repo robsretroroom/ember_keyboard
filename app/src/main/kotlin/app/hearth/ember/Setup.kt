@@ -183,7 +183,8 @@ private fun Frame(
                 Column(
                     // 12 wider at each side, so the fade's layer doesn't cut the glow of a focused card
                     Modifier.weight(1f, fill = false).widerBy(FireSpec.EDGE).fireListFade(scroll).verticalScroll(scroll).padding(horizontal = FireSpec.EDGE, vertical = if (full) 0.dp else 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (full) 0.dp else 8.dp),
+                    // two rows of cards stand 12 apart: each keeps 4 of air for its glow
+                    verticalArrangement = Arrangement.spacedBy(if (full) 0.dp else CARD_ROWS - 8.dp),
                 ) {
                     CompositionLocalProvider(LocalInFade provides true) {
                         picture?.invoke(Modifier.width(drawing))
@@ -230,13 +231,13 @@ private fun settingsPart(step: SetupStep): String = when (step) {
 
 /**
  * Back, a button like Next (B does the same). On the confirm step A and B are both answers, so there Back is for a
- * finger only and never takes the focus ([focusable] false).
+ * finger only and never takes the focus ([focusable] false). [quiet]: beside the main button of a tour card.
  */
 @Composable
-private fun BackButton(a: SettingsActivity, focusable: Boolean = true) {
+private fun BackButton(a: SettingsActivity, focusable: Boolean = true, quiet: Boolean = false) {
     // the key that goes back stands in it while a controller is in use, but not where that key is an answer
     val key = a.look.letter(Pad.BACK).takeIf { focusable && a.tick.let { fireControllerInUse(a.prefs.controllerMode) } }
-    if (a.canGoBack) Pill("Back", canFocus = focusable, back = true, key = key) { a.onBackPressedDispatcher.onBackPressed() }
+    if (a.canGoBack) Pill("Back", canFocus = focusable, back = true, key = key, quiet = quiet) { a.onBackPressedDispatcher.onBackPressed() }
 }
 
 /** The hints of the tour, and of a step opened from the settings: A Select and B Back; the tour adds Start Skip tour. Each also works as a tap. The setup itself has none. */
@@ -326,6 +327,9 @@ private fun TurnOn(a: SettingsActivity) {
     }
 }
 
+/** Between two rows of cards, in every shape; two cards beside each other stand [FireSpec.GAP] apart (the guide). */
+private val CARD_ROWS = 12.dp
+
 /**
  * Two option cards beside each other, equally high also when only one of them needs another line (the guide's rule). Not [beside]: one
  * under the other. Null leaves the place empty. Each card gets its place as a modifier.
@@ -334,7 +338,7 @@ private fun TurnOn(a: SettingsActivity) {
 private fun CardRow(beside: Boolean, vararg cards: (@Composable (Modifier) -> Unit)?, padding: PaddingValues = PaddingValues(4.dp)) {
     if (beside) Row(Modifier.fillMaxWidth().padding(padding).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
         cards.forEach { card -> card?.invoke(Modifier.weight(1f).fillMaxHeight()) ?: Spacer(Modifier.weight(1f)) }
-    } else Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    } else Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(CARD_ROWS)) {
         cards.forEach { it?.invoke(Modifier.fillMaxWidth()) }
     }
 }
@@ -539,22 +543,22 @@ private val shortcutTour = TourPage(
 ) { s, pitch, show -> ShortcutCallouts(s, pitch, show) }
 
 /**
- * The tour's buttons. Where the hints are hidden there is no B to see, so Back is a button too: Back, Skip tour, and Next at
- * the far right (the guide's order). [fill]: the row has the whole width of its card.
+ * The tour's buttons. Where the hints show, the bar has "Start Skip tour" and "B Back", so the card has only Next. Where they are hidden there
+ * are buttons in their place: Back and Skip tour, both quiet, and Next at the far right (the guide's order). [fill]: the row has the whole width of its card.
  */
 @Composable
 private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester, fill: Boolean = false) {
     if (!LocalHintsShown.current) {
         Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackButton(a)
-            Pill("Skip tour", back = true) { a.skipTour() }
+            BackButton(a, quiet = true)
+            Pill("Skip tour", back = true, quiet = true) { a.skipTour() }
             if (fill) Spacer(Modifier.weight(1f))
             Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
         }
         return
     }
-    Pill("Skip tour", back = true) { a.skipTour() }
-    Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
+    if (fill) Row(Modifier.fillMaxWidth(), Arrangement.End) { Pill(nextLabel, primary = true, focusRequester = first) { a.next() } }
+    else Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
 }
 
 /**
@@ -889,7 +893,9 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                         // the tasks as the kit's task cards: a coal until done, then a lit ember; the next one brighter
                         val beside = cardsBeside(tasks.map { it.second to it.third })
                         fun card(i: Int): @Composable (Modifier) -> Unit = { FireOptionCard(tasks[i].second, tasks[i].third, fp, false, it, LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
-                        tasks.indices.chunked(2).forEach { row -> CardRow(beside, card(row[0]), card(row[1]), padding = PaddingValues(horizontal = 4.dp)) }
+                        Column(verticalArrangement = Arrangement.spacedBy(CARD_ROWS)) {
+                            tasks.indices.chunked(2).forEach { row -> CardRow(beside, card(row[0]), card(row[1]), padding = PaddingValues(horizontal = 4.dp)) }
+                        }
                     }
                     if (!typing && !oneLine) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
                 } } }

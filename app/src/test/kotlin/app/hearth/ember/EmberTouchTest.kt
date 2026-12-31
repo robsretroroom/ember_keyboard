@@ -49,6 +49,9 @@ class EmberTouchTest {
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         field("status").set(HearthTheme, HearthTheme.Status.UNKNOWN)
         for (name in listOf("installed", "running", "again")) field(name).setBoolean(HearthTheme, false)
+        // Ember remembers its last page until it is closed: each test starts Ember anew
+        SettingsActivity.lastPage = 0
+        RuntimeEnvironment.setFontScale(1f)
     }
 
     private fun edit(vararg c: String) = Kb().apply { narrow = true; layer = Layer.EDIT; clips = c.toList() }
@@ -179,11 +182,11 @@ class EmberTouchTest {
     @Test fun theSetupRunAgainLeadsBackToTheSettings() {
         val a = activity(SetupStep.LAYOUT)
         a.openSettings()
-        a.runSetupAgain()
+        a.runSetupAgain("Run the setup again")
         assertEquals(SetupStep.WELCOME, a.step)
         a.back()
         assertNull(a.step)
-        a.runSetupAgain()
+        a.runSetupAgain("Run the setup again")
         a.skipTour()
         assertEquals(SetupStep.READY, a.step)
         a.next()
@@ -758,18 +761,21 @@ class EmberTouchTest {
         assertEquals("a part in NOTICE.md is missing here, or the other way round", notices.lines().count { it.startsWith("- ") } + 2, all.size) // Kotlin and its coroutines share a line there; Ember has none
         for (l in all.values) assertTrue(l.name, l.owner.isNotBlank() && l.licence.isNotBlank())
         // without lines made only of dashes or equals signs, and with every word of the original, in its order
-        for (l in all.values) assertTrue(l.name, l.text.lines().none { Regex("\\s*(-{5,}|={5,})\\s*").matches(it) })
+        // (as the kit shows it: it leaves those lines out and joins the others)
+        fun shown(l: app.hearth.ember.firelight.FireLicence) = app.hearth.ember.firelight.fireLicenceText(l.text)
+        for (l in all.values) assertTrue(l.name, shown(l).lines().none { Regex("\\s*(-{5,}|={5,})\\s*").matches(it) })
         fun wordsOf(text: String) = text.split(Regex("\\s+")).filter { it.isNotEmpty() && !Regex("-{5,}|={5,}").matches(it) }
         val file = java.io.File("../NOTICE.md").readText()
         for ((name, heading) in listOf("Kotlin" to "APACHE LICENSE, VERSION 2.0", "Fraunces" to "SIL OPEN FONT LICENSE, VERSION 1.1", "emoji-data" to "MIT LICENSE", "Unicode data files" to "UNICODE LICENSE"))
-            assertEquals(name, wordsOf(noticeText(file, heading)), wordsOf(all.getValue(name).text))
-        assertEquals("Ember", wordsOf(java.io.File("../LICENSE").readText()), wordsOf(all.getValue("Ember").text))
+            assertEquals(name, wordsOf(noticeText(file, heading)), wordsOf(shown(all.getValue(name))))
+        assertEquals("Ember", wordsOf(java.io.File("../LICENSE").readText()), wordsOf(shown(all.getValue("Ember"))))
     }
 
     @Test fun onlyRuledLinesLeaveALicence() {
-        assertEquals("a\n\nTitle\n\nb", withoutRuledLines("a\n\n\n-----\nTitle\n=======\n\nb"))
-        assertEquals("a\n\nb", withoutRuledLines("a\n  ----------  \nb"))
-        for (kept in listOf("a\n----\nb", "a\n----- b\nc", "a -----\nb", "a\n\n\nb", "    a\n    b")) assertEquals(kept, withoutRuledLines(kept))
+        val text = { t: String -> app.hearth.ember.firelight.fireLicenceText(t) }
+        assertEquals("a\n\nTitle\n\nb", text("a\n\n\n-----\nTitle\n=======\n\nb"))
+        assertEquals("a\n\nb", text("a\n  ----------  \nb"))
+        for (kept in listOf("a\n----\nb", "a\n----- b\nc", "a -----\nb")) assertTrue(kept, "-" in text(kept))
     }
 
     // ---- 0.3.0-rc17: the hints by touch, a window's own hints
@@ -881,5 +887,294 @@ class EmberTouchTest {
             assertEquals("$step: the key in Back", if (step == SetupStep.WELCOME || step == SetupStep.CONFIRM) 0 else 1, key)
         }
         assertEquals("$places", 1, places.size)
+    }
+
+    // ---- 0.3.0-rc19: kit 42
+
+    private val r1 = android.view.KeyEvent.KEYCODE_BUTTON_R1
+    private val l1 = android.view.KeyEvent.KEYCODE_BUTTON_L1
+    private val start = android.view.KeyEvent.KEYCODE_BUTTON_START
+    /** Android's own back, as its gesture and its button send it. */
+    private val gesture = android.view.KeyEvent.KEYCODE_BACK
+    private val on: (Prefs) -> Unit = { it.controllerMode = FireControllerMode.On }
+    private fun page(p: Int): Bundle.() -> Unit = { putInt("tab", p); putBoolean("detail", true) }
+
+    /** The settings as the keyboard's Ember icon opens them: without anything of an earlier visit but what Ember remembers itself. */
+    private fun visit(): SettingsActivity {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        Prefs(RuntimeEnvironment.getApplication()).also { it.setupDone = true; on(it) }
+        val made = Robolectric.buildActivity(SettingsActivity::class.java).create().start().postCreate(null).resume().visible()
+        close = { made.pause().stop().destroy(); isOpen = false; settle() }
+        isOpen = true
+        return made.get().also { settle(); it.settingsAnyway = true; settle() }
+    }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun theSettingsOpenOnTheCardOfTheLastPage() {
+        fun card(name: String) = assertTrue("$name has the focus: ${focused()}", name in focused())
+        var a = visit()
+        card("Typing")
+        a.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        a.press(confirm)
+        assertEquals(1, a.tab)
+        a.press(r1)
+        a.press(back)
+        assertTrue(!a.detail)
+        card("Hearth") // R1 led there
+        close()
+        a = visit()
+        card("Hearth") // also after the settings were closed
+        a.press(l1)
+        assertTrue("L1 on the cards opens that page", a.detail && a.tab == 2)
+        a.press(l1)
+        a.press(l1)
+        a.press(gesture)
+        card("Typing")
+        a.press(r1)
+        assertTrue("and so does R1", a.detail && a.tab == 0)
+        rule.onAllNodes(androidx.compose.ui.test.hasText("Controls"), useUnmergedTree = true)[0].performTouchInput { click() }
+        settle()
+        assertEquals("a tap on a tab", 4, a.tab)
+        a.press(back)
+        card("Controls")
+        close()
+        a = visit()
+        card("Controls")
+        // a card that only had the focus was not open
+        a.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        card("System")
+        close()
+        visit()
+        card("Controls")
+        close()
+        // a new start of Ember: nothing was saved
+        assertTrue(RuntimeEnvironment.getApplication().getSharedPreferences("ember", 0).all.keys.none { "page" in it.lowercase() || "tab" in it.lowercase() })
+    }
+
+    @Test fun everyCardIsSeenWholeWhenTheSettingsOpenOnIt() {
+        for (shape in shapes) for (p in 0 until SettingsActivity.PAGES) {
+            RuntimeEnvironment.setQualifiers(shape)
+            SettingsActivity.lastPage = p
+            val a = visit()
+            val n = rule.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().last()
+            assertTrue("$shape: ${texts(n)}", settingsCards[p].title in texts(n))
+            assertEquals("$shape: ${settingsCards[p].title} is seen whole, ${n.boundsInRoot}", n.size.height.toFloat(), n.boundsInRoot.height, 1f)
+            assertTrue(!a.detail)
+            close()
+        }
+    }
+
+    /** One step back each time, by B and by Android's back, and from the cards the settings close at once, without a question. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun bAndAndroidsBackDoTheSame() {
+        for (key in listOf(back, gesture)) {
+            val a = screen(on) { page(5)(this); putBoolean("licences", true) }
+            a.press(key)
+            assertTrue("$key closes the licences", !a.licences && a.detail)
+            a.about = true; settle()
+            a.press(key)
+            assertTrue("$key closes the window", !a.about && a.detail)
+            a.tab = 4; settle()
+            a.openControllerList(); settle()
+            a.press(key)
+            assertTrue("$key closes the list", a.controllerList < 0 && a.detail && a.prefs.controllerMode == FireControllerMode.On)
+            a.press(key)
+            assertTrue("$key leads to the cards", !a.detail && !a.isFinishing)
+            a.press(key)
+            assertTrue("$key closes the settings at once", a.isFinishing)
+            close()
+        }
+    }
+
+    private val shapes = listOf("w830dp-h467dp-land-mdpi", "w622dp-h467dp-land-mdpi", "w480dp-h480dp-land-mdpi", "w411dp-h830dp-port-mdpi", "w830dp-h411dp-land-mdpi", "w320dp-h640dp-port-mdpi")
+
+    /** Whatever a row opened: afterwards the focus is on that row, and the row is seen whole. */
+    @Test fun theFocusComesBackToTheRowThatWasLeft() {
+        val rows = listOf(1 to "Try Ember", 1 to "Show the tour", 4 to "Controller", 4 to "Button layout", 5 to "Show the tour", 5 to "Run the setup again", 5 to "About Ember", 5 to "Licences")
+        for (shape in shapes) {
+            RuntimeEnvironment.setQualifiers(shape)
+            for ((p, row) in rows) {
+                val a = screen(on, page(p))
+                a.goTo(row)
+                a.press(confirm)
+                assertTrue("$shape: $row opened something", a.step != null || a.about || a.licences || a.controllerList >= 0)
+                a.press(gesture)
+                assertTrue("$shape: back on the page of $row", a.step == null && !a.about && !a.licences && a.controllerList < 0 && a.detail && a.tab == p)
+                assertTrue("$shape: $row has the focus: ${focused()}", row in focused())
+                val n = rule.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().last()
+                assertEquals("$shape: $row is seen whole", n.size.height.toFloat(), n.boundsInRoot.height, 1f)
+                // another page starts on its first row, as always
+                a.press(r1)
+                a.press(l1)
+                val first = mapOf(1 to "Try Ember", 4 to "Controller", 5 to "Android keyboard list").getValue(p)
+                assertTrue("$shape: a page opens on its first row: ${focused()}", first in focused())
+                close()
+            }
+        }
+    }
+
+    /** Start ends the tour on every card, also after going back a card, and the page behind gets nothing of the press. */
+    @Test fun startOnlyEndsTheTour() {
+        val tour = listOf(SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)
+        for (shape in shapes) {
+            RuntimeEnvironment.setQualifiers(shape)
+            // the first, the second, the third card; then the first and the second after going back
+            for ((next, backs) in listOf(0 to 0, 1 to 0, 2 to 0, 1 to 1, 2 to 1, 2 to 2)) {
+                val a = screen(on, page(5))
+                a.goTo("Show the tour")
+                a.press(confirm)
+                repeat(next) { a.press(confirm) }
+                repeat(backs) { a.press(back) }
+                assertEquals("$shape", tour[next - backs], a.step)
+                a.press(start)
+                assertTrue("$shape: the tour is over and nothing else happened", a.step == null && a.detail && a.tab == 5 && !a.isFinishing)
+                assertTrue("$shape: ${focused()}", "Show the tour" in focused())
+                close()
+            }
+        }
+        // in the setup it leads to the last step, as "Skip tour" does
+        val a = screen({ on(it); it.setupDone = false }) { putInt("step", SetupStep.TOUR_SHORTCUTS.ordinal); putIntArray("trail", intArrayOf(0)) }
+        a.press(start)
+        assertTrue(a.step == SetupStep.READY && !a.isFinishing)
+        close()
+    }
+
+    /** "Skip tour" once on every card: with a controller the hint in the bar, by touch the button on the card. Never both. */
+    @Test fun skipTourIsThereOnceOnEveryCard() {
+        for (shape in shapes) for (scale in listOf(1f, 1.3f)) for (mode in listOf(FireControllerMode.On, FireControllerMode.Off)) for (step in listOf(SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)) {
+            RuntimeEnvironment.setQualifiers(shape)
+            RuntimeEnvironment.setFontScale(scale)
+            val a = screen({ it.controllerMode = mode; it.setupDone = false }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+            val what = "$shape $scale $mode $step"
+            val skip = words().filter { "Skip tour" in texts(it) }
+            assertEquals(what, 1, skip.size)
+            val high = a.resources.displayMetrics.heightPixels
+            val inBar = skip.single().boundsInRoot.top >= high - 56
+            assertEquals("$what: a hint where the hints show, else a button", a.hintsShown, inBar)
+            assertEquals("$what: its key stands beside it", a.hintsShown, words().any { "Start" in texts(it) && it.boundsInRoot.top >= high - 56 })
+            assertTrue("$what: whole", skip.single().boundsInRoot.let { it.left >= 0 && it.right <= a.resources.displayMetrics.widthPixels })
+            assertTrue("$what: the main button has the focus: ${focused()}", !a.hintsShown || focused().any { it == "Next" || it == "Try it" })
+            close()
+        }
+    }
+
+    /** Rows of cards 12 apart, two cards beside each other 24, in every shape. */
+    @Test fun theCardsOfTheSetupStandTheSameEverywhere() {
+        val cards = mapOf(
+            SetupStep.TURN_ON to listOf("Turn on Ember", "Make it your keyboard", "Use root instead"),
+            SetupStep.LAYOUT to LetterLayout.entries.map { it.title }, SetupStep.LETTER to listOf("The letter on it is A", "The letter on it is B"),
+        )
+        for (shape in shapes) for (scale in listOf(1f, 1.3f)) for ((step, names) in cards) {
+            RuntimeEnvironment.setQualifiers(shape)
+            RuntimeEnvironment.setFontScale(scale)
+            screen({ on(it); it.setupDone = false }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+            val at = names.map { name -> rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().first { name in texts(it) } }
+                .map { n -> androidx.compose.ui.geometry.Rect(n.positionInRoot, androidx.compose.ui.geometry.Size(n.size.width.toFloat(), n.size.height.toFloat())) }
+            for ((one, two) in at.zipWithNext()) {
+                if (Math.abs(one.top - two.top) < 1f) assertEquals("$shape $scale $step beside", 24f, two.left - one.right, 1f)
+                else assertEquals("$shape $scale $step below", 12f, two.top - at.filter { it.top <= one.top + 1f }.maxOf { it.bottom }, 1f)
+            }
+            close()
+        }
+    }
+
+    /** A finger on L1 does what L1 does, and on R1 what R1 does. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun eachKeyOfAHintHasItsOwnTap() {
+        val a = screen(on, page(3))
+        for (y in listOf(3f, 28f, 53f)) {
+            a.tapHint("L1", y); assertEquals("L1 at $y", 2, a.tab)
+            a.tapHint("R1", y); assertEquals("R1 at $y", 3, a.tab)
+            a.tapHint("Page", y); assertEquals("the word at $y", 4, a.tab)
+            a.tapHint("L1", y); assertEquals(3, a.tab)
+        }
+        a.press(back)
+        a.tapHint("R1", 3f)
+        assertTrue("on the cards both open the last page", a.detail && a.tab == 3)
+        a.press(back)
+        a.tapHint("L1", 28f)
+        assertTrue(a.detail && a.tab == 3)
+        a.tab = 5; a.openLicences(); settle()
+        a.tapHint("R1", 3f)
+        val far = a.licenceText.value
+        assertTrue("R1 scrolls down", far > 0)
+        a.tapHint("L1", 28f)
+        assertEquals("L1 scrolls up", 0, a.licenceText.value)
+        a.tapHint("Scroll", 53f)
+        assertEquals("the word does what R1 does", far, a.licenceText.value)
+        close()
+    }
+
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun openInTheLicencesWorksByTouch() {
+        val a = screen(on) { page(5)(this); putBoolean("licences", true); putInt("licence", 6) }
+        a.tapHint("Open", 3f, 320)
+        assertTrue(a.licenceOpen && a.licence == 6)
+        a.tapHint("R1", 3f, 320)
+        assertTrue(a.licenceText.value > 0)
+        a.tapHint("L1", 3f, 320)
+        assertEquals(0, a.licenceText.value)
+        a.tapHint("Back", 3f, 320)
+        assertTrue(a.licences && !a.licenceOpen)
+        close()
+    }
+
+    /** A window opened by a finger, with the focus on another row: the hint "A" presses only what is in the window. */
+    @Test fun theHintAStaysInTheWindow() {
+        for (shape in shapes) {
+            RuntimeEnvironment.setQualifiers(shape)
+            val high = Regex("h(\\d+)dp").find(shape)!!.groupValues[1].toInt()
+            val a = screen(on, page(4))
+            a.goTo("Controller"); a.press(down); a.press(up) // the row is in view, and had the focus
+            a.press(down)
+            assertTrue("$shape: ${focused()}", "Button layout" in focused())
+            a.touchRow("Controller")
+            assertTrue("$shape: the list is open", a.controllerList >= 0)
+            a.tapHint("Select", 28f, high)
+            assertTrue("$shape: the list closed, and the row behind it did nothing", a.controllerList < 0 && a.step == null && a.detail)
+            assertTrue("$shape: the row that opened it has the focus: ${focused()}", "Controller" in focused())
+            a.tab = 5; settle()
+            a.goTo("Source code")
+            a.touchRow("About Ember")
+            assertTrue("$shape: the window is open", a.about)
+            a.tapHint("Close", 28f, high)
+            assertTrue("$shape: closed", !a.about && a.detail && a.tab == 5)
+            assertNull("$shape: Source code was not pressed", Shadows.shadowOf(a).nextStartedActivity)
+            assertTrue("$shape: ${focused()}", "About Ember" in focused())
+            close()
+        }
+    }
+
+    /** A finger on a row of the settings. */
+    private fun SettingsActivity.touchRow(name: String) {
+        val n = words().last { name in texts(it) && it.boundsInWindow.height > 0 }
+        val t = android.os.SystemClock.uptimeMillis()
+        for ((what, at) in listOf(android.view.MotionEvent.ACTION_DOWN to t, android.view.MotionEvent.ACTION_UP to t + 40)) {
+            val e = android.view.MotionEvent.obtain(t, at, what, n.boundsInWindow.center.x, n.boundsInWindow.center.y, 0)
+            dispatchTouchEvent(e); e.recycle()
+        }
+        settle()
+    }
+
+    /** By a finger nothing has the focus while the hints show; the first button after a window brings it back to the row that was left. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun afterAFingerTheFocusComesBackWithTheFirstButton() {
+        val a = screen(on, page(5))
+        // Android tells the window so with the first touch, and again with the first button
+        val touch = { on: Boolean ->
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(on)
+            android.view.ViewTreeObserver::class.java.getDeclaredMethod("dispatchOnTouchModeChanged", Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+                .invoke(a.window.decorView.viewTreeObserver, on)
+            settle()
+        }
+        a.goTo("Source code")
+        touch(true)
+        a.touchRow("About Ember")
+        assertTrue(a.about)
+        a.tapHint("Close", 28f)
+        assertTrue("no row can have it yet: ${focused()}", "About Ember" !in focused() && "Source code" !in focused())
+        touch(false)
+        assertTrue("${focused()}", "About Ember" in focused())
+        close()
     }
 }

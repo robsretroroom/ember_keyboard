@@ -53,15 +53,10 @@ internal fun noticeText(notices: String, heading: String): String {
     return lines.drop(from + 1).takeWhile { it !in listOf(APACHE, OFL, MIT, UNICODE) }.joinToString("\n").trim('\n')
 }
 
-/** A line made only of dashes or equals signs, with the empty lines around it. */
-private val RULED_LINE = Regex("(?:[ \\t]*\\n)*^[ \\t]*(?:-{5,}|={5,})[ \\t]*$(?:\\n[ \\t]*$)*\\n?", RegexOption.MULTILINE)
-
-/** A licence's text without its ruled lines: an empty line stands in their place. No word changes. */
-internal fun withoutRuledLines(text: String): String = text.replace("\r\n", "\n").replace(RULED_LINE, "\n\n").trim('\n')
-
 /**
  * Everything Ember is built with, Ember first: one row for each part, with its owner and full text. The texts are LICENSE and
- * NOTICE.md without their ruled lines (the kit joins the rest), which the build copies from the repo into the app; a new part goes into NOTICE.md and here (a test compares them).
+ * NOTICE.md as they are, which the build copies from the repo into the app; the kit joins their lines and leaves out those made only of dashes or equals
+ * signs. A new part goes into NOTICE.md and here (a test compares them).
  */
 internal fun emberLicences(ctx: Context): List<FireLicence> {
     fun read(name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
@@ -78,7 +73,7 @@ internal fun emberLicences(ctx: Context): List<FireLicence> {
         FireLicence("Fraunces", "SIL Open Font License 1.1", "Copyright 2020 The Fraunces Project Authors", noticeText(notices, OFL)),
         FireLicence("emoji-data", "MIT License", "Copyright \u00A9 2013 Cal Henderson", noticeText(notices, MIT)),
         FireLicence("Unicode data files", "Unicode License", "Copyright \u00A9 1991-2022 Unicode, Inc.", noticeText(notices, UNICODE)),
-    ).map { FireLicence(it.name, it.licence, it.owner, withoutRuledLines(it.text)) }
+    )
 }
 
 /** Gives the activity the way to scroll [state] with the buttons, see [SettingsActivity.textScroll]. */
@@ -122,9 +117,9 @@ fun LicencesScreen(a: SettingsActivity) {
     val side = if (width >= 600) 28.dp else 16.dp
     BackHandler { a.leaveLicences() }
     ScrollByButtons(a, a.licenceText)
-    val scrolls = FireHint("L1/R1", "Scroll", 4) { a.textScroll?.invoke(1, false) }
+    val scrolls = FireHint("L1/R1", "Scroll", 4, onFirst = { a.textScroll?.invoke(-1, false) }) { a.textScroll?.invoke(1, false) }
     val back = FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() }
-    fun confirm(what: String, tap: () -> Unit) = FireHint(a.look.letter(Pad.CONFIRM), what, 0, tap)
+    fun confirm(what: String, tap: () -> Unit) = FireHint(a.look.letter(Pad.CONFIRM), what, 0, onClick = tap)
     val select = if (a.licenceBack) confirm("Select") { a.tapBack() } else null
     // it covers the settings, which stay behind it unseen: no touch gets through
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
@@ -158,7 +153,7 @@ fun AboutEmber(a: SettingsActivity) {
             Modifier.align(Alignment.Center).padding(top = FireSpec.EDGE, bottom = (if (LocalHintsShown.current) FireSpec.BAR else 0.dp) + FireSpec.EDGE),
             scroll = scroll,
         ) {
-            FireButton("Close", fp, true, Modifier.semantics(mergeDescendants = true) { }, animate = LocalAnim.current, height = 42.dp, onTap = { a.tapSound(FireSound.Back); a.about = false })
+            FireButton("Close", fp, true, Modifier.semantics(mergeDescendants = true) { }, style = FireButtonStyle.Quiet, animate = LocalAnim.current, height = 42.dp, onTap = { a.tapSound(FireSound.Back); a.about = false })
         }
     }
 }
