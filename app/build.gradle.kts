@@ -67,7 +67,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
-            it.maxHeapSize = "2g"
+            it.maxHeapSize = "4g"
         }
     }
 

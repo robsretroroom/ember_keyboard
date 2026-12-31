@@ -2,11 +2,19 @@
 
 Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc19**, version code 27, commit `b46dff0` on `release-0.3.0`, kit 42 (`cbb11ad`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc20**, version code 28, commit `70c1823` on `release-0.3.0`, kit 42 (`cbb11ad`). Newest full release: 0.2.2.
 
 ## List for the next version
 
-- In work for 0.3.0-rc20 (Paul's "start", 31 December): Ember's own licence names the owner with "(Rob's Retro Room)", from the kit; a test, and pictures in 4:3, square and on a phone.
+In work for 0.3.0-rc21 (Paul's "start", 31 December). Four points on the tour, each with a test:
+
+1. **Square screen with a controller:** X, Y and B of the card "Move and type" can't be seen or reached. Check the card "More buttons, less moving" too. Everything has to show without scrolling, for example with a smaller drawing. If that doesn't fit, also with large letters: show Paul a mockup first.
+2. **4:3:** the text of the list almost touches the frame at the right. Give it the same space there as in the kit's other panels, on the small screen too.
+3. **The last card, "Fix text with Select":** the hint of A says "Try it", as its button does, not "Next" (the guide: only a last card names what A does there).
+4. **The same card, every screen size:** the lit frame round the edit tools runs to the left and right edge of the screen, and its glow is cut off (the guide: clear of the screen edge, the same air on every side). Paul's yes to the mockup: the keyboard as wide as the card above it, 12 clear at the bottom, all four corners round. Only in the tour; the real keyboard keeps its full width.
+
+Compare the three tour cards in 16:9, 4:3, square and on a phone, upright and sideways, with and without a controller, also with large letters.
+
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
@@ -17,7 +25,8 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
 - **G2:** Match Hearth switched on in the first step with the real Hearth: 6 steps become 5. The letter of the confirm button coming from the real Hearth.
 - **G2:** the setup with the controller, "Try it yourself" while the keyboard opens and closes, the "Controller" list, the red icon.
-- **G2, new in rc19:** the settings open on the last page's card, also from the Ember icon on the keyboard; the focus is back on the row after a window, the tour and "Try it", also after a finger; Android's back gesture; Start on every card of the tour.
+- **G2, new in rc20:** only the owner line at the top of Ember's licence.
+- **G2, since rc19:** the settings open on the last page's card, also from the Ember icon on the keyboard; the focus is back on the row after a window, the tour and "Try it", also after a finger; Android's back gesture; Start on every card of the tour.
 - **G2, since rc17:** the setup's large buttons with the controller and by touch, B in "Back"; "Try it yourself" while the keyboard opens. A finger on "A Select" in the settings: it does what A does on the row that had the focus. The windows' own hints.
 - **G2, since rc16:** "About Ember", "Source code" (opens the browser) and the licences: up and down in the list, L1 and R1 for the text, B back to the row. Whether the long text of the first row opens without a wait.
 - **Phone or 4:3:** the setup by touch, the logo at the top held upright, its buttons above Android's own bar and above the open keyboard, then a controller's first press. Typing fast with two fingers.

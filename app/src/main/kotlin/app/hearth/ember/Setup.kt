@@ -3,6 +3,7 @@ package app.hearth.ember
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
@@ -243,6 +244,9 @@ private fun BackButton(a: SettingsActivity, focusable: Boolean = true, quiet: Bo
 /** The hints of the tour, and of a step opened from the settings: A Select and B Back; the tour adds Start Skip tour. Each also works as a tap. The setup itself has none. */
 private fun setupHints(a: SettingsActivity, step: SetupStep): List<FireHint> = inOrder(a.look, hintsOf(a, step))
 
+/** What A does on the tour's last card: its button and its hint say the same (the guide: only a last card names it). */
+private const val TRY_IT = "Try it"
+
 private fun hintsOf(a: SettingsActivity, step: SetupStep): List<FireHint> {
     val ok = a.look.letter(Pad.CONFIRM)
     val back = FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() }
@@ -250,7 +254,7 @@ private fun hintsOf(a: SettingsActivity, step: SetupStep): List<FireHint> {
     return when (step) {
         // here A and B are both answers, and the title says so
         SetupStep.CONFIRM -> if (a.confirmAnswered) listOf(select, back) else emptyList()
-        in TOUR -> listOf(FireHint(ok, "Next", 0) { a.tapSound(FireSound.Select); a.next() }, back, FireHint("Start", "Skip tour", 0) { a.tapSound(FireSound.Back); a.skipTour() })
+        in TOUR -> listOf(FireHint(ok, if (step == SetupStep.TOUR_EDIT) TRY_IT else "Next", 0) { a.tapSound(FireSound.Select); a.next() }, back, FireHint("Start", "Skip tour", 0) { a.tapSound(FireSound.Back); a.skipTour() })
         else -> listOf(select, back)
     }
 }
@@ -549,11 +553,25 @@ private val shortcutTour = TourPage(
 @Composable
 private fun TourButtons(a: SettingsActivity, nextLabel: String, first: FocusRequester, fill: Boolean = false) {
     if (!LocalHintsShown.current) {
-        Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            BackButton(a, quiet = true)
-            Pill("Skip tour", back = true, quiet = true) { a.skipTour() }
-            if (fill) Spacer(Modifier.weight(1f))
-            Pill(nextLabel, primary = true, focusRequester = first) { a.next() }
+        androidx.compose.ui.layout.Layout(content = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BackButton(a, quiet = true)
+                Pill("Skip tour", back = true, quiet = true) { a.skipTour() }
+            }
+            Row { Pill(nextLabel, primary = true, focusRequester = first) { a.next() } }
+        }) { m, c ->
+            // where the three don't fit beside each other, Next has a line of its own, still at the right
+            val next = m[1].measure(Constraints(maxWidth = c.maxWidth))
+            val quiet = m[0].measure(Constraints(maxWidth = c.maxWidth))
+            val gap = 6.dp.roundToPx()
+            val all = quiet.width + gap + next.width
+            val oneLine = all <= c.maxWidth
+            val high = if (oneLine) maxOf(quiet.height, next.height) else quiet.height + gap + next.height
+            val width = if (fill || !oneLine) c.maxWidth else all
+            layout(width, high) {
+                quiet.place(0, if (oneLine) (high - quiet.height) / 2 else 0)
+                next.place(width - next.width, if (oneLine) (high - next.height) / 2 else quiet.height + gap)
+            }
         }
         return
     }
@@ -604,40 +622,126 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
         // the kit's 400-wide card where there is room for it and the large picture under it (about 190 + 272 with the
         // labels); on a short screen, as the G2, the card in one row across the top (title, Skip tour, Next)
         val roomy = maxHeight >= 500.dp
+        val stacked = !wide && !LocalHintsShown.current
         // what the page explains: the handheld with its labels, lit by the veil; the card stands above it
         Column(Modifier.fillMaxSize().padding(start = side, end = side, top = with(density) { cardH.toDp() } + 12.dp + FireSpec.EDGE, bottom = FireSpec.EDGE)) {
-            if (wide) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (wide) Alignment.Center else Alignment.TopCenter) {
                 val s = minOf(maxWidth / 780.dp, maxHeight / 296.dp, 1.15f)
-                // the labels around the handheld need this much room; on a smaller screen they become a list
-                if (s >= 0.92f) Box(Modifier.size(780.dp * s, 296.dp * s).litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
-                else Row(Modifier.litItem(lit), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    HandheldPicture(page.lit, Modifier.weight(0.54f), pitch.value, page.caps)
-                    Column(Modifier.weight(0.46f).fireListFade(list).verticalScroll(list).padding(vertical = 8.dp)) { Items(page.items) }
-                }
-            } else Column(Modifier.weight(1f).fireListFade(list).verticalScroll(list)) {
-                Column(Modifier.litItem(lit).padding(12.dp)) {
-                    HandheldPicture(page.lit, Modifier.fillMaxWidth(), pitch.value, page.caps)
-                    Spacer(Modifier.height(16.dp))
-                    Items(page.items)
-                }
+                val room = maxHeight
+                // the labels around the handheld need this much room, and the usual letters; else they become a list
+                if (s >= 0.92f && density.fontScale <= 1.05f) Box(Modifier.size(780.dp * s, 296.dp * s).litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
+                else Column(Modifier.fireListFade(list).verticalScroll(list)) { TourList(page, pitch.value, wide, room, Modifier.fillMaxWidth().litItem(lit)) }
             }
         }
         FireTourVeil(fp, lit.rect, 18.dp)
         if (roomy) FireTourCard(title, text, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
             TourButtons(a, "Next", first, fill = true)
-        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
-            TourButtons(a, "Next", first)
+        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, stacked = stacked) {
+            TourButtons(a, "Next", first, fill = stacked)
         }
     }
 }
 
+/** How the list of a tour page stands: the drawing's width, the words' width, one or two columns, and whether they stand below the drawing. */
+private class ListPlan(val picture: Int, val words: Int, val columns: Int, val below: Boolean, val gap: Int, val score: Float)
+
+/** A [ListPlan] with its last numbers: the distance of the rows and how high each one is. [fits]: all of it shows without scrolling. */
+private class ListPlace(val plan: ListPlan, val gap: Int, val rows: List<Int>, val fits: Boolean)
+
+/**
+ * The handheld and what its buttons do, as a list, on a screen too small for the labels around it. All of it shows at once in [room], because
+ * nothing there can be scrolled with a controller: the list stands below the drawing or beside it, whichever leaves the larger drawing, and the rows
+ * move closer together when they have to. Only where even that is too much it is higher than [room], and a finger scrolls it.
+ */
 @Composable
-private fun Items(items: List<Item>) {
-    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        items.forEach { item ->
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.width(72.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) { item.keys.split("+").forEach { Glyph(it) } }
-                RowText(item.title, item.text)
+private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modifier: Modifier) {
+    val items = page.items
+    val density = LocalDensity.current
+    // where everything stands is worked out once for a screen, not again in every frame while the handheld tilts
+    val known = remember(items.map { it.keys + it.title + it.text }, wide, density.density, density.fontScale) { mutableMapOf<Pair<Int, Int>, ListPlace>() }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            HandheldPicture(page.lit, Modifier, pitch, page.caps)
+            for (item in items) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { item.keys.split("+").forEach { Glyph(it) } }
+                T(item.title, size = FireType.BODY, weight = FontWeight.SemiBold)
+                if (item.text.isEmpty()) Spacer(Modifier) else T(item.text, size = FireType.SMALL, color = LocalPal.current.sub, lineHeight = 18.sp)
+            }
+        },
+        modifier = modifier,
+    ) { m, c ->
+        val n = items.size
+        val keys = List(n) { m[1 + 3 * it] }
+        val titles = List(n) { m[2 + 3 * it] }
+        val subs = List(n) { m[3 + 3 * it] }
+        val ratio = 216f / 470f
+        // to the frame: the space of the kit's licence page, 24 and on a narrow screen 18
+        val side = (if (wide) 24.dp else 18.dp).roundToPx()
+        val air = 12.dp.roundToPx()
+        val between = 24.dp.roundToPx()
+        val inner = c.maxWidth - 2 * side
+        val high = room.roundToPx() - 2 * air
+        val keyW = keys.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
+        fun split(columns: Int) = if (columns == 1) listOf(0 until n) else listOf(0 until (n + 1) / 2, (n + 1) / 2 until n)
+        fun listHeight(rows: List<Int>, columns: Int, gap: Int) = split(columns).maxOf { part -> part.sumOf { rows[it] } + gap * (part.count() - 1) }
+        fun work(): ListPlace {
+            val titleW = titles.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
+            val fullW = maxOf(titleW, subs.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) })
+            val heights = mutableMapOf<Int, List<Int>>()
+            fun rows(w: Int) = heights.getOrPut(w) { List(n) { i ->
+                maxOf(keys[i].minIntrinsicHeight(Constraints.Infinity), titles[i].minIntrinsicHeight(w) + if (items[i].text.isEmpty()) 0 else subs[i].minIntrinsicHeight(w))
+            } }
+            val least = 100.dp.roundToPx()
+            val plans = mutableListOf<ListPlan>()
+            for (gap in listOf(13, 8, 4).map { it.dp.roundToPx() }) {
+                val under = minOf(fullW, inner - keyW - air)
+                if (under > 0) {
+                    val w = minOf(inner, ((high - air - listHeight(rows(under), 1, gap)) / ratio).toInt())
+                    if (w >= least) plans += ListPlan(w, under, 1, true, gap, w * (if (wide) 1f else 1.25f))
+                }
+                for (columns in 1..2) for (k in 0..6) {
+                    val words = titleW + (fullW - titleW) * k / 6
+                    val w = minOf(inner - between - columns * (keyW + air + words) - (columns - 1) * between, (high / ratio).toInt(), (inner * 0.56f).toInt())
+                    // the same drawing with longer lines is the better one
+                    if (w >= least && listHeight(rows(words), columns, gap) <= high) plans += ListPlan(w, words, columns, false, gap, w * (if (wide) 1.25f else 1f) * (if (columns == 1) 1f else 0.8f) + k * 0.01f)
+                }
+            }
+            fun best(gap: Int, width: Int) = plans.filter { it.gap == gap.dp.roundToPx() && it.picture >= width.dp.roundToPx() }.maxByOrNull { it.score }
+            val fits = best(13, 200) ?: best(8, 150) ?: plans.maxByOrNull { it.score }
+            val plan = fits ?: if (wide) (inner * 0.5f).toInt().let { ListPlan(it, maxOf(1, minOf(fullW, inner - it - between - keyW - air)), 1, false, 13.dp.roundToPx(), 0f) }
+                else ListPlan(inner, maxOf(1, minOf(fullW, inner - keyW - air)), 1, true, 13.dp.roundToPx(), 0f)
+            // the rows take the room that is left, up to their usual distance
+            val picture = if (plan.below) (plan.picture * ratio).toInt() + air else 0
+            val spare = high - picture - listHeight(rows(plan.words), plan.columns, 0)
+            val gap = if (fits == null) plan.gap else (spare / (split(plan.columns).maxOf { it.count() } - 1)).coerceIn(plan.gap, 13.dp.roundToPx())
+            return ListPlace(plan, gap, rows(plan.words), fits != null)
+        }
+        val place = known.getOrPut(c.maxWidth to high) { work() }
+        val plan = place.plan
+        val gap = place.gap
+        val pictureH = (plan.picture * ratio).toInt()
+        val parts = split(plan.columns)
+        val listH = listHeight(place.rows, plan.columns, gap)
+        val height = if (plan.below) pictureH + air + listH else maxOf(pictureH, listH)
+        val edge = if (place.fits) ((room.roundToPx() - height) / 2).coerceIn(air, side) else air
+        val listW = plan.columns * (keyW + air + plan.words) + (plan.columns - 1) * between
+        val picture = m[0].measure(Constraints.fixed(plan.picture, pictureH))
+        val placed = List(n) { i -> Triple(keys[i].measure(Constraints()), titles[i].measure(Constraints(maxWidth = plan.words)), subs[i].measure(Constraints(maxWidth = plan.words))) }
+        layout(c.maxWidth, height + 2 * edge) {
+            val group = if (plan.below) maxOf(plan.picture, listW) else plan.picture + between + listW
+            val left = (c.maxWidth - group) / 2
+            picture.place(if (plan.below) (c.maxWidth - plan.picture) / 2 else left, edge + if (plan.below) 0 else (height - pictureH) / 2)
+            val listX = if (plan.below) (c.maxWidth - listW) / 2 else left + plan.picture + between
+            parts.forEachIndexed { column, part ->
+                var y = edge + if (plan.below) pictureH + air else (height - listH) / 2
+                val x = listX + column * (keyW + air + plan.words + between)
+                for (i in part) {
+                    val (key, title, sub) = placed[i]
+                    key.place(x + keyW - key.width, y)
+                    title.place(x + keyW + air, y)
+                    sub.place(x + keyW + air, y + title.height)
+                    y += place.rows[i] + gap
+                }
             }
         }
     }
@@ -770,29 +874,49 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         }
     }
     val lit = remember { Lit() }
-    val text = "Copy, cut, paste, undo, jump by word or to the next field (also L3 and R3). Select or ${a.look.letter(Pad.BACK)} brings the letters back."
+    val out = "Select or ${a.look.letter(Pad.BACK)} brings the letters back."
+    val text = "Copy, cut, paste, undo, jump by word or to the next field (also L3 and R3). $out"
     val density = LocalDensity.current
     var cardH by remember { mutableIntStateOf(0) }
+    val hints = LocalHintsShown.current
     BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
         // a screen with room has the tour card beside the field; a handheld's short screen the card in one row, so the keys stay clear
         val roomy = maxHeight >= 560.dp
         kb.keySize = if (roomy) a.prefs.keySize else 0
-        kb.narrow = maxWidth < FireSpec.NARROW
+        // the lit keyboard is as wide as the card above it and clear of every edge, so its frame and glow are seen whole
+        // On a narrow screen it is drawn as it is at the screen's full width, with the usual letters, and made smaller as a whole: no word breaks that doesn't
+        // break on the real one
+        val small = if (wide) 1f else (maxWidth - side * 2) / maxOf(maxWidth, 380.dp)
+        kb.narrow = (maxWidth - side * 2) / small < FireSpec.NARROW
+        // what is left for it under the card. It has five rows (the edit rows count four thirds) and 21 around them; on a short screen the keys are
+        // lower, and before they get too low for their words the card says less: only the way back, then nothing
+        val high = maxHeight
+        fun keyRoom(card: Int) = ((high - with(density) { card.toDp() } - FireSpec.EDGE * 3) / small - 21.dp) / 5
+        var less by remember(maxWidth, maxHeight, density.fontScale) { mutableIntStateOf(0) }
+        fun measured(card: Int) {
+            cardH = card
+            if (!roomy && less < 2 && keyRoom(card) < 30.dp) less++
+        }
+        kb.fitHeight = if (cardH == 0) null else keyRoom(cardH).coerceIn(24.dp, keyHeight(kb.keySize))
         // on a short screen everything starts 12 under the one-row card, so the card never covers the keys
         Column(Modifier.fillMaxSize().padding(top = if (roomy) 0.dp else with(density) { cardH.toDp() } + FireSpec.EDGE * 2)) {
             // the words being edited, where there is room for them (a short screen may have none between the card and the keys)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
                 if (maxHeight >= 46.dp) sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
             }
-            Box(Modifier.litItem(lit)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+            Box(Modifier.padding(start = side, end = side, bottom = FireSpec.EDGE).testTag("edit tools").litItem(lit).clip(RoundedCornerShape(26.dp))) {
+                CompositionLocalProvider(LocalDensity provides if (wide) density else androidx.compose.ui.unit.Density(density.density * small, minOf(density.fontScale, 1f))) {
+                    KeyboardView(kb, onKey = { _, _ -> }, onHint = {})
+                }
+            }
         }
         FireTourVeil(fp, lit.rect, 26.dp)
         if (roomy) FireTourCard(
             "Fix text with Select", text, 2, 3, fp,
-            Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()),
-        ) { TourButtons(a, "Try it", first, fill = true) }
-        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, text = text) {
-            TourButtons(a, "Try it", first)
+            Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()).testTag("tour card").onSizeChanged { measured(it.height) },
+        ) { TourButtons(a, TRY_IT, first, fill = true) }
+        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) }, text = listOf(text, out, null)[less], below = !wide || !hints, stacked = !wide && !hints) {
+            TourButtons(a, TRY_IT, first, fill = !wide && !hints)
         }
     }
 }
