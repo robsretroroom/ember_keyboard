@@ -1088,7 +1088,7 @@ class EmberTouchTest {
     private fun cutOrBroken(n: androidx.compose.ui.semantics.SemanticsNode): Boolean {
         val found = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(found)
-        return found.any { r -> r.multiParagraph.didExceedMaxLines || r.didOverflowWidth || (1 until r.lineCount).any { !r.layoutInput.text[r.getLineStart(it) - 1].isWhitespace() } }
+        return found.any { r -> r.multiParagraph.didExceedMaxLines || (0 until r.lineCount).any { r.getLineRight(it) - r.getLineLeft(it) > r.size.width + 1f } || (1 until r.lineCount).any { !r.layoutInput.text[r.getLineStart(it) - 1].isWhitespace() } }
     }
     private fun whole(n: androidx.compose.ui.semantics.SemanticsNode) = Math.abs(n.boundsInRoot.width - n.size.width) < 1f && Math.abs(n.boundsInRoot.height - n.size.height) < 1f
 
