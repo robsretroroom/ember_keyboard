@@ -107,7 +107,13 @@ jobs:
         timeout-minutes: 45
         run: |
           echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "passed", "failed"; showStandardStreams = true } } }' > $RUNNER_TEMP/log.gradle
-          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --tests "*.EmberTouchTest" --stacktrace
+          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --stacktrace
+
+      # In a run of its own, as each test makes the next one in the same process slower.
+      - name: Test the touch
+        if: always()
+        timeout-minutes: 30
+        run: gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberTouchTest" --stacktrace
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
