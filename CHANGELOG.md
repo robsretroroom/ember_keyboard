@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-rc21
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The tour shows every button at once, also on a square screen and with large letters
+- "Fix text with Select": the frame around the keys no longer runs off the screen
+- On the last card of the tour, the hint of A says "Try it", like its button
+
+More changes:
+
+- The list in the tour keeps its distance to the frame on 4:3 and small screens.
+- On narrow screens, the titles and buttons of the tour's cards are no longer cut off.
+- This version uses kit 42 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/cbb11ad. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc20
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
