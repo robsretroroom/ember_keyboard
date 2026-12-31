@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0-rc18
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The licences are easier to read: lines made only of dashes are left out
+- Every word of each licence is still there
+- Nothing else changes since 0.3.0-rc17
+
+More changes:
+
+- This version uses kit 41 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/d5612c8. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc17
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
