@@ -55,24 +55,23 @@ internal fun noticeText(notices: String, heading: String): String {
 
 /**
  * Everything Ember is built with, Ember first: one row for each part, with its owner and full text. The texts are LICENSE and
- * NOTICE.md, which the build copies from the repo into the app; a new part goes into NOTICE.md and here (a test compares them).
+ * NOTICE.md as they are (the kit joins their lines), which the build copies from the repo into the app; a new part goes into NOTICE.md and here (a test compares them).
  */
 internal fun emberLicences(ctx: Context): List<FireLicence> {
     fun read(name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
-    fun flow(text: String) = licenceParagraphs(text).joinToString("\n\n")
     val notices = read("NOTICE.md")
-    val apache = flow(noticeText(notices, APACHE))
+    val apache = noticeText(notices, APACHE)
     fun apache(name: String, owner: String) = FireLicence(name, "Apache License 2.0", owner, apache)
     return listOf(
-        FireLicence("Ember", "GPL 3.0", "Copyright \u00A9 2026 Paul Ghimboasa", flow(read("LICENSE"))),
+        FireLicence("Ember", "GPL 3.0", "Copyright \u00A9 2026 Paul Ghimboasa", read("LICENSE")),
         apache("AndroidX and Jetpack Compose", "The Android Open Source Project"),
         apache("Kotlin", "JetBrains s.r.o. and contributors"),
         apache("kotlinx.coroutines", "JetBrains s.r.o. and contributors"),
         apache("JetBrains Annotations", "JetBrains s.r.o."),
         apache("Guava (ListenableFuture)", "The Guava Authors"),
-        FireLicence("Fraunces", "SIL Open Font License 1.1", "Copyright 2020 The Fraunces Project Authors", flow(noticeText(notices, OFL))),
-        FireLicence("emoji-data", "MIT License", "Copyright \u00A9 2013 Cal Henderson", flow(noticeText(notices, MIT))),
-        FireLicence("Unicode data files", "Unicode License", "Copyright \u00A9 1991-2022 Unicode, Inc.", flow(noticeText(notices, UNICODE))),
+        FireLicence("Fraunces", "SIL Open Font License 1.1", "Copyright 2020 The Fraunces Project Authors", noticeText(notices, OFL)),
+        FireLicence("emoji-data", "MIT License", "Copyright \u00A9 2013 Cal Henderson", noticeText(notices, MIT)),
+        FireLicence("Unicode data files", "Unicode License", "Copyright \u00A9 1991-2022 Unicode, Inc.", noticeText(notices, UNICODE)),
     )
 }
 
@@ -119,8 +118,8 @@ fun LicencesScreen(a: SettingsActivity) {
     ScrollByButtons(a, a.licenceText)
     val scrolls = FireHint("L1/R1", "Scroll", 4) { a.textScroll?.invoke(1, false) }
     val back = FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() }
-    fun confirm(what: String) = FireHint(a.look.letter(Pad.CONFIRM), what, 0)
-    val select = if (a.licenceBack) confirm("Select") else null
+    fun confirm(what: String, tap: () -> Unit) = FireHint(a.look.letter(Pad.CONFIRM), what, 0, tap)
+    val select = if (a.licenceBack) confirm("Select") { a.tapBack() } else null
     // it covers the settings, which stay behind it unseen: no touch gets through
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
         if (narrow && a.licenceOpen) FireLicencePage(
@@ -128,7 +127,7 @@ fun LicencesScreen(a: SettingsActivity) {
             hints = inOrder(a.look, listOfNotNull(scrolls, select, back)), onBack = { a.tapBack() }, backFocused = a.licenceBack,
         ) else FireLicences(
             FireApp.Ember, a.licenceList, a.licence, fp, side = side, animate = animate, textScroll = a.licenceText, bar = bar, narrow = narrow,
-            hints = inOrder(a.look, if (narrow) listOf(select ?: confirm("Open"), back) else listOfNotNull(scrolls, select, back)),
+            hints = inOrder(a.look, if (narrow) listOf(select ?: confirm("Open") { a.tapSound(FireSound.Select); a.openLicence() }, back) else listOfNotNull(scrolls, select, back)),
             onBack = { a.tapBack() }, backFocused = a.licenceBack,
             rowModifier = { i ->
                 Modifier.showWhile(i == a.licence && !a.licenceBack).focusProperties { canFocus = false }
@@ -146,8 +145,8 @@ fun AboutEmber(a: SettingsActivity) {
     BackHandler { a.about = false }
     ScrollByButtons(a, scroll)
     Box(Modifier.fillMaxSize()) {
-        // the dimmed layer keeps touches away from the settings behind it
-        FireScrim(fp, Modifier.pointerInput(Unit) { detectTapGestures { } })
+        // the dimmed layer keeps touches away from the settings behind it; it ends above the bar, which holds the window's hints ([windowHints])
+        FireScrim(fp, Modifier.padding(bottom = if (LocalHintsShown.current) FireSpec.BAR else 0.dp).pointerInput(Unit) { detectTapGestures { } })
         FireAboutDialog(
             FireApp.Ember, BuildConfig.VERSION_NAME, "A controller-first keyboard for Android handhelds.", fp,
             Modifier.align(Alignment.Center).padding(top = FireSpec.EDGE, bottom = (if (LocalHintsShown.current) FireSpec.BAR else 0.dp) + FireSpec.EDGE),

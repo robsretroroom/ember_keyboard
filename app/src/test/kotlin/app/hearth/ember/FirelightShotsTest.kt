@@ -578,6 +578,48 @@ class FirelightShotsTest {
     @Config(qualifiers = "w622dp-h467dp-land-mdpi")
     @Test fun squareSetupTry() = realEmber("square_setup_try", prefs = { it.setupDone = false }, touch = true) { putInt("step", app.hearth.ember.SetupStep.TRY.ordinal); putIntArray("trail", intArrayOf(0)) }
 
+    // 0.3.0-rc17: every step with a controller on the G2 (by touch: the pictures "real_setup_…_handheld"), and a step with cards on every shape
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupWelcome() = withController("controller_setup_welcome_handheld", app.hearth.ember.SetupStep.WELCOME)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupHearth() = withController("controller_setup_hearth_handheld", app.hearth.ember.SetupStep.HEARTH)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupTurnOn() = withController("controller_setup_turn_on_handheld", app.hearth.ember.SetupStep.TURN_ON)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupLayout() = withController("controller_setup_layout_handheld", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupConfirm() = withController("controller_setup_confirm_handheld", app.hearth.ember.SetupStep.CONFIRM)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupLetter() = withController("controller_setup_letter_handheld", app.hearth.ember.SetupStep.LETTER)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupLook() = withController("controller_setup_look_handheld", app.hearth.ember.SetupStep.LOOK)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupTry() = withController("controller_setup_try_handheld", app.hearth.ember.SetupStep.TRY)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun controllerSetupReady() = withController("controller_setup_ready_handheld", app.hearth.ember.SetupStep.READY)
+    private fun byTouch(name: String, step: app.hearth.ember.SetupStep) = realEmber(name, prefs = { it.setupDone = false }, touch = true) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun cards43() = byTouch("cards_43", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun cards43Controller() = withController("cards_43_controller", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun cardsSquare() = byTouch("cards_square", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun cardsSquareController() = withController("cards_square_controller", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun cardsSideways() = byTouch("cards_sideways", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun cardsSidewaysController() = withController("cards_sideways_controller", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun cardsUpright() = byTouch("cards_upright", app.hearth.ember.SetupStep.LAYOUT)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun cardsUprightController() = withController("cards_upright_controller", app.hearth.ember.SetupStep.LAYOUT)
+    // the three buttons of the last step held upright, and the drawing there
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun uprightReady() = byTouch("upright_setup_ready", app.hearth.ember.SetupStep.READY)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun uprightConfirmController() = withController("upright_setup_confirm_controller", app.hearth.ember.SetupStep.CONFIRM)
+
     // 0.3.0-rc15: the narrowest phone with the largest text: the cards stand one under the other, so no word is cut
     private fun large(name: String, step: app.hearth.ember.SetupStep) = try {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f)

@@ -530,9 +530,8 @@ class EmberTouchTest {
                 val before = focused()
                 assertTrue("$step: on $button, $before", button in before)
                 fun hints() = rule.onAllNodes(androidx.compose.ui.test.hasText("Select"), useUnmergedTree = true).fetchSemanticsNodes().size
-                assertEquals("$step: no hints yet", 0, hints())
                 noticed(true)
-                assertEquals("$step: the hints are there", 1, hints())
+                assertEquals("$step: the setup has no hints", 0, hints())
                 assertEquals("$step: same button, same place, still the focus", before, focused())
                 close()
             }
@@ -576,7 +575,9 @@ class EmberTouchTest {
                             val r = b.boundsInWindow
                             if (r.left < 0f || r.right > width || r.bottom > bottom || r.height < 41f) wrong += "$what: ${texts(b)} at $r"
                         }
-                        if (buttons.map { it.boundsInWindow.center.y }.toSet().size > 1) wrong += "$what: not in one line"
+                        // the last step's third button gets a line of its own above where the words don't fit
+                        val line = buttons.filterNot { b -> "Open settings" in texts(b) }
+                        if (line.map { it.boundsInWindow.center.y }.toSet().size > 1) wrong += "$what: not in one line"
                         for (n in rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
                             val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                             n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
@@ -585,7 +586,7 @@ class EmberTouchTest {
                             val word = t.multiParagraph.intrinsics.minIntrinsicWidth > n.size.width + 1
                             if (word || t.didOverflowHeight || (0 until t.lineCount).any { t.isLineEllipsized(it) } || (button && t.lineCount > 1)) wrong += "$what: cut: ${texts(n)} ${n.boundsInWindow.width} wide, ${t.lineCount} lines, whole ${t.multiParagraph.intrinsics.maxIntrinsicWidth}"
                         }
-                        if (what == at) lines += buttons.first().boundsInWindow.center.y
+                        if (what == at) lines += line.first().boundsInWindow.center.y
                     }
                     check(height - androidsBar, at)
                     if (step == SetupStep.TRY) {
@@ -596,10 +597,12 @@ class EmberTouchTest {
                         assertEquals("$at, keyboard open: the field keeps the focus", 1, typing())
                     } else if (!controller && step != SetupStep.WELCOME) {
                         for (i in 0..12) { if (focused().any { it in forward }) break; a.press(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }
-                        val before = focused()
+                        // the key in "Back" comes with the first press; it is all that may change
+                        fun still() = focused().filter { it != "B" }
+                        val before = still()
                         assertTrue("$at: on a button, $before", step == SetupStep.CONFIRM || before.any { it in forward })
                         noticed(true)
-                        assertEquals("$at: the first press moves nothing", before, focused())
+                        assertEquals("$at: the first press moves nothing", before, still())
                     }
                     close()
                 }
@@ -754,5 +757,116 @@ class EmberTouchTest {
         val notices = java.io.File("../NOTICE.md").readText().substringAfter("THIRD-PARTY SOFTWARE").substringBefore("APACHE LICENSE, VERSION 2.0")
         assertEquals("a part in NOTICE.md is missing here, or the other way round", notices.lines().count { it.startsWith("- ") } + 2, all.size) // Kotlin and its coroutines share a line there; Ember has none
         for (l in all.values) assertTrue(l.name, l.owner.isNotBlank() && l.licence.isNotBlank())
+    }
+
+    // ---- 0.3.0-rc17: the hints by touch, a window's own hints
+
+    private val hintKeys = listOf("A", "B", "L1", "R1", "Start")
+    private fun words() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+        .filter { it.layoutInfo.isPlaced } // the kit measures some hints a second time, unseen
+    /** The words in the bar at the bottom, 56 high, without the keys. */
+    private fun bar(height: Int = 467) = words().filter { it.boundsInRoot.top >= height - 56 }.sortedBy { it.boundsInRoot.left }.flatMap { texts(it) }.filter { it !in hintKeys }
+
+    /** A finger on the hint [label], [y] from the top of the bar. The whole window is touched, as a hand does it. */
+    private fun SettingsActivity.tapHint(label: String, y: Float, height: Int = 467) {
+        val n = words().last { label in texts(it) && it.boundsInRoot.top >= height - 56 }
+        val x = n.boundsInWindow.center.x
+        val t = android.os.SystemClock.uptimeMillis()
+        for ((what, at) in listOf(android.view.MotionEvent.ACTION_DOWN to t, android.view.MotionEvent.ACTION_UP to t + 40)) {
+            val e = android.view.MotionEvent.obtain(t, at, what, x, height - 56f + y, 0)
+            dispatchTouchEvent(e); e.recycle()
+        }
+        settle()
+    }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun aWindowShowsItsOwnHints() {
+        val a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("tab", 5); putBoolean("detail", true) }
+        assertEquals(listOf("Page", "Select", "Back"), bar())
+        a.goTo("About Ember")
+        a.press(confirm)
+        assertEquals(listOf("Close"), bar())
+        for (y in listOf(3f, 28f, 53f)) {
+            a.about = true; settle()
+            a.tapHint("Close", y)
+            assertTrue("closed at $y, and nothing behind it moved", !a.about && a.detail && a.tab == 5)
+        }
+        assertEquals(listOf("Page", "Select", "Back"), bar())
+        close()
+    }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun theControllerListShowsItsOwnHints() {
+        val a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("tab", 4); putBoolean("detail", true); putInt("controllerList", 1) }
+        assertEquals(listOf("Select", "Back"), bar())
+        a.tapHint("Back", 3f)
+        assertTrue("Back changes nothing", a.controllerList < 0 && a.detail && a.prefs.controllerMode == FireControllerMode.On)
+        a.openControllerList(); settle()
+        a.press(up)
+        a.tapHint("Select", 53f)
+        assertTrue("Select takes the row with the focus", a.controllerList < 0 && a.prefs.controllerMode == FireControllerMode.Auto)
+        close()
+    }
+
+    /** Every hint in the settings does by touch what its button does, all over the height of the bar. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun everyHintWorksByTouch() {
+        val a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("tab", 3); putBoolean("detail", true) }
+        a.goTo("Interface sounds")
+        val before = a.prefs.menuSounds
+        a.tapHint("Select", 3f)
+        assertEquals("A Select switches the row with the focus", !before, a.prefs.menuSounds)
+        a.tapHint("Select", 53f)
+        assertEquals("and again", before, a.prefs.menuSounds)
+        a.tapHint("Page", 3f)
+        assertEquals("the next page", 4, a.tab)
+        a.tapHint("Back", 53f)
+        assertTrue("back to the cards", !a.detail)
+        close()
+    }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun openOnTheCardsWorksByTouch() {
+        val a = screen({ it.controllerMode = FireControllerMode.On }) { putBoolean("settingsAnyway", true) }
+        a.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        a.tapHint("Open", 3f)
+        assertTrue("the card that had the focus is open", a.detail && a.tab == 1)
+        close()
+    }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun theTourAndTryItFromTheSettingsWorkByTouch() {
+        var a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("step", SetupStep.TOUR_TYPE.ordinal); putBoolean("fromSettings", true) }
+        a.tapHint("Next", 3f)
+        assertEquals(SetupStep.TOUR_SHORTCUTS, a.step)
+        close()
+        a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("step", SetupStep.CONFIRM.ordinal); putBoolean("fromSettings", true) }
+        assertEquals("A and B are answers here: no hint", emptyList<String>(), bar())
+        a.press(confirm)
+        assertEquals(listOf("Select", "Back"), bar())
+        a.tapHint("Select", 3f)
+        assertTrue("Next has the focus", a.step == null)
+        close()
+    }
+
+    /** "Next" at the same place in every step on a wide screen, alone and beside "Back"; no hint anywhere; B stands in "Back". */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun theSetupsButtonsOnAWideScreen() {
+        val places = mutableSetOf<Pair<Int, Int>>()
+        for (step in listOf(SetupStep.WELCOME, SetupStep.HEARTH, SetupStep.TURN_ON, SetupStep.LAYOUT, SetupStep.CONFIRM, SetupStep.LETTER, SetupStep.LOOK, SetupStep.TRY, SetupStep.READY)) {
+            screen({ it.setupDone = false; it.controllerMode = FireControllerMode.On }) { putInt("step", step.ordinal); if (step != SetupStep.WELCOME) putIntArray("trail", intArrayOf(0)) }
+            val said = words().flatMap { texts(it) }
+            assertTrue("$step: no hints, $said", said.none { it in listOf("Select", "Press the one you use", "Press the one you use to confirm") })
+            val buttons = rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+            val go = buttons.lastOrNull { n -> texts(n).any { it in forward || it == "I only use touch" } }
+            if (step == SetupStep.TURN_ON) assertTrue("nothing to go on with yet: ${go?.let { texts(it) }}", go == null || "Back" in texts(go)) else places += go!!.boundsInRoot.let { Math.round(it.right) to Math.round(it.bottom) }
+            val back = buttons.firstOrNull { "Back" in texts(it) }
+            if (step == SetupStep.WELCOME) assertNull(back) else assertTrue("$step: Back stands left of Next", back!!.boundsInRoot.right < 790f - back.size.width)
+            val key = words().count { "B" in texts(it) && it.boundsInRoot.top > 380 }
+            close()
+            // not on the first step, and not where B is an answer
+            assertEquals("$step: the key in Back", if (step == SetupStep.WELCOME || step == SetupStep.CONFIRM) 0 else 1, key)
+        }
+        assertEquals("$places", 1, places.size)
     }
 }

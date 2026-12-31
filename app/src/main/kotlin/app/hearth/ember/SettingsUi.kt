@@ -100,7 +100,7 @@ fun EmberApp(a: SettingsActivity) {
     ProvideFire(look.pal) {
         // tick: the setting "Controller" may have changed; a controller that is noticed or gone tells Compose itself
         val hints = a.tick.let { fireShowsHints(LocalConfiguration.current.screenWidthDp.dp, fireControllerInUse(a.prefs.controllerMode)) }
-        CompositionLocalProvider(LocalTapSound provides a::tapSound, LocalBackButtons provides a.backButtons, LocalHintsShown provides hints, LocalFireBand provides false /* only the keyboard has the warm band */) {
+        CompositionLocalProvider(LocalTapSound provides a::tapSound, LocalBackButtons provides a.backButtons, LocalConfirmTap provides a.confirmTap, LocalHintsShown provides hints, LocalFireBand provides false /* only the keyboard has the warm band */) {
             FireBackdrop(LocalFire.current) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val step = a.step
@@ -125,6 +125,33 @@ val LocalTapSound = androidx.compose.runtime.staticCompositionLocalOf<(FireSound
 
 /** See [SettingsActivity.backButtons]. */
 val LocalBackButtons = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableIntState?> { null }
+
+/**
+ * What A does on the thing with the focus, for a finger on the hint "A Select". The finger itself takes the focus away (Android's touch
+ * mode), so what had it when the finger came down counts, until that thing leaves the screen.
+ */
+class ConfirmTap {
+    internal var now: (() -> Unit)? = null
+    internal var touched: (() -> Unit)? = null
+    fun fingerDown() { now?.let { touched = it } }
+    fun tap() { touched?.invoke() }
+}
+
+/** See [SettingsActivity.confirmTap]; null in the keyboard, which has no such hints. */
+val LocalConfirmTap = androidx.compose.runtime.staticCompositionLocalOf<ConfirmTap?> { null }
+
+/** While [focused], a tap on the hint of the confirm button does [action]. The focus itself is not touched. */
+@Composable
+internal fun ConfirmDoes(focused: Boolean, action: () -> Unit) {
+    val taps = LocalConfirmTap.current ?: return
+    val latest by androidx.compose.runtime.rememberUpdatedState(action)
+    val act = remember { { latest() } }
+    androidx.compose.runtime.DisposableEffect(focused) {
+        if (focused) taps.now = act
+        onDispose { if (taps.now === act) taps.now = null }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (taps.touched === act) taps.touched = null } }
+}
 
 /** Counts an element in [count] while [here] is true. */
 @Composable
@@ -197,6 +224,7 @@ fun FocusBox(
     val animate = LocalAnim.current
     val tapped = LocalTapSound.current
     val share = fireFocusShare(focused && !plain, animate)
+    ConfirmDoes(focused && enabled) { tapSound?.let(tapped); onClick() }
     // the ends of a list scroll it all the way (the kit's FireScrollEnds), in place of only bringing the row into view
     val scroll = LocalPageScroll.current
     if (end != ListEnd.None && scroll != null) FireScrollEnds(focused, end == ListEnd.First, end == ListEnd.Last, scroll, animate)
@@ -226,6 +254,7 @@ fun EmberTitle(title: String, sub: String?, canFocus: Boolean = true, onBack: ()
     var focused by remember { mutableStateOf(false) }
     val tapped = LocalTapSound.current
     CountWhile(LocalBackButtons.current, focused)
+    ConfirmDoes(focused) { tapped(FireSound.Back); onBack() }
     FireScreenTitle(
         title, LocalFire.current, sub = sub, onBack = { tapped(FireSound.Back); onBack() }, backFocused = focused, animate = LocalAnim.current,
         backModifier = Modifier
@@ -242,9 +271,19 @@ fun EmberTitle(title: String, sub: String?, canFocus: Boolean = true, onBack: ()
     )
 }
 
-/** A button: the kit's pill ([FireButton]); [primary] is the page's main action, [back] one that leads back (it sounds like B). Ember's FocusBox keeps its focus and click. */
+/** Inside the setup's large row ([FireSetupBar]): a [Pill] is one of its large buttons. */
+val LocalWideRow = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
+ * A button: the kit's pill ([FireButton]), or in the setup's large row its [FireWideButton], there with the controller's [key] that does the
+ * same. [primary] is the page's main action, [back] one that leads back (it sounds like B). Ember's FocusBox keeps its focus and click.
+ */
 @Composable
-fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, canFocus: Boolean = true, back: Boolean = false, onClick: () -> Unit) {
+fun Pill(
+    label: String, primary: Boolean = false, enabled: Boolean = true, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {},
+    canFocus: Boolean = true, back: Boolean = false, key: String? = null, onClick: () -> Unit,
+) {
+    val wide = LocalWideRow.current
     FocusBox(
         // a button for a finger alone (the setup's Back: B does it on the controller) never takes the controller's focus
         onClick, Modifier.focusProperties { this.canFocus = canFocus }.alpha(if (enabled) 1f else 0.5f), RoundedCornerShape(50),
@@ -252,7 +291,8 @@ fun Pill(label: String, primary: Boolean = false, enabled: Boolean = true, focus
         tapSound = if (back) FireSound.Back else FireSound.Select,
     ) {
         CountWhile(LocalBackButtons.current, back && LocalItemFocused.current)
-        FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
+        if (wide) FireWideButton(label, LocalFire.current, LocalItemFocused.current, main = primary, key = key, animate = LocalAnim.current)
+        else FireButton(label, LocalFire.current, LocalItemFocused.current, style = if (primary) FireButtonStyle.Primary else FireButtonStyle.Glass, animate = LocalAnim.current, height = 42.dp)
     }
 }
 
@@ -382,6 +422,8 @@ val settingsCards: List<FireCardSpec> = EmberSettingsCards + emberSharedCards
 private fun rememberBack(canFocus: Boolean, onBack: () -> Unit): Pair<Boolean, Modifier> {
     var focused by remember { mutableStateOf(false) }
     CountWhile(LocalBackButtons.current, focused)
+    val tapped = LocalTapSound.current
+    ConfirmDoes(focused) { tapped(FireSound.Back); onBack() }
     return focused to Modifier
         .focusProperties { this.canFocus = canFocus }
         .onFocusChanged { focused = it.isFocused }
@@ -400,10 +442,25 @@ internal fun inOrder(look: Look, hints: List<FireHint>): List<FireHint> = fireIn
     when (it.key) { look.letter(Pad.CONFIRM) -> "A"; look.letter(Pad.BACK) -> "B"; else -> it.key }
 }
 
+/** The hints of the window that is open over the settings; they stand in the bar in place of the page's. Null: no window is open. */
+private fun windowHints(a: SettingsActivity): List<FireHint>? {
+    val ok = a.look.letter(Pad.CONFIRM)
+    val cancel = FireControllerMode.entries.size
+    return when {
+        // Close is its only button
+        a.about -> listOf(FireHint(ok, "Close", 0) { a.tapSound(FireSound.Back); a.about = false })
+        a.controllerList >= 0 -> listOf(
+            FireHint(ok, "Select", 0) { a.tapSound(if (a.controllerList == cancel) FireSound.Back else FireSound.Select); a.closeControllerList(a.controllerList) },
+            FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapSound(FireSound.Back); a.closeControllerList(cancel) },
+        )
+        else -> null
+    }
+}
+
 /** The hints of the settings, with the controller's real letters; each also works as a tap. [confirm] null: A does nothing right now, so it has no hint. [pages] null: there are none to change. */
-private fun settingsHints(a: SettingsActivity, confirm: String?, pages: (() -> Unit)?): List<FireHint> = inOrder(a.look, listOfNotNull(
+private fun settingsHints(a: SettingsActivity, confirm: String?, pages: (() -> Unit)?): List<FireHint> = inOrder(a.look, windowHints(a) ?: listOfNotNull(
     pages?.let { FireHint("L1/R1", "Page", 4) { a.tapSound(FireSound.Tab); it() } },
-    confirm?.let { FireHint(a.look.letter(Pad.CONFIRM), it, 0) },
+    confirm?.let { FireHint(a.look.letter(Pad.CONFIRM), it, 0) { a.confirmTap.tap() } },
     FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() },
 ))
 
@@ -448,14 +505,16 @@ private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, b
     // the grid is laid out a moment later (the kit's BoxWithConstraints): ask until the card is there
     LaunchedEffect(Unit) { first.ask() }
     var focusedCard by remember { mutableStateOf(-1) }
+    var lastCard by remember { mutableStateOf(page) }
     val open = { i: Int -> a.parkFocus(); a.tab = i; a.detail = true }
+    ConfirmDoes(focusedCard >= 0) { a.tapSound(FireSound.Select); open(lastCard) }
     FireSettingsHome(
         FireApp.Ember, "Ember", EmberSettingsCards, fp, focusedCard, bar = LocalHintsShown.current,
         animate = LocalAnim.current, hints = hints,
         cardModifier = { i ->
             Modifier
                 .then(if (i == page) Modifier.focusRequester(first) else Modifier)
-                .onFocusChanged { if (it.isFocused) focusedCard = i else if (focusedCard == i) focusedCard = -1 }
+                .onFocusChanged { if (it.isFocused) { focusedCard = i; lastCard = i } else if (focusedCard == i) focusedCard = -1 }
                 .onKeyEvent { e ->
                     if (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter) {
                         if (e.type == KeyEventType.KeyUp) open(i)
@@ -845,8 +904,8 @@ private fun ControllerList(a: SettingsActivity) {
         if (anim) scroll.animateScrollBy(by) else scroll.scrollBy(by)
     }
     Box(Modifier.fillMaxSize()) {
-        // the dimmed layer keeps touches away from the settings behind it
-        FireScrim(fp, Modifier.pointerInput(Unit) { detectTapGestures { } })
+        // the dimmed layer keeps touches away from the settings behind it; it ends above the bar, which holds the window's hints ([windowHints])
+        FireScrim(fp, Modifier.padding(bottom = if (LocalHintsShown.current) FireSpec.BAR else 0.dp).pointerInput(Unit) { detectTapGestures { } })
         FireDialogCard(
             "Controller", fp, Modifier.align(Alignment.Center).padding(bottom = if (LocalHintsShown.current) FireSpec.BAR else 0.dp),
             content = {
