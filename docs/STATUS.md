@@ -6,7 +6,11 @@ Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Nothing yet. The next step is Paul's: another test version, or the full 0.3.0.
+Paul's plan of 31 December. Not started: wait for his "start", with the kit's commit and the details of the menus.
+
+1. **Kit 42.**
+2. **The new menus,** in all seven apps at once, as the next round of test versions.
+3. Then the full 0.3.0, if everything is right, on his word.
 
 ## Only Paul can try
 
@@ -57,7 +61,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Later
 
-- **The full 0.3.0,** on Paul's word, best after a few days with a test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
+- **The full 0.3.0,** on Paul's word, after the round with the new menus and best after a few days with that test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
 - Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; nothing to do here.
 - The `kit-…-test` branches: the guide chat decides when they go.
 
