@@ -1060,7 +1060,7 @@ class EmberTouchTest {
             val high = a.resources.displayMetrics.heightPixels
             val inBar = skip.single().boundsInRoot.top >= high - 56
             assertEquals("$what: a hint where the hints show, else a button", a.hintsShown, inBar)
-            assertEquals("$what: its key stands beside it", a.hintsShown, words().any { "Start" in texts(it) && it.boundsInRoot.top >= high - 56 })
+            assertEquals("$what: its key stands beside it", a.hintsShown, words().any { "Start" in texts(it) && Math.abs(it.boundsInRoot.center.y - skip.single().boundsInRoot.center.y) < 12f }) // the list of the second card has a "Start" of its own
             assertTrue("$what: whole", skip.single().boundsInRoot.let { it.left >= 0 && it.right <= a.resources.displayMetrics.widthPixels })
             assertTrue("$what: the main button has the focus: ${focused()}", !a.hintsShown || focused().any { it == "Next" || it == "Try it" })
             close()
