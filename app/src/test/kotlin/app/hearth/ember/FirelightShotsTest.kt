@@ -575,6 +575,14 @@ class FirelightShotsTest {
     @Test fun phoneLicences() = phone("licences", state = licences)
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun phoneLicencesText() = phone("licences_text") { licences(this); putInt("licence", 6); putBoolean("licenceOpen", true) }
+    // 0.3.0-rc20: Ember's own licence, with its longer owner line, on every shape where the text has a page of its own
+    private val ownLicence: android.os.Bundle.() -> Unit = { licences(this); putInt("licence", 0); putBoolean("licenceOpen", true) }
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun ownLicence43() = realEmber("licences_own_43", state = ownLicence)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun ownLicenceSquare() = realEmber("licences_own_square", state = ownLicence)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun phoneOwnLicence() = phone("licences_own", state = ownLicence)
 
     // 0.3.0-rc14: Try it on 4:3 without a controller, its buttons in the last line too
     @Config(qualifiers = "w622dp-h467dp-land-mdpi")

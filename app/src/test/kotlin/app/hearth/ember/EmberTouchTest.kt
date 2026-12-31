@@ -771,6 +771,15 @@ class EmberTouchTest {
         assertEquals("Ember", wordsOf(java.io.File("../LICENSE").readText()), wordsOf(shown(all.getValue("Ember"))))
     }
 
+    /** Ember's own licence names its owner in the kit's words, as every Firelight app, and NOTICE.md names the same one. */
+    @Test fun theOwnLicenceNamesTheOwner() {
+        val owner = app.hearth.ember.firelight.FireAboutWords.COPYRIGHT
+        val own = emberLicences(RuntimeEnvironment.getApplication()).first()
+        assertEquals("Ember", own.name)
+        assertEquals(owner, own.owner)
+        assertEquals(owner.replace("\u00A9", "(C)").replace("\u2019", "'"), java.io.File("../NOTICE.md").readLines()[1])
+    }
+
     @Test fun onlyRuledLinesLeaveALicence() {
         val text = { t: String -> app.hearth.ember.firelight.fireLicenceText(t) }
         assertEquals("a\n\nTitle\n\nb", text("a\n\n\n-----\nTitle\n=======\n\nb"))

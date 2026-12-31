@@ -2,15 +2,12 @@
 
 Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc18**, version code 26, commit `ba483c6` on `release-0.3.0`, kit 41 (`d5612c8`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc19**, version code 27, commit `b46dff0` on `release-0.3.0`, kit 42 (`cbb11ad`). Newest full release: 0.2.2.
 
 ## List for the next version
 
-Paul's plan of 31 December. Not started: wait for his "start", with the kit's commit and the details of the menus.
-
-1. **Kit 42.**
-2. **The new menus,** in all seven apps at once, as the next round of test versions.
-3. Then the full 0.3.0, if everything is right, on his word.
+- In work for 0.3.0-rc20 (Paul's "start", 31 December): Ember's own licence names the owner with "(Rob's Retro Room)", from the kit; a test, and pictures in 4:3, square and on a phone.
+- Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
 
@@ -20,7 +17,8 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
 - **G2:** Match Hearth switched on in the first step with the real Hearth: 6 steps become 5. The letter of the confirm button coming from the real Hearth.
 - **G2:** the setup with the controller, "Try it yourself" while the keyboard opens and closes, the "Controller" list, the red icon.
-- **G2, new in rc17:** the setup's large buttons with the controller and by touch, B in "Back"; "Try it yourself" while the keyboard opens. A finger on "A Select" in the settings: it does what A does on the row that had the focus. The windows' own hints.
+- **G2, new in rc19:** the settings open on the last page's card, also from the Ember icon on the keyboard; the focus is back on the row after a window, the tour and "Try it", also after a finger; Android's back gesture; Start on every card of the tour.
+- **G2, since rc17:** the setup's large buttons with the controller and by touch, B in "Back"; "Try it yourself" while the keyboard opens. A finger on "A Select" in the settings: it does what A does on the row that had the focus. The windows' own hints.
 - **G2, since rc16:** "About Ember", "Source code" (opens the browser) and the licences: up and down in the list, L1 and R1 for the text, B back to the row. Whether the long text of the first row opens without a wait.
 - **Phone or 4:3:** the setup by touch, the logo at the top held upright, its buttons above Android's own bar and above the open keyboard, then a controller's first press. Typing fast with two fingers.
 
@@ -40,6 +38,8 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **Setup:** Welcome (confirm button by a press, then Hearth), Turn on (can't be skipped), Your keys, Look, Tour and try, Done. "Look" is left out while Match Hearth is on and Hearth is there. "Next" on the first step brings the confirm question later; "I only use touch" goes on to the letter layout, which starts with the device's language on new installs only. "Run the setup again" asks nothing first and keeps the settings.
 - **Without button hints** (narrow, no controller) the setup keeps its words; the one exception is "Tap here, then type", without tasks, "Skip" until something is typed. The tasks come back with a controller, and what was typed counts.
 - "Skip" in "Try it yourself" is glass, not in the accent colour (Paul, 31 December).
+- **The last page** (`SettingsActivity.lastPage`) is only in memory, as long as Ember's process lives; that is also as long as Ember is the keyboard. A row that opens a part of the setup gives its title (`openFromSettings`), and that row has the focus again afterwards.
+- **The tour's cards:** where the hints show, only "Next" stands on the card; else Back, Skip tour and Next.
 - **Hints by touch:** a finger takes the focus away (Android), so "A Select" does what A did on the thing that had it when the finger came down (`ConfirmTap`). After a page change by touch nothing has the focus yet, and it does nothing, as A.
 - "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there.
 - "Show button hints" off always wins and hides the slim touch row too. The keyboard decides when it opens, so its height doesn't change while typing.
@@ -50,7 +50,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - On 4:3 and square screens option cards stand one under the other as soon as a word would be cut (rc15, Claude's way to meet "no word is cut").
 - "Latest debug build" (25 December, a Firelight build) stays; the full release replaces it.
 
-- **Licences:** lines made only of dashes or equals signs (five or more) are left out, no word changes (Paul, rc18; a test compares the words). The kit joins the other lines. The texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
+- **Licences:** the kit leaves out lines made only of dashes or equals signs and joins the others; a test checks that no word is lost. The texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
 
 ## Decided against
 
@@ -61,7 +61,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Later
 
-- **The full 0.3.0,** on Paul's word, after the round with the new menus and best after a few days with that test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
+- **The full 0.3.0,** on Paul's word, best after a few days with the test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
 - Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; nothing to do here.
 - The `kit-…-test` branches: the guide chat decides when they go.
 
@@ -70,5 +70,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - A test must close its activity (`close()`), or the next one finds every text twice. `HearthTheme` lives for the whole run: `forgetHearth()` before each test. Compose's wait takes two seconds when no screen is open.
 - A controller in a test: `FireController.setInUse` by reflection, or "Controller" on. A key event without a device doesn't count as one.
 - Compose keeps the focus off clickable things in touch mode; `FocusBox` sets `canFocus` itself. A frame in a `BoxWithConstraints` comes a moment later: ask for the focus with `ask()`.
+- Android's touch mode in a test: `setInTouchMode` alone doesn't reach an open window; tell its `ViewTreeObserver` too (`afterAFingerTheFocusComesBackWithTheFirstButton`). `lastPage` lives for the whole run: set it to 0 first.
+- In a `FireHint` name `onClick` when it isn't the lambda at the end: the fourth place is `onFirst` since kit 42.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
 - Kit commits that a released version uses must never be deleted: the builds fetch them.
