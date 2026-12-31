@@ -1,5 +1,5 @@
 Ember
-Copyright (C) 2026 Paul Ghimboasa
+Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room)
 
 Ember is free software under the GNU General Public License, version 3. It comes with no warranty. The full licence text is in LICENSE.
 Source code: https://github.com/robsretroroom/ember_keyboard

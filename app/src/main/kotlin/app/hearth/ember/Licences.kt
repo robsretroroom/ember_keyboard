@@ -64,7 +64,7 @@ internal fun emberLicences(ctx: Context): List<FireLicence> {
     val apache = noticeText(notices, APACHE)
     fun apache(name: String, owner: String) = FireLicence(name, "Apache License 2.0", owner, apache)
     return listOf(
-        FireLicence("Ember", "GPL 3.0", "Copyright \u00A9 2026 Paul Ghimboasa", read("LICENSE")),
+        FireLicence("Ember", "GPL 3.0", FireAboutWords.COPYRIGHT, read("LICENSE")),
         apache("AndroidX and Jetpack Compose", "The Android Open Source Project"),
         apache("Kotlin", "JetBrains s.r.o. and contributors"),
         apache("kotlinx.coroutines", "JetBrains s.r.o. and contributors"),
