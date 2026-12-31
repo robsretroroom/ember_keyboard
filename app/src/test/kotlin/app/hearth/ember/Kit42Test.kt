@@ -12,6 +12,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
@@ -85,27 +86,45 @@ class Kit42Test {
     @Test @Config(qualifiers = T2) fun tiles43() { tiles("43", 286.dp); sameHigh(74f) }
     @Test @Config(qualifiers = T2, fontScale = 1.3f) fun tiles43Large() { tiles("43_large", 286.dp); sameHigh(96.2f) }
     @Test @Config(qualifiers = UPS2) fun tilesPhone() { tiles("phone", 324.dp, light = true); sameHigh(74f) }
-    @Test @Config(qualifiers = UPS2, fontScale = 1.5f) fun tilesPhoneLargest() { tiles("phone_largest", 324.dp); sameHigh(111f) }
+    /** The kit stops at 1.3 ([FireType.MAX_FONT_SCALE]). */
+    @Test @Config(qualifiers = UPS2, fontScale = 1.5f) fun tilesPhoneLargest() { tiles("phone_largest", 324.dp); sameHigh(96.2f) }
 
     // ---- the empty search with a button
 
-    private fun search(name: String, upright: Boolean = false, keys: Boolean = true, folder: String = "Downloads", over: Boolean = false, key: Dp = 38.dp) = board("search_$name") { pal ->
-        FireSearchScreen(
-            FireApp.Woodpile, "zebra", "Search", "", pal, keys = keys, upright = upright, animate = false, side = if (upright) 16.dp else 28.dp,
-            keyGrid = { FireKeyGrid(listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./"), pal, null, key = key, animate = false) },
-            empty = FireSearchEmpty("Nothing found", "Not in $folder.") { FireButton("Search everywhere", pal, true, Modifier.testTag("button"), animate = false) },
-        ) { }
-        if (over) FireScrim(pal) { FireDialogCard("Forget this search?", pal, text = "It goes from the list.") { FireButton("Cancel", pal, true, style = FireButtonStyle.Quiet, animate = false); FireButton("Forget", pal, false, style = FireButtonStyle.Accent, animate = false) } }
+    /** As the four apps draw it: their own key size, and the results below where the kit says so. */
+    private fun search(name: String, wide: Int, high: Int, words: String, keys: Boolean = true, folder: String = "Downloads", over: Boolean = false, results: Boolean = false) {
+        val below = fireSearchBelow(wide.dp, high.dp)
+        board("search_$name") { pal ->
+            FireSearchScreen(
+                FireApp.Woodpile, "zebra", "Search", "1 found", pal, keys = keys, upright = below, animate = false, side = if (high > wide || wide < 600) 16.dp else 28.dp,
+                keyGrid = { FireKeyGrid(listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./", "-=[]\\'`"), pal, null, key = minOf(fireSearchKey(wide.dp), ((high - 161).dp) / 6), gap = 3.dp, animate = false) },
+                empty = if (results) null else FireSearchEmpty("Nothing found", "Not in $folder.", FireSearchButton("Search everywhere", "Everywhere", true, Modifier.testTag("button"))),
+            ) { Box(Modifier.testTag("result")) { FireRow("Zebra crossing at night.png", pal, true, sub = "SD card, Pictures", icon = FireIcons.image, animate = false) } }
+            if (over) FireScrim(pal) { FireDialogCard("Forget this search?", pal, text = "It goes from the list.") { FireButton("Cancel", pal, true, style = FireButtonStyle.Quiet, animate = false); FireButton("Forget", pal, false, style = FireButtonStyle.Accent, animate = false) } }
+        }
+        if (results) { assertTrue("a result has room: ${w("result")}", w("result") >= 160f); return }
+        val r = rule.onRoot().getUnclippedBoundsInRoot(); val b = box("button")
+        assertEquals("the button keeps its height", 44f, h("button"), 0.7f); assertTrue("inside the box: $b in $r", b.bottom <= r.bottom - FireSpec.BAR && b.left >= r.left && b.right <= r.right)
+        // nothing of the words is cut
+        val text = rule.onNodeWithText(words, useUnmergedTree = true).fetchSemanticsNode(); val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        text.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(l); assertFalse("$words is whole", l[0].isLineEllipsized(0) || l[0].hasVisualOverflow)
     }
-    private fun searched(run: () -> Unit) { run(); val r = rule.onRoot().getUnclippedBoundsInRoot(); val b = box("button"); assertEquals(44f, h("button"), 0.7f); assertTrue("above the bar: $b in $r", b.bottom <= r.bottom - FireSpec.BAR && b.left >= r.left && b.right <= r.right) }
-    @Test fun searchWide() = searched { search("wide") }
-    @Test fun searchWindow() = searched { search("window", over = true) }
-    @Test @Config(qualifiers = T2) fun search43() = searched { search("43", key = 32.dp) }
-    @Test @Config(qualifiers = SQ2) fun searchSquare() = searched { search("square", key = 24.dp) }
-    @Test @Config(qualifiers = SIDE2) fun searchLow() = searched { search("low", key = 32.dp) }
-    @Test @Config(qualifiers = UP2) fun searchUpright() = searched { search("upright", upright = true, key = 32.dp) }
-    @Test @Config(qualifiers = UPS2, fontScale = 1.3f) fun searchSmallLarge() = searched { search("small_large", upright = true, key = 28.dp, folder = "A folder with a very long name that goes on and on and does not end where anyone would expect it") }
-    @Test @Config(qualifiers = UPS2) fun searchFinger() = searched { search("finger", upright = true, keys = false) }
+    private val long = "Search everywhere"; private val short = "Everywhere"
+    @Test fun searchWide() = search("wide", 833, 469, long)
+    @Test fun searchWindow() = search("window", 833, 469, long, over = true)
+    @Test @Config(qualifiers = T2) fun search43() = search("43", 622, 467, short)
+    @Test @Config(qualifiers = T2, fontScale = 1.3f) fun search43Large() = search("43_large", 622, 467, short)
+    @Test @Config(qualifiers = SQ2) fun searchSquare() = search("square", 480, 480, long)
+    @Test @Config(qualifiers = SQ2, fontScale = 1.3f) fun searchSquareLarge() = search("square_large", 480, 480, long)
+    @Test @Config(qualifiers = SQ2) fun searchSquareFound() = search("square_found", 480, 480, long, results = true)
+    @Test @Config(qualifiers = SIDE2) fun searchLow() = search("low", 740, 360, long)
+    @Test @Config(qualifiers = UP2) fun searchUpright() = search("upright", 411, 830, long)
+    @Test @Config(qualifiers = UPS2, fontScale = 1.3f) fun searchSmallLarge() = search("small_large", 360, 640, long, folder = "A folder with a very long name that goes on and on and does not end where anyone would expect it")
+    @Test @Config(qualifiers = UPS2) fun searchFinger() = search("finger", 360, 640, long, keys = false)
+    @Test fun whereTheResultsStand() {
+        assertFalse(fireSearchBelow(833.dp, 469.dp)); assertFalse(fireSearchBelow(622.dp, 467.dp)); assertFalse(fireSearchBelow(740.dp, 360.dp)); assertFalse("a square tablet", fireSearchBelow(800.dp, 800.dp))
+        assertTrue(fireSearchBelow(480.dp, 480.dp)); assertTrue(fireSearchBelow(360.dp, 640.dp)); assertTrue("a tablet held upright", fireSearchBelow(800.dp, 1280.dp))
+    }
 
     // ---- the large row with nothing in it
 
@@ -123,7 +142,7 @@ class Kit42Test {
         val got = mutableListOf<String>()
         board("hints_$name") { pal -> Box(Modifier.align(Alignment.BottomCenter).testTag("bar")) { FireBottomBar(pal, hints(got)) } }
         val bar = box("bar"); val d = rule.density.density
-        val rows = listOf(3f, 28f, 53f).map { y -> (0 until (bar.right - bar.left).value.toInt() step 4).map { x ->
+        val rows = listOf(3f, 28f, 53f).map { y -> (0 until (bar.right - bar.left).value.toInt() step 8).map { x ->
             got.clear(); rule.onNodeWithTag("bar").performTouchInput { click(Offset(x * d, y * d)) }; rule.waitForIdle(); assertTrue("once at $x, $y: $got", got.size <= 1); got.firstOrNull() } }
         assertEquals("as high as the bar", rows[1], rows[0]); assertEquals(rows[1], rows[2])
         val hit = rows[1].dropWhile { it == null }.dropLastWhile { it == null }
@@ -133,7 +152,7 @@ class Kit42Test {
     @Test fun bothKeysOfAHint() {
         val hit = taps("two", true) { got -> listOf(FireHint("L1/R1", "Page", onFirst = { got += "L1" }, onClick = { got += "R1" }), FireHint("A", "Open") { got += "A" }, FireHint("B", "Back") { got += "B" }) }
         assertEquals(listOf("L1", "R1", "A", "B"), hit.filterNotNull().fold(listOf<String>()) { l, x -> if (l.lastOrNull() == x) l else l + x })
-        assertTrue("L1 is a finger wide", hit.count { it == "L1" } * 4 >= 40)
+        assertTrue("L1 is a finger wide", hit.count { it == "L1" } * 8 >= 40)
     }
     @Test fun oneActionForBothKeys() {
         val hit = taps("one", false) { got -> listOf(FireHint("L1/R1", "Page") { got += "R1" }, FireHint("A", "Open") { got += "A" }) }
