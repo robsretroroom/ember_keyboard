@@ -1067,6 +1067,67 @@ class EmberTouchTest {
         }
     }
 
+    // ---- 0.3.0-rc21: the tour's cards on every shape
+
+    /** [check] on a card of the tour in every shape, with and without a controller, with the usual and with large letters. All that is wrong comes at once. */
+    private fun everyTourCard(steps: List<SetupStep>, check: (SettingsActivity, SetupStep, (String) -> Unit) -> Unit) {
+        val wrong = mutableListOf<String>()
+        for (shape in shapes) for (scale in listOf(1f, 1.3f)) for (mode in listOf(FireControllerMode.On, FireControllerMode.Off)) for (step in steps) {
+            // the narrowest phone with large letters: the list is higher than the screen, a finger scrolls it
+            if (shape.startsWith("w320") && scale > 1f) continue
+            RuntimeEnvironment.setQualifiers(shape)
+            RuntimeEnvironment.setFontScale(scale)
+            val a = screen({ it.controllerMode = mode; it.setupDone = false }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+            check(a, step) { wrong += "$shape $scale $mode $step: $it" }
+            close()
+        }
+        assertTrue(wrong.joinToString("\n", "\n"), wrong.isEmpty())
+    }
+    private fun whole(n: androidx.compose.ui.semantics.SemanticsNode) = Math.abs(n.boundsInRoot.width - n.size.width) < 1f && Math.abs(n.boundsInRoot.height - n.size.height) < 1f
+
+    /** Every button and every word of the first two cards shows at once: a controller has nothing to scroll them with. And a list keeps 18 or 24 to its frame. */
+    @Test fun theTourShowsEveryButtonWithoutScrolling() = everyTourCard(listOf(SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS)) { a, step, wrong ->
+        val all = words()
+        val width = a.resources.displayMetrics.widthPixels
+        val bottom = a.resources.displayMetrics.heightPixels - if (a.hintsShown) 56 else 0
+        for (n in all) if (!whole(n)) wrong("${texts(n)} is cut off: ${n.boundsInRoot} of ${n.size}")
+        val names = if (step == SetupStep.TOUR_TYPE) listOf("Move between the keys", "Type the key", "Delete", "Space", "Close the keyboard") else listOf("Capital letter", "Symbols", "Move the cursor", "Edit tools", "Enter")
+        val list = all.filter { n -> texts(n).any { it == names[0] || it == names[2] || it == names[4] } }
+        if (all.none { "Move between the keys" in texts(it) || "Move the cursor" in texts(it) }) {
+            // the labels around the handheld
+            for (name in if (step == SetupStep.TOUR_TYPE) listOf("Move", "Type the key", "Delete", "Space", "Close keyboard") else listOf("Cursor left", "Capital letter", "Edit tools", "Cursor right", "Symbols", "Enter")) if (all.none { name in texts(it) }) wrong("$name is missing")
+        } else {
+            for (name in names) if (all.none { name in texts(it) }) wrong("$name is missing")
+            val edge = if (width >= 600) 28 + 24 else (if (a.hintsShown) 20 else 12) + 18
+            for (n in list) if (n.boundsInRoot.right > width - edge + 1f) wrong("${texts(n)} is too near the frame: ${n.boundsInRoot} of $width")
+            for (n in list) if (n.boundsInRoot.bottom > bottom - 24 + 1f) wrong("${texts(n)} is too low: ${n.boundsInRoot} of $bottom")
+        }
+    }
+
+    /** The hint of A says what the button on the card says: "Next", and "Try it" on the last card. */
+    @Test fun theHintOfAConfirmsWhatTheTourCardSays() = everyTourCard(listOf(SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)) { a, step, wrong ->
+        val label = if (step == SetupStep.TOUR_EDIT) "Try it" else "Next"
+        val high = a.resources.displayMetrics.heightPixels
+        val said = words().filter { n -> texts(n).any { it == "Next" || it == "Try it" } }
+        if (said.any { label !in texts(it) } || said.size != (if (a.hintsShown) 2 else 1)) wrong("${said.map { texts(it) }}")
+        if (a.hintsShown && said.count { it.boundsInRoot.top >= high - 56 } != 1) wrong("the bar doesn't say $label")
+    }
+
+    /** The lit keyboard of the last card is as wide as the card, 12 clear of it and of the bottom, and nothing of it is cut off. */
+    @Test fun theEditToolsOfTheTourAreClearOfTheScreensEdge() = everyTourCard(listOf(SetupStep.TOUR_EDIT)) { a, _, wrong ->
+        fun at(tag: String) = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
+        val tools = at("edit tools")
+        val card = at("tour card")
+        val width = a.resources.displayMetrics.widthPixels
+        val bottom = a.resources.displayMetrics.heightPixels - if (a.hintsShown) 56 else 0
+        val side = if (width >= 600) 28f else if (a.hintsShown) 20f else 12f
+        if (Math.abs(tools.left - side) > 1f || Math.abs(width - tools.right - side) > 1f) wrong("at the sides: $tools of $width")
+        if (Math.abs(bottom - tools.bottom - 12f) > 1f) wrong("at the bottom: $tools of $bottom")
+        if (tools.top < card.bottom + 11f) wrong("the card $card is on the keys $tools")
+        for (n in words()) if (!whole(n) && "Meet me " !in texts(n) && "at eight" !in texts(n)) wrong("${texts(n)} is cut off: ${n.boundsInRoot} of ${n.size}")
+        for (name in listOf("Copy", "Cut", "Paste", "Select all", "Undo", "Redo", "ABC")) if (words().none { name in texts(it) }) wrong("$name is missing")
+    }
+
     /** Rows of cards 12 apart, two cards beside each other 24, in every shape. */
     @Test fun theCardsOfTheSetupStandTheSameEverywhere() {
         val cards = mapOf(

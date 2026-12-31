@@ -167,22 +167,24 @@ private fun StepList(steps: List<String>, step: Int, pal: FirePal, rowHeight: Dp
  * The card of a tour step laid out in one row, for Ember's first two tour pages, where the handheld drawing needs the
  * whole width below it: "1 OF 3" with the steps as embers and the serif title at the left, the buttons at the right.
  * The same parts as [app.hearth.ember.firelight.FireTourCard] (solid, caps, embers, title), only in a row.
+ * [below]: on a narrow screen [text] stands under the row and has the whole width of the card.
  */
 @Composable
-fun EmberTourStrip(title: String, step: Int, count: Int, pal: FirePal, modifier: Modifier = Modifier, text: String? = null, buttons: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier.fillMaxWidth().fireSolidCard(pal).padding(horizontal = 22.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText("${step + 1} OF $count", style = fireCaps(pal.accent))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(count) { i -> FireEmberDot(i <= step, pal, size = 6.dp) } }
+fun EmberTourStrip(title: String, step: Int, count: Int, pal: FirePal, modifier: Modifier = Modifier, text: String? = null, below: Boolean = false, buttons: @Composable RowScope.() -> Unit) {
+    val words: @Composable (String) -> Unit = { BasicText(it, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 21.sp)) }
+    Column(modifier.fillMaxWidth().fireSolidCard(pal).padding(horizontal = 22.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BasicText("${step + 1} OF $count", style = fireCaps(pal.accent))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(count) { i -> FireEmberDot(i <= step, pal, size = 6.dp) } }
+                }
+                BasicText(title, style = fireTitle(FireType.CARD_TITLE, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (text != null && !below) words(text)
             }
-            BasicText(title, style = fireTitle(FireType.CARD_TITLE, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (text != null) BasicText(text, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 21.sp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
+        if (text != null && below) words(text)
     }
 }
 

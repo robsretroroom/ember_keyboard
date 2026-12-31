@@ -116,6 +116,8 @@ class Kb {
     var triggersCursor by mutableStateOf(true)
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = false))
     var keySize by mutableIntStateOf(1)
+    /** Only in the tour, on a short screen: the keys are this high, whatever the key size. */
+    var fitHeight by mutableStateOf<androidx.compose.ui.unit.Dp?>(null)
     var showHints by mutableStateOf(true)
     /** "Key popups" is on: the keyboard tells which letter a finger is on. */
     var popups by mutableStateOf(false)

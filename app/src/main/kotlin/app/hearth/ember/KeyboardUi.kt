@@ -99,7 +99,7 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                 Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 11.dp, bottom = if (kb.showHints && !kb.touch) 0.dp else 8.dp),
             ) {
                 val rows = kb.rows()
-                val h = keyHeight(kb.keySize)
+                val h = kb.fitHeight ?: keyHeight(kb.keySize)
                 // the edit tools and the number pad have four rows; they share the height of the five letter rows so the keyboard never jumps
                 val editH = (h * 4) / 3
                 val pad = kb.layer == Layer.NUMBERS
