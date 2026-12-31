@@ -1,8 +1,8 @@
 # Status
 
-Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
+Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc16**, version code 24, commit `e0cb5d7` on `release-0.3.0`, kit 40 (`56e4fca`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc17**, version code 25, commit `ea0d7bd` on `release-0.3.0`, kit 41 (`d5612c8`). Newest full release: 0.2.2.
 
 ## List for the next version
 
@@ -16,8 +16,9 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
 - **G2:** Match Hearth switched on in the first step with the real Hearth: 6 steps become 5. The letter of the confirm button coming from the real Hearth.
 - **G2:** the setup with the controller, "Try it yourself" while the keyboard opens and closes, the "Controller" list, the red icon.
-- **G2, new in rc16:** "About Ember", "Source code" (opens the browser) and the licences: up and down in the list, L1 and R1 for the text, B back to the row. Whether the long text of the first row opens without a wait.
-- **Phone or 4:3:** the setup by touch, its last line above Android's own bar and above the open keyboard, then a controller's first press. Typing fast with two fingers.
+- **G2, new in rc17:** the setup's large buttons with the controller and by touch, B in "Back"; "Try it yourself" while the keyboard opens. A finger on "A Select" in the settings: it does what A does on the row that had the focus. The windows' own hints.
+- **G2, since rc16:** "About Ember", "Source code" (opens the browser) and the licences: up and down in the list, L1 and R1 for the text, B back to the row. Whether the long text of the first row opens without a wait.
+- **Phone or 4:3:** the setup by touch, the logo at the top held upright, its buttons above Android's own bar and above the open keyboard, then a controller's first press. Typing fast with two fingers.
 
 ## Open faults and known limits
 
@@ -34,15 +35,17 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **Key popups:** the lighter brown with the thin accent edge; for keys that type one letter, digit or symbol, not emoji, ".com" or accents; never in password and PIN fields. On at first. The clear strip above the keys is there only when popups are.
 - **Setup:** Welcome (confirm button by a press, then Hearth), Turn on (can't be skipped), Your keys, Look, Tour and try, Done. "Look" is left out while Match Hearth is on and Hearth is there. "Next" on the first step brings the confirm question later; "I only use touch" goes on to the letter layout, which starts with the device's language on new installs only. "Run the setup again" asks nothing first and keeps the settings.
 - **Without button hints** (narrow, no controller) the setup keeps its words; the one exception is "Tap here, then type", without tasks, "Skip" until something is typed. The tasks come back with a controller, and what was typed counts.
+- **Hints by touch:** a finger takes the focus away (Android), so "A Select" does what A did on the thing that had it when the finger came down (`ConfirmTap`). After a page change by touch nothing has the focus yet, and it does nothing, as A.
+- "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there.
 - "Show button hints" off always wins and hides the slim touch row too. The keyboard decides when it opens, so its height doesn't change while typing.
 - "Use Hearth's button layout" locks "Button layout"; the letter is locked only when Hearth sends one. "Controller" is never locked.
 - "A Select" leaves the bar, and A is silent, where A does nothing. Start closes the settings without a hint.
 - The accent heading says "Set in Hearth" while Hearth sets the colour, also with the focus on a circle.
 - "About this setting" is there only from 800 x 440; a test checks that every text fits.
-- On a narrow screen option cards stand one under the other as soon as a word would be cut (rc15, Claude's way to meet "no word is cut").
+- On 4:3 and square screens option cards stand one under the other as soon as a word would be cut (rc15, Claude's way to meet "no word is cut").
 - "Latest debug build" (25 December, a Firelight build) stays; the full release replaces it.
 
-- **Licences:** the texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
+- **Licences:** the kit joins their lines. The texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
 
 ## Decided against
 

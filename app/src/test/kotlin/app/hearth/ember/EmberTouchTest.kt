@@ -757,6 +757,19 @@ class EmberTouchTest {
         val notices = java.io.File("../NOTICE.md").readText().substringAfter("THIRD-PARTY SOFTWARE").substringBefore("APACHE LICENSE, VERSION 2.0")
         assertEquals("a part in NOTICE.md is missing here, or the other way round", notices.lines().count { it.startsWith("- ") } + 2, all.size) // Kotlin and its coroutines share a line there; Ember has none
         for (l in all.values) assertTrue(l.name, l.owner.isNotBlank() && l.licence.isNotBlank())
+        // without lines made only of dashes or equals signs, and with every word of the original, in its order
+        for (l in all.values) assertTrue(l.name, l.text.lines().none { Regex("\\s*(-{5,}|={5,})\\s*").matches(it) })
+        fun wordsOf(text: String) = text.split(Regex("\\s+")).filter { it.isNotEmpty() && !Regex("-{5,}|={5,}").matches(it) }
+        val file = java.io.File("../NOTICE.md").readText()
+        for ((name, heading) in listOf("Kotlin" to "APACHE LICENSE, VERSION 2.0", "Fraunces" to "SIL OPEN FONT LICENSE, VERSION 1.1", "emoji-data" to "MIT LICENSE", "Unicode data files" to "UNICODE LICENSE"))
+            assertEquals(name, wordsOf(noticeText(file, heading)), wordsOf(all.getValue(name).text))
+        assertEquals("Ember", wordsOf(java.io.File("../LICENSE").readText()), wordsOf(all.getValue("Ember").text))
+    }
+
+    @Test fun onlyRuledLinesLeaveALicence() {
+        assertEquals("a\n\nTitle\n\nb", withoutRuledLines("a\n\n\n-----\nTitle\n=======\n\nb"))
+        assertEquals("a\n\nb", withoutRuledLines("a\n  ----------  \nb"))
+        for (kept in listOf("a\n----\nb", "a\n----- b\nc", "a -----\nb", "a\n\n\nb", "    a\n    b")) assertEquals(kept, withoutRuledLines(kept))
     }
 
     // ---- 0.3.0-rc17: the hints by touch, a window's own hints

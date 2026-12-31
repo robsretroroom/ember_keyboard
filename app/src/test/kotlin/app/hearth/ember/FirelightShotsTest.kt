@@ -620,6 +620,12 @@ class FirelightShotsTest {
     @Config(qualifiers = "w411dp-h830dp-port-mdpi")
     @Test fun uprightConfirmController() = withController("upright_setup_confirm_controller", app.hearth.ember.SetupStep.CONFIRM)
 
+    // 0.3.0-rc18: a tablet held upright has room for the panel, in "Try it yourself" too
+    @Config(qualifiers = "w800dp-h1280dp-port-mdpi")
+    @Test fun tabletTry() = byTouch("tablet_setup_try", app.hearth.ember.SetupStep.TRY)
+    @Config(qualifiers = "w800dp-h1280dp-port-mdpi")
+    @Test fun tabletTryController() = withController("tablet_setup_try_controller", app.hearth.ember.SetupStep.TRY)
+
     // 0.3.0-rc15: the narrowest phone with the largest text: the cards stand one under the other, so no word is cut
     private fun large(name: String, step: app.hearth.ember.SetupStep) = try {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
