@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0-rc20
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- Ember's own licence names its owner in full: "Paul Ghimboasa (Rob's Retro Room)"
+- It is the same line as in "About Ember" and in the other Firelight apps
+- Nothing else changes since 0.3.0-rc19
+
+More changes:
+
+- This version uses kit 42 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/cbb11ad. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc19
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
