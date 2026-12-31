@@ -91,12 +91,23 @@ jobs:
       - name: Test the controller
         run: gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberImeHeldTest" --stacktrace
 
+      # Only on this test branch: the new parts first, with their pictures in the log.
+      - name: The new parts of the kit
+        run: |
+          echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "passed", "failed"; exceptionFormat "full"; showStandardStreams = true } } }' > $RUNNER_TEMP/log.gradle
+          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.Kit43Test" --stacktrace
+
+      - name: Pictures of the new parts
+        if: always()
+        run: for f in app/build/screens/k43_*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done
+
       # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
       - name: Draw the Firelight pictures
-        timeout-minutes: 18
+        if: always()
+        timeout-minutes: 45
         run: |
           echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "passed", "failed"; showStandardStreams = true } } }' > $RUNNER_TEMP/log.gradle
-          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.Kit43Test" --tests "*.FirelightShotsTest" --tests "*.EmberTouchTest" --stacktrace
+          gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --tests "*.EmberTouchTest" --stacktrace
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
