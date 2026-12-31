@@ -575,7 +575,9 @@ class EmberTouchTest {
                             val r = b.boundsInWindow
                             if (r.left < 0f || r.right > width || r.bottom > bottom || r.height < 41f) wrong += "$what: ${texts(b)} at $r"
                         }
-                        if (buttons.map { it.boundsInWindow.center.y }.toSet().size > 1) wrong += "$what: not in one line"
+                        // the last step's third button gets a line of its own above where the words don't fit
+                        val line = buttons.filterNot { b -> "Open settings" in texts(b) }
+                        if (line.map { it.boundsInWindow.center.y }.toSet().size > 1) wrong += "$what: not in one line"
                         for (n in rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
                             val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                             n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
@@ -584,7 +586,7 @@ class EmberTouchTest {
                             val word = t.multiParagraph.intrinsics.minIntrinsicWidth > n.size.width + 1
                             if (word || t.didOverflowHeight || (0 until t.lineCount).any { t.isLineEllipsized(it) } || (button && t.lineCount > 1)) wrong += "$what: cut: ${texts(n)} ${n.boundsInWindow.width} wide, ${t.lineCount} lines, whole ${t.multiParagraph.intrinsics.maxIntrinsicWidth}"
                         }
-                        if (what == at) lines += buttons.first().boundsInWindow.center.y
+                        if (what == at) lines += line.first().boundsInWindow.center.y
                     }
                     check(height - androidsBar, at)
                     if (step == SetupStep.TRY) {
