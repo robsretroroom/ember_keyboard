@@ -1587,11 +1587,14 @@ class EmberTouchTest {
                 keys += name
                 // on a real key: the picture shows one even colour for 3 around the badge, neither the key's sign nor its edge
                 val seen = mutableSetOf<Int>()
-                for (d in 1..if (place.overlaps(focus)) 1 else 2) {
+                // a small badge stands 1 from that ring at the top and the sides: there only its lower edge is looked at, where the sign is
+                val ring = place.overlaps(focus)
+                val beside = !ring || kb.keySize > 0
+                for (d in 1..if (ring) 1 else 2) {
                     val (l, t) = Math.floor(place.left.toDouble()).toInt() - d to Math.floor(place.top.toDouble()).toInt() - d
                     val (r, b) = Math.ceil(place.right.toDouble()).toInt() - 1 + d to Math.ceil(place.bottom.toDouble()).toInt() - 1 + d
-                    for (x in l + 8..r - 8) { seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
-                    for (y in t + 8..b - 8) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
+                    for (x in l + 7..r - 7) { if (beside) seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
+                    if (beside) for (y in t + 7..b - 7) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
                 }
                 if (seen.size != 1) wrong += "$what: $name touches something, ${seen.size} colours around it at $place"
             }

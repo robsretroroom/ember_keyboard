@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import app.hearth.ember.firelight.FireSpec
 import app.hearth.ember.firelight.FireType
 import app.hearth.ember.firelight.ember.EmberBadge
+import app.hearth.ember.firelight.ember.EmberBadgeSize
 import app.hearth.ember.firelight.ember.EmberKeyKind
 import app.hearth.ember.firelight.ember.emberKeyStyle
 import app.hearth.ember.firelight.ember.emberKeyWord
@@ -73,7 +74,8 @@ val NUMBERS_WIDTH = 560.dp
 /** The badges that stand on the keys, by row and column, and what the bar says instead for the buttons without one. */
 class Plan(val badges: Map<Pair<Int, Int>, EmberBadge>, val bar: List<Said>)
 
-private const val BADGE_LETTERS = 11f
+/** Keys lower than this (with the 3 around them) have the smaller badges: the usual ones leave their signs no room. */
+val LOW_KEYS = 45.5.dp
 
 /** Measures keys and hints for [Plan]; one for a keyboard. */
 class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** The kit's text, for its font. */ private val style: TextStyle) {
@@ -102,26 +104,28 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
     }
 
     /** The badge [text] on [k], a key [width] wide and [height] high without the 3 around it; null where it has no room. */
-    private fun badge(text: String, k: K, width: Dp, height: Dp, small: Boolean, usual: Boolean): EmberBadge? {
-        val wide = maxOf(EmberBadge.HEIGHT, width(text, BADGE_LETTERS, FontWeight.Bold, false) + EmberBadge.AIR * 2)
+    private fun badge(text: String, k: K, width: Dp, height: Dp, size: EmberBadgeSize, small: Boolean, usual: Boolean): EmberBadge? {
+        val wide = maxOf(size.height, width(text, size.letters, FontWeight.Bold, false) + size.air * 2)
         // clear of the ring that the focus draws inside a key
-        if (wide + 7.dp > width || EmberBadge.EDGE * 2 + EmberBadge.HEIGHT > height) return null
+        if (wide + 7.dp > width || size.edge * 2 + size.height > height) return null
         val middle = wide > width * 0.6f
-        val sign = sign(k, width, small, usual) ?: return EmberBadge(text, middle, 0.dp)
-        val under = EmberBadge.EDGE + EmberBadge.HEIGHT + EmberBadge.GAP
-        // the sign's middle 30.5 from the top of the key, lower where it needs more, and its ink never nearer than 3 to the lower edge
+        val sign = sign(k, width, small, usual) ?: return EmberBadge(text, middle, 0.dp, size)
+        val under = size.edge + size.height + size.gap
+        // the sign's middle at its usual place, lower where it needs more, and its ink never nearer than 3 to the lower edge
         val most = height / 2 - 3.dp - sign.bottom
-        val down = minOf(maxOf(30.5.dp - height / 2, under - height / 2 - sign.top, 0.dp), most)
-        if (down >= 0.dp && height / 2 + sign.top + down >= under - 0.1.dp) return EmberBadge(text, middle, down)
+        val down = minOf(maxOf(size.middle - height / 2, under - height / 2 - sign.top, 0.dp), most)
+        if (down >= 0.dp && height / 2 + sign.top + down >= under - 0.1.dp) return EmberBadge(text, middle, down, size)
         // on a low, wide key the badge stands beside the sign, which keeps a little more air under it, and on the tour's lowest keys its place
-        val beside = !middle && width / 2 - sign.half - EmberBadge.EDGE - wide >= EmberBadge.GAP
-        return if (beside) EmberBadge(text, middle, if (height < 36.dp) 0.dp else (most - 2.dp).coerceAtLeast(0.dp)) else null
+        val beside = !middle && width / 2 - sign.half - size.edge - wide >= size.gap
+        return if (beside) EmberBadge(text, middle, if (height < 36.dp) 0.dp else minOf(size.middle - height / 2, most - 2.dp).coerceAtLeast(0.dp), size) else null
     }
 
     /** Where everything is said on [layer] of a keyboard whose rows are [width] wide, with keys [h] high (and the 3 around them). */
     fun plan(kb: Kb, layer: Layer, clip: Boolean, width: Dp, h: Dp): Plan {
         val rows = kb.rowsOf(layer)
         val across = if (layer == Layer.NUMBERS) minOf(width, NUMBERS_WIDTH) else width
+        // one size for a whole keyboard
+        val size = if (h < LOW_KEYS) EmberBadgeSize.Low else EmberBadgeSize.Usual
         val says = kb.says(layer, clip)
         val found = mutableMapOf<Pad, Pair<Pair<Int, Int>, EmberBadge>>()
         for (said in says) {
@@ -130,7 +134,7 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
             val c = rows[r].indexOfFirst { it.act == said.act }
             val k = rows[r][c]
             val keyW = across * (k.w / rows[r].sumOf { it.w.toDouble() }.toFloat()) - 6.dp
-            badge(kb.look.printed(said.pad), k, keyW, kb.rowHeight(layer, r, h) - 6.dp, small = kb.narrow && layer == Layer.EDIT, usual = kb.narrow)?.let { found[said.pad] = (r to c) to it }
+            badge(kb.look.printed(said.pad), k, keyW, kb.rowHeight(layer, r, h) - 6.dp, size, small = kb.narrow && layer == Layer.EDIT, usual = kb.narrow)?.let { found[said.pad] = (r to c) to it }
         }
         // left and right belong together: both on their keys, or both in the bar
         for ((a, b) in listOf(Pad.L2 to Pad.R2, Pad.L3 to Pad.R3)) if (a !in found || b !in found) { found -= a; found -= b }

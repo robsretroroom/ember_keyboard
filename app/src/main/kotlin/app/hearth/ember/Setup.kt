@@ -920,7 +920,8 @@ private fun KeysTour(
         fun tooLow(h: Dp): Boolean {
             if (instead == null) return h < 30.dp
             fun badges(at: Dp) = rooms.plan(kb, kb.layer, false, minOf(across, 1000.dp) - 20.dp, at).badges.size
-            return badges(minOf(h, highest)) < badges(highest)
+            // the badges of the usual size: lower keys have the list
+            return h < LOW_KEYS || badges(minOf(h, highest)) < badges(highest)
         }
         var less by remember(maxWidth, maxHeight, density.fontScale) { mutableIntStateOf(0) }
         if (instead != null && less > texts.lastIndex) {

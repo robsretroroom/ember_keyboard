@@ -256,4 +256,73 @@ class EmberImeHeldTest {
         }
         assertTrue("$compared", compared > 60)
     }
+
+    // ---- 0.3.0-rc24: the stick never moves on by itself
+
+    private fun stick(x: Float, y: Float = 0f): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val p = arrayOf(MotionEvent.PointerProperties().apply { id = 0 })
+        val c = arrayOf(MotionEvent.PointerCoords().apply { setAxisValue(MotionEvent.AXIS_X, x); setAxisValue(MotionEvent.AXIS_Y, y) })
+        return ime.onGenericMotionEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, 1, p, c, 0, 0, 1f, 1f, 1, 0, InputDevice.SOURCE_JOYSTICK, 0))
+    }
+    /** How often the focus moves in [ms]. */
+    private fun moves(ms: Long): Int { var n = 0; var at = place(); repeat((ms / 10).toInt()) { pass(10); if (place() != at) { n++; at = place() } }; return n }
+    private val right = KeyEvent.KEYCODE_DPAD_RIGHT
+    private fun now() = SystemClock.uptimeMillis()
+
+    /** Android makes D-pad presses from the stick for an app that left it alone, and their release has another downTime than the press. */
+    @Test fun aPressMadeFromTheStickEndsWithTheStick() {
+        pass(1000)
+        val made = KeyEvent.FLAG_FALLBACK
+        // let go: the release alone, the stick at rest alone, both in either order
+        for (way in listOf("release", "rest", "release, rest", "rest, release")) {
+            kb.focusLetter("g")
+            key(KeyEvent.ACTION_DOWN, right, now(), 0, made)
+            assertTrue("$way: held, it goes on", moves(1000) > 2)
+            for (step in way.split(", ")) if (step == "release") key(KeyEvent.ACTION_UP, right, now(), 0, made) else assertFalse("$way: the app hears that the stick is at rest", stick(0f))
+            assertEquals("$way: nothing moves after it", 0, moves(5000))
+        }
+        // the stick itself comes to Ember meanwhile: it takes over, and the release of the made press doesn't stop it
+        val at = now()
+        key(KeyEvent.ACTION_DOWN, right, at, 0, made); stick(1f); key(KeyEvent.ACTION_UP, right, at, 0, made)
+        assertTrue("the stick is still held", moves(1000) > 2)
+        stick(0f)
+        assertEquals(0, moves(5000))
+    }
+
+    /** A real D-pad press goes on until it is let go, also while the stick beside it is at rest and trembles. */
+    @Test fun theDpadIsNotStoppedByTheStick() {
+        pass(1000)
+        val at = now()
+        key(KeyEvent.ACTION_DOWN, right, at); stick(0.05f); stick(0f)
+        assertTrue(moves(1000) > 2)
+        key(KeyEvent.ACTION_UP, right, at)
+        assertEquals(0, moves(5000))
+        // pressed while the stick is held too, and let go first
+        stick(0f, 1f); pass(100)
+        val then = now()
+        key(KeyEvent.ACTION_DOWN, right, then); pass(100); key(KeyEvent.ACTION_UP, right, then)
+        stick(0f)
+        assertEquals(0, moves(5000))
+    }
+
+    /** Held near a diagonal the stick trembles: it keeps its direction and its pace. A clear turn still changes the direction at once. */
+    @Test fun theStickKeepsItsDirectionOnTheDiagonal() {
+        pass(1000)
+        for ((sx, sy) in listOf(1f to 1f, -1f to 1f, 1f to -1f, -1f to -1f)) {
+            kb.focusLetter("g")
+            stick(sx * 0.72f); val steady = moves(1000); stick(0f); pass(500)
+            kb.focusLetter("g")
+            var n = 0; var at = place()
+            repeat(125) { i -> stick(sx * (0.72f + (i % 3 - 1) * 0.04f), sy * (0.72f - (i % 2) * 0.04f)); pass(8); if (place() != at) { n++; at = place() } }
+            stick(0f); pass(500)
+            assertTrue("$sx $sy: $n moves, held straight $steady", n in 2..steady + 2)
+        }
+        kb.focusLetter("g")
+        stick(1f); pass(20)
+        val row = kb.row
+        stick(0.3f, 0.9f)
+        assertEquals("a clear turn moves down at once", row + 1, kb.row)
+        stick(0f)
+    }
 }

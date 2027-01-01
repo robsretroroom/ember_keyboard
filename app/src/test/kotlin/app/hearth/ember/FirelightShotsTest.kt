@@ -944,9 +944,9 @@ class FirelightShotsTest {
 
     // 0.3.0-rc23: the buttons on their keys. One sheet for each shape and size of letters: every layer, the focus on a key with a button, the clipboard, an
     // entry of it, open accents, and the letters on AMOLED and Light
-    private fun sheet(name: String, narrow: Boolean, large: Boolean = false) {
+    private fun sheet(name: String, narrow: Boolean, large: Boolean = false, size: Int = 1) {
         fun kb(state: app.hearth.ember.Kb.() -> Unit) = app.hearth.ember.Kb().apply {
-            this.narrow = narrow; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null)
+            this.narrow = narrow; keySize = size; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null)
             emojiGroups = app.hearth.ember.EMOJI_GROUPS.map { (n, l) -> n to l.split(' ') }
             state()
         }
@@ -989,6 +989,23 @@ class FirelightShotsTest {
     @Test fun rc23KeysSideways() = sheet("rc23_keys_sideways", false)
     @Config(qualifiers = "w780dp-h4600dp-port-mdpi")
     @Test fun rc23KeysSidewaysLarge() = sheet("rc23_keys_sideways_large", false, large = true)
+    // 0.3.0-rc24: the key size "Small" has smaller buttons on its keys
+    @Config(qualifiers = "w830dp-h4600dp-port-mdpi")
+    @Test fun rc24SmallHandheld() = sheet("rc24_small_keys_handheld", false, size = 0)
+    @Config(qualifiers = "w830dp-h4600dp-port-mdpi")
+    @Test fun rc24SmallHandheldLarge() = sheet("rc24_small_keys_handheld_large", false, large = true, size = 0)
+    @Config(qualifiers = "w622dp-h4600dp-port-mdpi")
+    @Test fun rc24Small43() = sheet("rc24_small_keys_43", true, size = 0)
+    @Config(qualifiers = "w622dp-h4600dp-port-mdpi")
+    @Test fun rc24Small43Large() = sheet("rc24_small_keys_43_large", true, large = true, size = 0)
+    @Config(qualifiers = "w480dp-h4600dp-port-mdpi")
+    @Test fun rc24SmallSquare() = sheet("rc24_small_keys_square", true, size = 0)
+    @Config(qualifiers = "w480dp-h4600dp-port-mdpi")
+    @Test fun rc24SmallSquareLarge() = sheet("rc24_small_keys_square_large", true, large = true, size = 0)
+    @Config(qualifiers = "w360dp-h4600dp-port-mdpi")
+    @Test fun rc24SmallPhone() = sheet("rc24_small_keys_phone", true, size = 0)
+    @Config(qualifiers = "w360dp-h4600dp-port-mdpi")
+    @Test fun rc24SmallPhoneLarge() = sheet("rc24_small_keys_phone_large", true, large = true, size = 0)
     // "Keys" shows all its lines where no text stands beside the rows
     @Config(qualifiers = "w360dp-h780dp-port-mdpi")
     @Test fun rc23TypingPhone() = phone("typing_keys", state = page(0))
