@@ -2,7 +2,7 @@
 
 Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc24**, version code 32, commit `4ecf900` on `release-0.3.0`, kit 43 (`e81ab4d`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc31**, version code 33, commit `973ae14` on `release-0.3.0`, kit alpha (`283e6b6`, 44 in the code). Newest full release: 0.2.2.
 
 ## List for the next version
 
@@ -100,5 +100,6 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - `delay()` in a test runs in real time: what ends by itself after a while uses the view's `postDelayed`. After a change of state a picture needs `rule.waitForIdle()`.
 - **The stick** reaches Ember as movement, or, when the app got it first, as D-pad presses that Android makes (`FLAG_FALLBACK`). Their release has a `downTime` of its own: never compare it with the press. The stick keeps its direction until the other axis is 1.3 times as strong.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
+- GitHub's computer has a real `su` that waits for a password: a test of "Use root instead" sets `SettingsActivity.su`. The guide's rounds are in `rounds/` of the kit's repo.
 - `QuickClock` stands in every test class: without it each picture was slower than the one before.
 - Kit commits that a released version uses must never be deleted: the builds fetch them.
