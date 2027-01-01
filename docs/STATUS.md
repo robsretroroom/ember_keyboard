@@ -42,7 +42,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Open faults and known limits
 
-- **Ember sometimes stops being the default keyboard, above all after a restart** (Paul, 1 January). Cause not proven on his G2. What Android 14's code shows:
+- **Ember sometimes stops being the default keyboard, above all after a restart** (Paul, 1 January). His G2 has no PIN; Ember stays switched on in the list of keyboards and is only not chosen any more. Cause not proven; a forced stop, or something Retroid's Android does at the start, fits better than the time before the unlock. What Android 14's code shows:
   - Ember isn't `directBootAware`, so until the first unlock after a restart Android doesn't see it and takes another keyboard. Plain Android keeps that only until the unlock; a maker's Android may not.
   - A forced stop of Ember (also by a cleaner or battery saver) makes Android choose another keyboard for good.
   - Possible fix, not decided: `directBootAware` for the keyboard. Ember then starts before the unlock, when its settings can't be read yet: they would have to move to another storage, so report before the release.
