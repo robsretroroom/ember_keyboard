@@ -10,10 +10,10 @@ Build only on Paul's "start":
 
 - From the big check, decided by Paul on 1 January. The numbers are those of `mockups/README.md` in the kit's repo (branch `main`), with pictures. Where a picture and the guide differ, the guide counts; the words in the pictures are meant exactly.
   - **2**, waits for kit 44: the kit darkens the accent on Light. Ember then takes out its own 22 % (`Theme.kt`), or it is done twice.
-  - **13**, Ember's own: in the tour, on low keys, the badge stands beside the word "Select" (`Buttons.kt`). Open: with large letters both don't fit beside each other on a key 70 wide (word 54, badge 14, 2 between). Claude suggests a slightly smaller word there; Paul decides.
+  - **13**, Ember's own (`Buttons.kt`): in the tour, on low keys, the badge stands beside the word, as drawn, where it has room. Where it has none, it goes away and the word stands in the middle of its key again; the word never gets smaller for a badge (Paul, 1 January). Check every key of the tour's small keyboard for this, not only "Select", in every shape and with large letters.
   - **19**, waits for kit 44: the shared settings take their second lines from the kit. "Vibration" keeps "On each key".
   - **22**, waits for kit 44: a preview of the theme in "Look and sound", in the panel beside the rows.
-- A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. It comes with the next kit, which makes it easier for every app: wait for that kit.
+- A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. Waits for kit 44 ("Also in kit 44" in `mockups/README.md`).
 
 Besides:
 
