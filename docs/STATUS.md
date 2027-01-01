@@ -42,7 +42,11 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Open faults and known limits
 
-- No open faults. In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
+- **Ember sometimes stops being the default keyboard, above all after a restart** (Paul, 1 January). Cause not proven on his G2. What Android 14's code shows:
+  - Ember isn't `directBootAware`, so until the first unlock after a restart Android doesn't see it and takes another keyboard. Plain Android keeps that only until the unlock; a maker's Android may not.
+  - A forced stop of Ember (also by a cleaner or battery saver) makes Android choose another keyboard for good.
+  - Possible fix, not decided: `directBootAware` for the keyboard. Ember then starts before the unlock, when its settings can't be read yet: they would have to move to another storage, so report before the release.
+- In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
 - A PIN field that the app doesn't mark as one shows the key popups. Paul: fine.
 - Ember can't know what is held when it opens: it goes by Android's repeats and ignores a direction for 0.3 seconds. A very quick new press can be missed.
 - "Hearth is on this device" is left out when Hearth answers too late. Paul knows; leave it unless he sees it.
