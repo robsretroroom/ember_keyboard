@@ -17,6 +17,8 @@ For the next test version, no extra version for these (Paul, 1 January). Build o
   - The keys "More" and "?123" stay. R1 still goes to the letters. Nothing changes on the number pad, in the emoji and in the edit tools.
   - The settings' text about the keys names L1 too: "Symbols with R1, more of them with L1".
   - Tests: there and back from every key, twice quickly, held down (it turns once), and after Caps lock on the letters. Pictures of both pages with the new hint, in every shape, and with large letters.
+- **No text in the settings is cut** (Paul, 1 January). Where no text stands beside the rows, "Keys" shows all its lines, as "Private by design" does; today it ends after two, so on a phone held upright the end is probably cut (read from the code, not drawn).
+  - A test checks every row of every settings page, in every shape and with large letters. If it finds other cut texts, show them to Paul.
 
 Besides:
 
