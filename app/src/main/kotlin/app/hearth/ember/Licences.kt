@@ -153,7 +153,7 @@ fun AboutEmber(a: SettingsActivity) {
             Modifier.align(Alignment.Center).padding(top = FireSpec.EDGE, bottom = (if (LocalHintsShown.current) FireSpec.BAR else 0.dp) + FireSpec.EDGE),
             scroll = scroll,
         ) {
-            FireButton("Close", fp, true, Modifier.semantics(mergeDescendants = true) { }, style = FireButtonStyle.Quiet, animate = LocalAnim.current, height = 42.dp, onTap = { a.tapSound(FireSound.Back); a.about = false })
+            FireButton("Close", fp, true, Modifier.semantics(mergeDescendants = true) { }, style = FireButtonStyle.Quiet, animate = LocalAnim.current, onTap = { a.tapSound(FireSound.Back); a.about = false })
         }
     }
 }

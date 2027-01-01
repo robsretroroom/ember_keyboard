@@ -107,7 +107,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val rowsBefore = kb.clipRows
         kb.clips = if (!prefs.clipHistory) null else copied.map { (text, at) ->
             val min = ((now - at) / 60_000).toInt()
-            text.replace('\n', ' ').trim().take(40) + "  \u00B7  " + if (min < 1) "now" else "$min min"
+            text.replace('\n', ' ').trim().let { if (it.length > 40) it.take(40).trim() + "\u2026" else it } + "  \u00B7  " + if (min < 1) "now" else "$min min"
         }
         // on a narrow screen the entries' row above the tools comes or goes: the focus stays on its key
         if (kb.layer == Layer.EDIT) kb.row = (kb.row + kb.clipRows - rowsBefore).coerceAtLeast(0)
@@ -225,6 +225,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         super.onStartInputView(info, restarting)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         kb.look = resolveLook(prefs)
+        kb.animate = app.hearth.ember.firelight.ember.emberAnimate(this)
         if (prefs.matchHearth || prefs.hearthLayout) HearthTheme.show(this, this, prefs)
         kb.triggersCursor = prefs.triggersCursor
         kb.keySize = prefs.keySize
@@ -456,7 +457,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.Y -> perform(if (edit) Act.SelectToggle else Act.Space)
             Pad.BACK -> if (edit) perform(Act.Letters) else requestHideSelf(0)
             Pad.L1 -> if (!edit && !emoji) perform(Act.Shift)
-            Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS || emoji) Act.Letters else Act.Symbols)
+            Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS || kb.layer == Layer.MORE || emoji) Act.Letters else Act.Symbols)
             // in the emoji L2 and R2 switch groups
             Pad.L2 -> if (emoji) kb.emojiTab(kb.emojiGroup - 1) else if (prefs.triggersCursor) perform(Act.CursorLeft)
             Pad.R2 -> if (emoji) kb.emojiTab(kb.emojiGroup + 1) else if (prefs.triggersCursor) perform(Act.CursorRight)
@@ -644,7 +645,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 }
                 lastShiftAt = now
             }
-            Act.Symbols -> { kb.layer = Layer.SYMBOLS; kb.accents = null; kb.clampFocus() }
+            Act.Symbols -> if (kb.layer == Layer.MORE) kb.turnPage(Layer.SYMBOLS) else { kb.layer = Layer.SYMBOLS; kb.accents = null; kb.clampFocus() }
+            Act.MoreSymbols -> kb.turnPage(Layer.MORE)
             Act.Emoji -> openEmoji()
             is Act.Clip -> pasteClip(a.index)
             Act.Letters -> { kb.layer = Layer.LETTERS; kb.selecting = false; kb.clampFocus() }

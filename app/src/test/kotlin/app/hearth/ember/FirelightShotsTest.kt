@@ -175,7 +175,7 @@ class FirelightShotsTest {
      * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "about", "licences".
      * [press]: buttons pressed once it is open.
      */
-    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), touch: Boolean = false, state: android.os.Bundle.() -> Unit = {}) {
+    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), touch: Boolean = false, then: (app.hearth.ember.SettingsActivity) -> Unit = {}, state: android.os.Bundle.() -> Unit = {}) {
         // not called "app": that name would hide the package app.hearth.ember
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
@@ -200,6 +200,9 @@ class FirelightShotsTest {
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             runCatching { rule.waitForIdle() }
         }
+        then(a)
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        looper.idleFor(java.time.Duration.ofMillis(300))
         a.window.decorView.captureRoboImage("build/screens/$name.png")
     }
 
@@ -784,4 +787,155 @@ class FirelightShotsTest {
     @Test fun popupNumbersHandheld() = popup("popup_numbers_handheld", "2") { layer = app.hearth.ember.Layer.NUMBERS }
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun popupLightHandheld() = popup("popup_light_handheld", "g") { look = app.hearth.ember.Look(app.hearth.ember.palette(app.hearth.ember.ThemeMode.LIGHT, 0), confirmRight = false, lettersSwapped = false) }
+
+    // ---- 0.3.0-rc22: kit 43. What this version changes, on every shape: 16:9, 4:3, square, a phone upright and sideways, also with large letters
+
+    /** The real keyboard at [large] letters, with the bar and the sizes it has on a screen this wide. */
+    private fun keysOn(name: String, narrow: Boolean, touch: Boolean = false, large: Boolean = false, state: app.hearth.ember.Kb.() -> Unit) {
+        val kb = app.hearth.ember.Kb().apply { this.narrow = narrow; this.touch = touch; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null); state() }
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, if (large) 1.3f else 1f)) {
+                FireBackdrop(firePal(FireMode.Dark)) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { app.hearth.ember.KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) } }
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screens/$name.png")
+    }
+    private val lettersOn: app.hearth.ember.Kb.() -> Unit = { row = 1; col = 3 }
+    private val symbolsOn: app.hearth.ember.Kb.() -> Unit = { layer = app.hearth.ember.Layer.SYMBOLS; row = 4; col = 4 }
+    private val moreOn: app.hearth.ember.Kb.() -> Unit = { turnPage(app.hearth.ember.Layer.MORE) }
+    private val editOn: app.hearth.ember.Kb.() -> Unit = { layer = app.hearth.ember.Layer.EDIT; row = 1; col = 1 }
+    private val clipsOn: app.hearth.ember.Kb.() -> Unit = { layer = app.hearth.ember.Layer.EDIT; clips = phoneClips; row = 1; col = 8 }
+
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22LettersHandheld() = keysOn("rc22_letters_handheld", false, state = lettersOn)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22SymbolsHandheld() = keysOn("rc22_symbols_handheld", false, state = symbolsOn)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22MoreHandheld() = keysOn("rc22_more_handheld", false, state = moreOn)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22EditHandheld() = keysOn("rc22_edit_handheld", false, state = editOn)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22ClipboardHandheld() = keysOn("rc22_clipboard_handheld", false, state = clipsOn)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22ClipboardHandheldLarge() = keysOn("rc22_clipboard_handheld_large", false, large = true, state = clipsOn)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22LettersHandheldLarge() = keysOn("rc22_letters_handheld_large", false, large = true, state = lettersOn)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22NumbersHandheld() = keysOn("rc22_numbers_handheld", false) { layer = app.hearth.ember.Layer.NUMBERS; row = 1; col = 1 }
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22Letters43() = keysOn("rc22_letters_43", false, state = lettersOn)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22More43() = keysOn("rc22_more_43", false, state = moreOn)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22Clipboard43() = keysOn("rc22_clipboard_43", false, state = clipsOn)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc22LettersSquare() = keysOn("rc22_letters_square", true, state = lettersOn)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc22MoreSquare() = keysOn("rc22_more_square", true, state = moreOn)
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22SymbolsPhone() = keysOn("rc22_symbols_phone", true, touch = true) { symbolsOn(); row = -1 }
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22MorePhone() = keysOn("rc22_more_phone", true, touch = true) { moreOn(); row = -1 }
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22MorePhoneLarge() = keysOn("rc22_more_phone_large_controller", true, large = true, state = moreOn)
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22LettersPhoneLarge() = keysOn("rc22_letters_phone_large_controller", true, large = true, state = lettersOn)
+    // the order's own picture: the edit tools of the real keyboard at 1.3 on 360 wide
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22EditPhoneLarge() = keysOn("rc22_edit_phone_large", true, touch = true, large = true) { editOn(); row = -1 }
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22EditPhoneLargeController() = keysOn("rc22_edit_phone_large_controller", true, large = true, state = editOn)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc22MoreSideways() = keysOn("rc22_more_sideways", false, touch = true) { moreOn(); row = -1 }
+
+    // Hearth's box on the first step
+    private fun hearthStep(name: String) = withController(name, app.hearth.ember.SetupStep.HEARTH)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22Hearth43() = hearthStep("rc22_setup_hearth_43")
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22Hearth43Large() = big { hearthStep("rc22_setup_hearth_43_large") }
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc22HearthSquare() = hearthStep("rc22_setup_hearth_square")
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc22HearthSquareLarge() = big { hearthStep("rc22_setup_hearth_square_large") }
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc22HearthSideways() = hearthStep("rc22_setup_hearth_sideways")
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun rc22HearthSmall() = hearthStep("rc22_setup_hearth_small")
+
+    // the question for the confirm button: nothing has the focus
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22Confirm43() = withController("rc22_setup_confirm_43", app.hearth.ember.SetupStep.CONFIRM)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc22ConfirmSquare() = withController("rc22_setup_confirm_square", app.hearth.ember.SetupStep.CONFIRM)
+    private fun fromSettings(name: String, step: app.hearth.ember.SetupStep, press: List<android.view.KeyEvent> = emptyList()) =
+        realEmber(name, prefs = { it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }, press = press) { putInt("step", step.ordinal); putBoolean("fromSettings", true) }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22ConfirmFromSettings() = fromSettings("rc22_confirm_from_settings_handheld", app.hearth.ember.SetupStep.CONFIRM)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22LetterFromSettings() = fromSettings("rc22_letter_from_settings_handheld", app.hearth.ember.SetupStep.LETTER)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun rc22ConfirmFromSettingsUpright() = fromSettings("rc22_confirm_from_settings_upright", app.hearth.ember.SetupStep.CONFIRM)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22TryFromSettings43() = fromSettings("rc22_try_from_settings_43", app.hearth.ember.SetupStep.TRY)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun rc22TryFromSettingsUpright() = fromSettings("rc22_try_from_settings_upright", app.hearth.ember.SetupStep.TRY)
+
+    // the settings' cards and the row "Letter on the button"
+    private fun homeOn(name: String) = realEmber(name, prefs = { it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }) { putBoolean("settingsAnyway", true) }
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22Home43() = homeOn("rc22_home_43")
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc22HomeSquare() = homeOn("rc22_home_square")
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22HomePhoneLarge() = big { homeOn("rc22_home_phone_large_controller") }
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc22HomeSideways() = homeOn("rc22_home_sideways")
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22LetterRow() = realEmber("rc22_letter_row_handheld", press = downs(2), state = page(4))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22Clipboard() = realEmber("rc22_set_typing_end_handheld", press = downs(7), state = page(0))
+
+    // the messages
+    private fun message(name: String, text: String, hints: Boolean, setup: Boolean) {
+        val mode = if (hints) app.hearth.ember.firelight.FireControllerMode.On else app.hearth.ember.firelight.FireControllerMode.Off
+        realEmber(name, prefs = { it.controllerMode = mode; it.setupDone = !setup }, then = { it.message = app.hearth.ember.SettingsActivity.Message(text, false) }) {
+            if (setup) { putInt("step", app.hearth.ember.SetupStep.TURN_ON.ordinal); putIntArray("trail", intArrayOf(0)) } else page(5)(this)
+        }
+    }
+    private val noRoot = "No root access. Use Android\u2019s list instead."
+    private val noBrowser = "No app opens web pages. Install a browser."
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22MessageHandheld() = message("rc22_message_handheld", noBrowser, hints = true, setup = false)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc22MessageSetupHandheld() = message("rc22_message_setup_handheld", noRoot, hints = true, setup = true)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22Message43() = message("rc22_message_43", noBrowser, hints = true, setup = false)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc22MessageSquare() = message("rc22_message_square", noRoot, hints = true, setup = true)
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22MessagePhone() = message("rc22_message_phone", noBrowser, hints = false, setup = false)
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc22MessagePhoneLarge() = big { message("rc22_message_setup_phone_large", noRoot, hints = false, setup = true) }
+
+    // the tour on the smallest screens: the words without the drawing
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun rc22TourSmallest() = withController("rc22_tour_480_controller", app.hearth.ember.SetupStep.TOUR_TYPE)
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun rc22TourSmallestTouch() = byTouch("rc22_tour_shortcuts_480", app.hearth.ember.SetupStep.TOUR_SHORTCUTS)
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun rc22TourSmallestEdit() = withController("rc22_tour_edit_480_controller", app.hearth.ember.SetupStep.TOUR_EDIT)
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun rc22TourNarrowest() = big { byTouch("rc22_tour_320_large", app.hearth.ember.SetupStep.TOUR_TYPE) }
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun rc22TourNarrowestShortcuts() = big { withController("rc22_tour_shortcuts_320_large_controller", app.hearth.ember.SetupStep.TOUR_SHORTCUTS) }
+
+    // the windows, whose buttons are as high as the kit's now
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc22About43() = realEmber("rc22_about_43") { page(5)(this); putBoolean("about", true) }
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc22ListSquare() = realEmber("rc22_controller_list_square") { page(4)(this); putInt("controllerList", 0) }
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun rc22AboutPhone() = phone("about") { page(5)(this); putBoolean("about", true) }
 }

@@ -42,83 +42,48 @@ import app.hearth.ember.firelight.fireText
 import app.hearth.ember.firelight.fireTitle
 
 /**
- * Ember's setup frame, built from the kit's parts as Hearth's is (FireSetupFrame's layout, sized to a handheld's own
- * screen, where the board's 1280 by 720 measures don't fit): a glass panel at the left with the logo and the steps as
- * embers (lit up to the current one), then "STEP n OF m", the serif title, a sentence, the step, and its buttons. On an
- * upright screen the panel becomes a row of embers above. With [steps] empty (a part opened from the settings) the
- * embers and the step line are left out. The frame only draws: focus, keys and what the buttons do stay Ember's.
+ * The frame of a part of the setup that was opened from the settings: the serif title, a sentence, the step and its buttons under it, as large as a
+ * handheld's own screen has room for. The settings' header stands above it. The frame only draws: focus, keys and what the buttons do stay Ember's.
  */
 @Composable
 fun EmberSetupFrame(
     pal: FirePal,
-    steps: List<String>,
-    step: Int,
     title: String,
     modifier: Modifier = Modifier,
     text: String? = null,
     /** What stands beside the words on a wide screen (the handheld drawing), or above them on an upright one. */
     picture: (@Composable (Modifier) -> Unit)? = null,
-    /** False for a part opened from the settings: no panel at the left (it would hold nothing but the logo). */
-    panel: Boolean = true,
-    /** The buttons beside the title instead of under the step, so they stay in view while the keyboard is open (Try it). */
-    buttonsBeside: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
     buttons: @Composable RowScope.() -> Unit = {},
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val scroll = rememberScrollState()
-        val side = rememberScrollState()
-        val wide = maxWidth >= 600.dp
         val roomy = maxHeight >= 600.dp
-        // Hearth's own size: 236 wide, the logo 124
-        val panelWidth: Dp = minOf(236.dp, maxWidth * 0.3f)
         val words: @Composable ColumnScope.() -> Unit = {
-            if (steps.isNotEmpty()) BasicText("STEP ${step + 1} OF ${steps.size}", style = fireCaps(pal.accent))
-            if (buttonsBeside) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BasicText(title, Modifier.weight(1f), style = fireTitle(FireType.SETUP_TITLE, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                buttons()
-            } else BasicText(title, style = fireTitle(FireType.SETUP_TITLE, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            BasicText(title, style = fireTitle(FireType.SETUP_TITLE, pal.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (text != null) BasicText(text, style = fireText(FireType.BODY, pal.sub, FontWeight.Normal).copy(lineHeight = 22.sp))
         }
-        if (wide) Row(Modifier.fillMaxSize()) {
-            if (panel) Column(
-                Modifier.padding(start = FireSpec.EDGE, top = FireSpec.EDGE, bottom = FireSpec.EDGE).width(panelWidth).fillMaxHeight()
-                    .fireGlass(pal, RoundedCornerShape(24.dp)).fireListFade(side).verticalScroll(side).padding(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                FireMark(FireApp.Ember, pal, 124.dp)
-                if (steps.isNotEmpty()) StepList(steps, step, pal)
-            }
-            Column(
-                Modifier.weight(1f).fillMaxHeight().fireListFade(scroll).verticalScroll(scroll)
-                    .padding(start = if (!panel) 28.dp else if (roomy) 56.dp else 32.dp, end = if (roomy) 56.dp else 28.dp, top = if (!panel) 12.dp else if (roomy) 56.dp else 22.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (picture != null) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    picture(Modifier.weight(0.5f))
-                    Column(Modifier.weight(0.5f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        words()
-                        content()
-                        Buttons(buttons)
-                    }
-                } else {
+        if (maxWidth >= 600.dp) Column(
+            Modifier.fillMaxSize().fireListFade(scroll).verticalScroll(scroll).padding(start = 28.dp, end = if (roomy) 56.dp else 28.dp, top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (picture != null) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                picture(Modifier.weight(0.5f))
+                Column(Modifier.weight(0.5f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     words()
-                    Column(Modifier.widthIn(max = 640.dp).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-                    if (!buttonsBeside) Buttons(buttons)
+                    content()
+                    Buttons(buttons)
                 }
+            } else {
+                words()
+                Column(Modifier.widthIn(max = 640.dp).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+                Buttons(buttons)
             }
         } else Column(Modifier.fillMaxSize().fireListFade(scroll).verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (panel) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FireMark(FireApp.Ember, pal, 40.dp, label = null)
-                if (steps.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    steps.indices.forEach { i -> FireEmberDot(i <= step, pal, size = if (i == step) 10.dp else 8.dp, strong = i == step) }
-                }
-            }
             picture?.invoke(Modifier.fillMaxWidth())
             words()
             content()
-            if (!buttonsBeside) Buttons(buttons)
+            Buttons(buttons)
         }
     }
 }
