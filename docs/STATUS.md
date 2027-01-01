@@ -8,6 +8,10 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 Build only on Paul's "start":
 
+- **The stick moves on by itself** (Paul, 1 January, in "Try it" from the settings; both causes are older than rc23 and shown in a trial test):
+  - The release gets lost. Android makes D-pad presses from the stick for an app that didn't take it, for example while the keyboard opens. The release it makes has another `downTime` than the press, so `onKeyUp` doesn't know it, and `repeatMove` runs on for good; letting go of the stick doesn't stop it either, because `stickHeld` is false. To do: a released direction and a stick at rest always end the hold.
+  - On the diagonal the stick's own wobble changes the direction all the time, and each change moves at once: 60 moves in half a second. To do: keep the direction until the other axis is clearly stronger.
+- **Small key size: the signs are too low on the keys with a button** (Paul, 1 January). Suggested, waiting for his yes: on keys lower than 46 a smaller badge (14 high, letters 10, air 4, 3 from the edges, 2 to the sign), and the sign's middle 25.5 from the top.
 - A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. It comes with the next kit, which makes it easier for every app: wait for that kit.
 
 Besides:
