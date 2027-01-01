@@ -12,7 +12,7 @@ Build only on Paul's "start":
 
 Besides:
 
-- rc22 is checked by the guide chat. It goes through all points of `docs/GUIDE-CHECK.md` once more when all seven apps are out; the file stays until then.
+- The guide chat has checked every version up to rc24, with nothing to correct. `docs/GUIDE-CHECK.md` stays until its big check of all seven apps is done.
 - Left as they are in rc22, by Paul's order: B11, B14, B17, B22, B28, B33 and B37 of that file.
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
@@ -85,7 +85,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 ## Later
 
 - **The full 0.3.0,** on Paul's word, best after a few days with the test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
-- Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; nothing to do here.
+- Google's check of developers from 2027 on concerns all seven apps. Paul decides about it before the full versions; nothing to do here.
 - The `kit-…-test` branches: the guide chat decides when they go.
 
 ## Learned while building and testing
