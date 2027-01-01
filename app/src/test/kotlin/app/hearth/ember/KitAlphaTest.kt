@@ -1,0 +1,174 @@
+package app.hearth.ember
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.unit.*
+import app.hearth.ember.firelight.*
+import app.hearth.ember.firelight.ember.*
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val WIDE = "w833dp-h469dp-land-hdpi"
+private const val CLASSIC = "w622dp-h467dp-land-hdpi"
+private const val SQUARE = "w480dp-h480dp-land-hdpi"
+private const val SIDE = "w740dp-h360dp-land-hdpi"
+private const val UP = "w411dp-h830dp-port-hdpi"
+private const val TINY = "w480dp-h320dp-land-hdpi"
+
+private val AMBER = Color(0xFFFFB454)
+private val ACCENTS = listOf("Amber" to 0xFFFFB454, "Mint" to 0xFF7CE0C3, "Blue" to 0xFF6AA9FF, "Violet" to 0xFFA58BFF, "Pink" to 0xFFFF7EB6, "Red" to 0xFFFF6B6B, "Orange" to 0xFFFFA24D, "Yellow" to 0xFFF2D14B, "Lime" to 0xFFA6E05A, "Cyan" to 0xFF4DD6E8, "Grey" to 0xFFC8CDD6, "Flare" to 0xFFFF7A1F).map { it.first to Color(it.second) }
+
+/** Only on the test branch: the new parts of kit alpha. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = WIDE, application = android.app.Application::class)
+class KitAlphaTest {
+    @get:Rule(order = 0)
+    val register = object : org.junit.rules.TestWatcher() {
+        override fun starting(description: org.junit.runner.Description) {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java))
+        }
+    }
+    @get:Rule(order = 1) val rule = createComposeRule()
+
+    private fun pal(mode: FireMode, accent: Color = AMBER) = firePal(mode, fireAccent(mode, accent))
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/screens/alpha_$name.png")
+    private fun box(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    private fun text(s: String): TextLayoutResult { val l = mutableListOf<TextLayoutResult>(); rule.onNodeWithText(s, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(l); return l[0] }
+
+    // ---- the accent
+
+    @Test fun accentOnLight() {
+        val hex = { c: Color -> "#%08X".format(c.toArgb()) }
+        ACCENTS.forEach { (n, c) ->
+            val own = fireAccent(FireMode.Light, c)
+            println("ALPHA-ACCENT $n ${hex(c)} ${hex(own)} text ${hex(firePal(FireMode.Light, own).accentText)}")
+            listOf(FireMode.Dark, FireMode.Amoled).forEach { m -> assertEquals(c, fireAccent(m, c)); assertEquals("$n stays on $m", firePal(m, c).accent, firePal(m, c).accentText) }
+            val p = firePal(FireMode.Light, own)
+            fun con(a: Color, b: Color): Float { val x = a.luminance() + 0.05f; val y = b.luminance() + 0.05f; return maxOf(x, y) / minOf(x, y) }
+            assertTrue("$n can be read: ${con(p.accentText, p.bg)}", con(p.accentText, p.bg) >= 4.5f)
+            // the palette itself never darkens: a colour that Hearth sent stays as it is
+            if (n != "Flare") assertEquals(own, p.accent)
+        }
+        assertEquals(FireFlareLight, fireAccent(FireMode.Light, FireFlare))
+        // sent by Hearth with 8 bits, it is still Flare
+        assertEquals(FireFlareLight, firePal(FireMode.Light, Color(fireAccent(FireMode.Light, FireFlare).toArgb())).accent)
+    }
+    @Test fun caps() { rule.setContent { EmberFireType { Column(Modifier.background(pal(FireMode.Light).bg).padding(20.dp), Arrangement.spacedBy(10.dp)) {
+        ACCENTS.chunked(3).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { r.forEach { (n, c) -> val p = pal(FireMode.Light, c); Column(Modifier.width(250.dp).background(p.bg).padding(10.dp), Arrangement.spacedBy(4.dp)) {
+            BasicText("STEP 1 OF 4 $n".uppercase(), style = fireCaps(p.accentText)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(60.dp, 20.dp).background(p.accent)); FireEmberDot(true, p) } } } } } } } }; shot("caps") }
+
+    // ---- Starting
+
+    private fun starting(name: String, title: String) { rule.setContent { EmberFireType { FireStarting(FireApp.Cauldron, title, pal(FireMode.Light), loading = true, animate = false) } }; shot("starting_$name")
+        val l = text(title); val n = rule.onNodeWithText(title, useUnmergedTree = true).getUnclippedBoundsInRoot(); val r = rule.onRoot().getUnclippedBoundsInRoot()
+        assertEquals("in the middle", (r.right - r.left).value / 2, (n.left.value + n.right.value) / 2, 1f); assertTrue("clear of the edges", n.left >= 24.dp && n.right <= r.right - 24.dp)
+        if (l.lineCount > 1) for (i in 0 until l.lineCount) assertEquals("line $i is centred", (r.right - r.left).value / 2, n.left.value + with(rule.density) { ((l.getLineLeft(i) + l.getLineRight(i)) / 2).toDp().value }, 1.5f) }
+    private val long = "Dustline Rally: Championship Edition and the Long Road Home to the Sea"
+    @Test fun startingShort() = starting("short", "Super Metroid")
+    @Test fun startingLong() = starting("long", long)
+    @Test @Config(qualifiers = UP) fun startingUp() = starting("up", long)
+    @Test @Config(qualifiers = SQUARE) fun startingWord() = starting("word", "Unbreakablewordwithoutanyspacesatallinit")
+
+    // ---- the menus
+
+    /** A page of an app, with covers and words, so the glass has something behind it. */
+    @Composable private fun Page(p: FirePal) = FireBackdrop(p) { Column(Modifier.fillMaxSize()) {
+        FireHeader(side = 28.dp, right = { FireStatus("16:48", 82, p) }) { FireScreenTitle("Library", p, animate = false) }
+        Column(Modifier.weight(1f).padding(horizontal = 28.dp), Arrangement.spacedBy(16.dp)) {
+            listOf(0xFFD1568C, 0xFF3F7F8C, 0xFFC98A3C, 0xFFF4F0E8, 0xFF101010, 0xFF6E9A5B, 0xFF3344CC, 0xFFEE3322, 0xFF7744AA, 0xFF22AA66, 0xFFFFDD33, 0xFF553311).chunked(6).forEach { r ->
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) { r.forEachIndexed { i, c -> Column(Modifier.weight(1f).fillMaxHeight().background(Color(c), RoundedCornerShape(12.dp)).padding(10.dp), Arrangement.Bottom) { BasicText("Game $i", style = fireTitle(18.sp, Color.White)) } } } }
+        }
+        FireBottomBar(p, listOf(FireHint("A", "Open"), FireHint("X", "Options"), FireHint("Start", "Menu")), side = 28.dp)
+    } }
+    private val rows = listOf(Triple("Play", FireIcons.play, ""), Triple("Favorite", FireIcons.star, "Off"), Triple("How it plays", FireIcons.chip, "Snes9x"), Triple("Artwork and details", FireIcons.image, ""), Triple("Hide", FireIcons.close, ""))
+    @Composable private fun ColumnScope.Rows(p: FirePal) = FireMenuRows(rows.size) { i -> val (l, icon, v) = rows[i]; FireRow(l, p, i == 0, icon = icon, animate = false, trailing = if (v.isEmpty()) null else ({ BasicText(v, style = fireText(FireType.HINT, if (i == 0) p.onFocusSub else p.sub)) })) }
+    /** The page alone, as the still: drawn by the view that holds the menu, before the menu is there. */
+    private fun menus(name: String, mode: FireMode, accent: Color = AMBER, over: Boolean = false, still: Boolean = true) {
+        val p = pal(mode, accent); var open by mutableStateOf(false)
+        var view: android.view.View? = null
+        rule.setContent { EmberFireType { view = androidx.compose.ui.platform.LocalView.current; CompositionLocalProvider(LocalFireBand provides false) { Box(Modifier.fillMaxSize()) { Page(p); if (open) {
+            FireMenuScrim(p, null, null)
+            FireMenuPanel("Menu", p, Modifier.align(Alignment.BottomEnd).padding(bottom = 56.dp).testTag("panel"), overContent = over, animate = false) { Rows(p) }
+            BoxWithConstraints(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 68.dp, bottom = 68.dp)) {
+                FirePopupMenu(p, Modifier.offset(16.dp, 0.dp).testTag("popup"), overContent = over, animate = false) { BasicText("Super Metroid", Modifier.padding(start = 16.dp, top = 8.dp), style = fireTitle(FireType.MENU_TITLE, p.text)); BasicText("SNES · Played today", Modifier.padding(start = 16.dp, bottom = 8.dp), style = fireText(FireType.SMALL, p.sub)); Rows(p) }
+            }
+        } } } } }
+        rule.waitForIdle(); val v = view!!.rootView
+        FireStill.test = if (still) rule.runOnIdle { FireTestStill(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) }) } else null
+        try { open = true; rule.waitForIdle(); shot("menus_$name"); if (!still) { repeat(30) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(30) }; rule.waitForIdle(); shot("menus_real") } } finally { FireStill.test = null }
+    }
+    @Test fun menusLight() = menus("light", FireMode.Light)
+    @Test fun menusLightBlue() = menus("light_blue", FireMode.Light, Color(0xFF6AA9FF))
+    @Test fun menusDark() = menus("dark", FireMode.Dark)
+    @Test fun menusAmoled() = menus("amoled", FireMode.Amoled)
+    @Test fun menusFlareLight() = menus("flare_light", FireMode.Light, FireFlare)
+    @Test fun menusFlareDark() = menus("flare_dark", FireMode.Dark, FireFlare)
+    @Test fun menusOver() = menus("over_game", FireMode.Light, over = true)
+    /** The way the apps really take the still. */
+    @Test fun menusReal() = menus("real_first", FireMode.Light, still = false)
+
+    @Test fun popupPlace() {
+        val room = Rect(12f, 68f, 818f, 399f); val menu = Size(300f, 280f)
+        assertEquals("at its right", Offset(168f, 100f), firePopupPlace(Rect(40f, 100f, 148f, 240f), menu, room, 20f))
+        assertEquals("at its left", Offset(380f, 100f), firePopupPlace(Rect(700f, 100f, 808f, 240f), menu, room, 20f))
+        assertEquals("not below the room", 119f, firePopupPlace(Rect(40f, 300f, 148f, 390f), menu, room, 20f).y, 0.1f)
+        assertEquals("no room at either side: the middle", Offset(50f, 68f + 65.5f), firePopupPlace(Rect(20f, 100f, 380f, 240f), menu, Rect(12f, 68f, 388f, 479f), 20f))
+        assertEquals("nothing to stand beside", Offset(265f, 93.5f), firePopupPlace(null, menu, room, 20f))
+        assertEquals("higher than the room: its top shows", 68f, firePopupPlace(null, Size(300f, 900f), room, 20f).y, 0.1f)
+    }
+
+    // ---- the preview of the theme
+
+    private fun look(name: String, app: FireApp, theme: FireTheme, mode: FireMode = FireMode.Dark, accent: Color = AMBER) { val p = pal(mode, accent)
+        rule.setContent { EmberFireType { CompositionLocalProvider(LocalFireBand provides false) { FireBackdrop(p) { FireSettingsPage(app, app.name, "Look and sound", fireSettingsTabs(emptyList()), 1, p, animate = false, about = { FireThemePanel(app, theme, accent, p, Modifier.testTag("panel")) }) {
+            FireSettingGroup("Theme", p); FireTheme.entries.forEach { t -> FireSettingRow(t.word, p, t == theme, sub = t.sub, ember = t == FireTheme.Dark, animate = false) }
+            FireSettingGroup("Sound and feel", p); FireSettingRow(FireSettingWords.SOUNDS, p, false, sub = FireSettingWords.SOUNDS_SUB); FireSettingRow(FireSettingWords.ANIMATIONS, p, false, sub = FireSettingWords.ANIMATIONS_SUB) } } } } }
+        shot("look_$name"); val t = text(theme.about); assertFalse("the sentence is whole", t.hasVisualOverflow)
+        val s = rule.onNodeWithText(theme.about, useUnmergedTree = true); val u = s.getUnclippedBoundsInRoot(); assertTrue("inside the panel", u.bottom <= box("panel").bottom - 16.dp); assertEquals("nothing of it is cut", (u.bottom - u.top).value, s.fetchSemanticsNode().boundsInRoot.height / rule.density.density, 1f) }
+    @Test fun lookLight() = look("hearth_light", FireApp.Hearth, FireTheme.Light)
+    @Test fun lookSystem() = look("cauldron_system", FireApp.Cauldron, FireTheme.System, FireMode.Light)
+    @Test @Config(qualifiers = SIDE) fun lookLow() = look("low", FireApp.Woodpile, FireTheme.Amoled)
+    @Test @Config(qualifiers = SIDE, fontScale = 1.3f) fun lookLowLarge() = look("low_large", FireApp.Roost, FireTheme.Dark)
+    @Test @Config(fontScale = 1.3f) fun lookLarge() = look("large", FireApp.Skewer, FireTheme.Light)
+    @Test @Config(qualifiers = "w840dp-h890dp-port-hdpi") fun pictures() = all("pictures", AMBER)
+    @Test @Config(qualifiers = "w840dp-h890dp-port-hdpi") fun picturesBlue() = all("pictures_blue", Color(0xFF6AA9FF))
+    @Test @Config(qualifiers = "w840dp-h890dp-port-hdpi") fun picturesFlare() = all("pictures_flare", FireFlare)
+    private fun all(name: String, a: Color) { rule.setContent { EmberFireType { val p = pal(FireMode.Dark, a); Column(Modifier.fillMaxSize().background(p.bg).padding(14.dp), Arrangement.spacedBy(12.dp)) { FireApp.entries.forEach { app -> Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) { FireTheme.entries.forEach { Box(Modifier.weight(1f)) { FireThemePicture(app, it, a, p) } } } } } } }; shot(name) }
+
+    // ---- small things
+
+    @Test fun lockedTap() { var said = 0; var did = 0; rule.setContent { EmberFireType { val p = pal(FireMode.Dark); Column { FireSettingRow("Locked", p, false, Modifier.testTag("a"), sub = "Set in Hearth", locked = true, onTap = { did++ }, onLockedTap = { said++ }); FireSettingRow("Quiet", p, false, Modifier.testTag("b"), locked = true, onTap = { did++ }); FireSettingRow("Free", p, false, Modifier.testTag("c"), onTap = { did++ }, onLockedTap = { said++ }) } } }
+        rule.onNodeWithTag("a").performTouchInput { click() }; rule.onNodeWithTag("b").performTouchInput { click() }; assertEquals(1, said); assertEquals(0, did); rule.onNodeWithTag("c").performTouchInput { click() }; assertEquals(1, said); assertEquals(1, did) }
+    @Test fun tabsStayWhole() { val tabs = listOf("Favorites", "Recent", "SNES", "Game Boy Advance", "PlayStation", "Nintendo 64", "PSP").map { FireScrollTab(it, it, 12) }; var wide by mutableStateOf(520.dp); var on by mutableStateOf("PlayStation"); val st = androidx.compose.foundation.lazy.LazyListState()
+        rule.setContent { EmberFireType { val p = pal(FireMode.Dark); Box(Modifier.background(p.bg).fillMaxSize().padding(20.dp)) { Box(Modifier.width(wide)) { FireScrollTabs(tabs, on, p, Modifier.testTag("row"), maxWidth = null, animate = false, state = st, item = { _, t, o -> FireScrollTabLabel(t, o, false, p, false, Modifier.testTag(t.id)) }) } } } }
+        for (w in listOf(520.dp, 400.dp, 330.dp, 290.dp, 480.dp)) for (t in listOf("PlayStation", "SNES", "PSP", "Favorites")) { on = t; rule.waitForIdle(); wide = w; rule.waitForIdle(); wide = w - 60.dp; rule.waitForIdle()
+            val u = box(t); val c = rule.onNodeWithTag(t, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot; println("ALPHA-TAB $t $w ${st.layoutInfo.viewportStartOffset} ${st.layoutInfo.viewportEndOffset} ${st.layoutInfo.visibleItemsInfo.map { it.key to (it.offset to it.size) }}"); assertEquals("$t whole at $w", (u.right - u.left).value, c.width / rule.density.density, 1f) }
+        on = "Nintendo 64"; wide = 330.dp; rule.waitForIdle(); shot("tabs") }
+    @Test fun tiles() { rule.setContent { EmberFireType { val p = pal(FireMode.Light); Row(Modifier.background(p.bg).padding(20.dp), Arrangement.spacedBy(24.dp)) { FireTile("PlayStation", "36 games", p, false, Modifier.size(140.dp, 110.dp), ember = true, animate = false); FireTile("PlayStation", "36 games", p, true, Modifier.size(140.dp, 110.dp), ember = true, animate = false, nameSize = 18.sp); FireContinueTile("Continue · SNES", "Super Metroid", "2 h ago", p, false, Modifier.size(260.dp, 130.dp), animate = false); Box(Modifier.size(60.dp)) { FireIcon(FireIcons.wildfire, p.text, size = 48.dp) } } } }; shot("tiles") }
+}
