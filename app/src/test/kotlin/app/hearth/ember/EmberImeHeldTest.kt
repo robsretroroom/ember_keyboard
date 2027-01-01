@@ -23,6 +23,8 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class EmberImeHeldTest {
+    @get:org.junit.Rule(order = -1) val quick = QuickClock()
+
     private lateinit var ime: EmberIme
     private lateinit var kb: Kb
 
@@ -324,5 +326,53 @@ class EmberImeHeldTest {
         stick(0.3f, 0.9f)
         assertEquals("a clear turn moves down at once", row + 1, kb.row)
         stick(0f)
+    }
+
+    /**
+     * Android switches between light and dark while someone types: the keyboard follows at once, and its layer, focus, Shift, selecting and the accents
+     * stay, also when Android opens it again in the same field. Another field starts afresh.
+     */
+    @Test fun androidSwitchesBetweenLightAndDark() {
+        val prefs = Prefs(ime)
+        val field = android.view.inputmethod.EditorInfo().apply { packageName = "app.one"; fieldId = 7; inputType = android.text.InputType.TYPE_CLASS_TEXT }
+        fun config(night: Boolean) = android.content.res.Configuration(ime.resources.configuration).apply {
+            uiMode = uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv() or if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
+        }
+        fun switch(night: Boolean) {
+            val c = config(night)
+            @Suppress("DEPRECATION") ime.resources.updateConfiguration(c, ime.resources.displayMetrics)
+            ime.onConfigurationChanged(c)
+        }
+        fun state() = listOf(kb.layer, kb.row, kb.col, kb.shift, kb.selecting, kb.accents, kb.accentIndex, kb.touch, kb.narrow)
+        val hearths = palette(ThemeMode.AMOLED, 4)
+        try {
+            switch(true)
+            for (hearth in listOf(false, true)) for (saved in 0..3) for (layer in listOf(Layer.LETTERS, Layer.SYMBOLS, Layer.EDIT)) {
+                prefs.themeIndex = saved; prefs.matchHearth = hearth; prefs.hearthLook = if (hearth) HearthLook(hearths, "amoled", "Pink").save() else ""
+                pass(5000)
+                ime.onStartInputView(field, false)
+                kb.layer = layer; kb.row = 1; kb.col = 2; kb.clampFocus()
+                if (layer == Layer.LETTERS) { kb.shift = ShiftState.LOCK; kb.accents = listOf("ä", "à"); kb.accentIndex = 1 }
+                if (layer == Layer.EDIT) kb.selecting = true
+                val before = state()
+                for (night in listOf(false, true)) {
+                    switch(night)
+                    val at = "theme $saved, $layer, night $night, Hearth $hearth"
+                    assertEquals(at, if (hearth) hearths else palette(ThemeMode.entries[saved].shown(night), prefs.accent), kb.look.pal)
+                    assertEquals(at, before, state())
+                    // as Android 8 to 11 do, and when the app behind starts again
+                    ime.onStartInputView(field, false)
+                    assertEquals("$at, opened again", before, state())
+                }
+                // another field, or the same one later, starts as always
+                switch(false)
+                ime.onStartInputView(android.view.inputmethod.EditorInfo().apply { packageName = "app.one"; fieldId = 8; inputType = field.inputType }, false)
+                assertEquals(Layer.LETTERS, kb.layer); assertEquals(null, kb.accents); assertFalse(kb.selecting)
+                kb.layer = Layer.EDIT
+                switch(true); pass(3000)
+                ime.onStartInputView(field, false)
+                assertEquals(Layer.LETTERS, kb.layer)
+            }
+        } finally { prefs.themeIndex = 1; prefs.matchHearth = false; prefs.hearthLook = "" }
     }
 }

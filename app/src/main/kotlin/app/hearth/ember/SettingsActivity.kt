@@ -101,6 +101,25 @@ class SettingsActivity : ComponentActivity() {
 
     /** The list of "Controller" is open: the row with the focus (3 is Cancel), or -1. It then takes every button, see controllerKey. */
     var controllerList by mutableIntStateOf(-1)
+    /** The setup's list of themes, where they have no room side by side: as [controllerList], 4 is Cancel. */
+    var themeList by mutableIntStateOf(-1)
+
+    /** A list of choices in a window ([ChoiceList]): [at] is the row with the focus, after the last one comes Cancel; [now] is the choice in use. */
+    class Pick(val title: String, val rows: List<Pair<String, String>>, val now: Int, val at: Int, val move: (Int) -> Unit, val close: (Int) -> Unit) { val cancel get() = rows.size }
+    /** The list that is open, or null. It then takes every button, see [pickKey]. */
+    val pick: Pick? get() = when {
+        controllerList >= 0 -> Pick(
+            "Controller", FireControllerMode.entries.map {
+                it.name to when (it) {
+                    FireControllerMode.Auto -> "Button hints while a controller is in use"
+                    FireControllerMode.On -> "Always button hints"
+                    FireControllerMode.Off -> "Touch buttons on a narrow screen"
+                }
+            }, prefs.controllerMode.ordinal, controllerList, { controllerList = it }, ::closeControllerList,
+        )
+        themeList >= 0 -> Pick("Theme", emberThemes.map { it.word to it.sub }, prefs.theme.ordinal, themeList, { themeList = it }, ::closeThemeList)
+        else -> null
+    }
 
     /** The window "About Ember" is open. It then takes every button, see aboutKey. */
     var about by mutableStateOf(false)
@@ -111,7 +130,14 @@ class SettingsActivity : ComponentActivity() {
     var message by mutableStateOf<Message?>(null)
     /** One message; each is a new one, so the same words start their time again. [ok]: an ember for done, a coal for failed, null where it only explains. */
     class Message(val text: String, val ok: Boolean?)
-    private fun say(text: String, ok: Boolean?) { sound(FireSound.Notify); message = Message(text, ok) }
+    /** With an ember or a coal it chimes, in place of the sound of the press; one that only explains a press is silent, the press was heard. */
+    private fun say(text: String, ok: Boolean?) {
+        // never while Ember isn't on the screen
+        if (ok != null && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) sound(FireSound.Notify)
+        message = Message(text, ok)
+    }
+    /** A tap with the finger on a row that Hearth sets. */
+    fun hearthSetsThis() = say("Hearth sets this. See Settings, Hearth", ok = null)
 
     /** The row in the licences, see [showLicence]. */
     var licence by mutableIntStateOf(0)
@@ -133,6 +159,15 @@ class SettingsActivity : ComponentActivity() {
 
     /** 1 while the focused settings row is one A does nothing on (locked by Hearth, or plain information), see LocalDeadRows. */
     val deadRows = mutableIntStateOf(0)
+
+    /**
+     * 1 while the focused thing can end in a message ("Source code", "Use root instead"): A and a tap on it are silent at first, and it makes the one
+     * sound itself: Select when it worked, the chime when it didn't.
+     */
+    val ownSound = mutableIntStateOf(0)
+
+    /** For the tests: every sound that is played. */
+    internal var heard: ((FireSound) -> Unit)? = null
 
     /** 1 while the focused button leads back (Back, Cancel, Close, Skip tour, the header's arrow): A on it plays Back. */
     val backButtons = mutableIntStateOf(0)
@@ -183,6 +218,7 @@ class SettingsActivity : ComponentActivity() {
             licence = savedInstanceState.getInt("licence")
             licenceOpen = savedInstanceState.getBoolean("licenceOpen")
             controllerList = savedInstanceState.getInt("controllerList", -1)
+            themeList = savedInstanceState.getInt("themeList", -1)
             confirmAsked = savedInstanceState.getBoolean("confirmAsked")
             confirmAnswered = savedInstanceState.getBoolean("confirmAnswered")
             again = savedInstanceState.getBoolean("again")
@@ -216,6 +252,7 @@ class SettingsActivity : ComponentActivity() {
         outState.putInt("licence", licence)
         outState.putBoolean("licenceOpen", licenceOpen)
         outState.putInt("controllerList", controllerList)
+        outState.putInt("themeList", themeList)
         outState.putBoolean("confirmAsked", confirmAsked)
         outState.putBoolean("confirmAnswered", confirmAnswered)
         outState.putBoolean("again", again)
@@ -239,7 +276,8 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Android may have switched between light and dark
+        // Android may have switched between light and dark: "Follow system" goes with it at once, and Hearth is asked
+        refresh()
         HearthTheme.refresh(this, prefs)
     }
 
@@ -250,14 +288,14 @@ class SettingsActivity : ComponentActivity() {
     }
 
     fun refresh() {
-        look = resolveLook(prefs)
+        look = resolveLook(prefs, systemDark)
         startScreen()
         tick++
         // no step goes on by itself: once Ember is on and is the keyboard, Turn on shows Next
         wasReady = ready()
     }
 
-    private var startMode: app.hearth.ember.firelight.FireMode? = null
+    private var startMode: Pair<app.hearth.ember.firelight.FireMode, Boolean>? = null
 
     /**
      * Android's start screen for the next start, in the theme Ember shows now (Android keeps the choice; before Android 12
@@ -265,11 +303,13 @@ class SettingsActivity : ComponentActivity() {
      */
     private fun startScreen() {
         val pal = look.pal.fire()
-        if (pal.mode == startMode) return
-        startMode = pal.mode
+        // with "Follow system" Android chooses itself at the next start
+        val follows = prefs.theme == ThemeMode.SYSTEM && !(prefs.matchHearth && HearthLook.load(prefs.hearthLook) != null)
+        if (pal.mode to follows == startMode) return
+        startMode = pal.mode to follows
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.bg.toArgb()))
         if (android.os.Build.VERSION.SDK_INT >= 31) {
-            val theme = when (pal.mode) {
+            val theme = if (follows) R.style.EmberSystem else when (pal.mode) {
                 app.hearth.ember.firelight.FireMode.Dark -> R.style.Ember
                 app.hearth.ember.firelight.FireMode.Amoled -> R.style.EmberAmoled
                 app.hearth.ember.firelight.FireMode.Light -> R.style.EmberLight
@@ -299,6 +339,7 @@ class SettingsActivity : ComponentActivity() {
      */
     fun sound(s: FireSound) {
         if (!prefs.menuSounds) return
+        heard?.invoke(s)
         FireSounds.volume = emberVolume(prefs)
         FireSounds.play(s)
     }
@@ -466,6 +507,10 @@ class SettingsActivity : ComponentActivity() {
 
     /** With root, turn Ember on and make it the keyboard in one go. */
     fun useRoot() {
+        // a device without root says so at once: then only the chime is heard. Where the answer takes longer the press is heard first
+        val view = window.decorView
+        val press = Runnable { sound(FireSound.Select) }
+        view.postDelayed(press, 150)
         Thread {
             val ok = try {
                 val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "ime enable $imeId && ime set $imeId"))
@@ -474,7 +519,7 @@ class SettingsActivity : ComponentActivity() {
                 false
             }
             runOnUiThread {
-                if (!ok) say("No root access. Use Android\u2019s list instead.", ok = false)
+                if (!ok) { view.removeCallbacks(press); say("No root access. Use Android\u2019s list instead.", ok = false) }
                 refresh()
             }
         }.start()
@@ -494,7 +539,7 @@ class SettingsActivity : ComponentActivity() {
         val back = if (right) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
         if (about) return aboutKey(event, confirm, back)
         if (licences) return licencesKey(event, confirm, back)
-        if (controllerList >= 0) return controllerKey(event, confirm, back)
+        pick?.let { return pickKey(it, event, confirm, back) }
         val now = step
         val aOrB = code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B
         val press = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
@@ -521,7 +566,7 @@ class SettingsActivity : ComponentActivity() {
         // the confirm button acts like the centre of the D-pad, which every focused control understands
         if (code == confirm) {
             // silent on a row where it does nothing; a button that leads back sounds like B
-            if (press && deadRows.intValue == 0) sound(if (backButtons.intValue > 0) FireSound.Back else FireSound.Select)
+            if (press && deadRows.intValue == 0 && ownSound.intValue == 0) sound(if (backButtons.intValue > 0) FireSound.Back else FireSound.Select)
             return super.dispatchKeyEvent(
                 KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source),
             )
@@ -574,21 +619,32 @@ class SettingsActivity : ComponentActivity() {
         refresh()
     }
 
+    /** Opens the setup's list of themes, on the one in use. */
+    fun openThemeList() { themeList = prefs.theme.ordinal }
+
+    /** Closes it; [choice] is the row chosen in it, 4 (Cancel) changes nothing. */
+    fun closeThemeList(choice: Int) {
+        if (choice in emberThemes.indices) chooseTheme(choice)
+        themeList = -1
+    }
+
+    /** A theme of Ember's own: Match Hearth goes off with it. */
+    fun chooseTheme(i: Int) { prefs.themeIndex = i; prefs.matchHearth = false; refresh() }
+
     /**
-     * The buttons while the list of "Controller" is open: up and down move in it, confirm chooses, back closes it. As with
+     * The buttons while a list of choices is open ([pick]): up and down move in it, confirm chooses, back closes it. As with
      * the licences the rest do nothing, and closing waits for the release, so no part of the press reaches the settings.
      */
-    private fun controllerKey(event: KeyEvent, confirm: Int, back: Int): Boolean {
+    private fun pickKey(list: Pick, event: KeyEvent, confirm: Int, back: Int): Boolean {
         val up = event.action == KeyEvent.ACTION_UP
-        val cancel = FireControllerMode.entries.size
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!up) {
-                val to = controllerList + if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
-                if (to in 0..cancel) { controllerList = to; sound(FireSound.Move) } else sound(FireSound.Edge)
+                val to = list.at + if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+                if (to in 0..list.cancel) { list.move(to); sound(FireSound.Move) } else sound(FireSound.Edge)
             }
             confirm, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
-                if (up) { sound(if (controllerList == cancel) FireSound.Back else FireSound.Select); closeControllerList(controllerList) }
-            back -> if (up) { sound(FireSound.Back); closeControllerList(cancel) }
+                if (up) { sound(if (list.at == list.cancel) FireSound.Back else FireSound.Select); list.close(list.at) }
+            back -> if (up) { sound(FireSound.Back); list.close(list.cancel) }
             else -> return keptFromBehind(event)
         }
         return true
@@ -667,7 +723,10 @@ class SettingsActivity : ComponentActivity() {
 
     /** Opens Ember's page in the browser; Ember itself has no internet permission. */
     fun openSource() {
-        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://$SOURCE_PAGE"))) } catch (_: Exception) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://$SOURCE_PAGE")))
+            sound(FireSound.Select)
+        } catch (_: Exception) {
             say("No app opens web pages. Install a browser.", ok = false)
         }
     }

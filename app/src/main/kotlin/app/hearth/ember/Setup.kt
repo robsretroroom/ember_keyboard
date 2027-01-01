@@ -326,7 +326,7 @@ private fun TurnOn(a: SettingsActivity) {
         }, {
             OptionCard(pick.first, pick.second, it, FireSetupTask(selected, enabled && !selected), if (enabled && !selected) first else null, canFocus = enabled && !selected) { a.showPicker() }
         })
-        if (!enabled) CardRow(beside, { OptionCard("Use root instead", "Without Android\u2019s list", it, quiet = true) { a.useRoot() } }, null)
+        if (!enabled) CardRow(beside, { OptionCard("Use root instead", "Without Android\u2019s list", it, quiet = true, ownSound = true) { a.useRoot() } }, null)
     }) {
         BackButton(a)
         if (enabled && selected) Pill("Next", primary = true, focusRequester = first) { a.next() }
@@ -381,12 +381,13 @@ private fun cardsBeside(cards: List<Pair<String, String>>): Boolean {
 @Composable
 private fun OptionCard(
     title: String, sub: String, modifier: Modifier = Modifier, task: FireSetupTask? = null, focusRequester: FocusRequester? = null,
-    canFocus: Boolean = true, quiet: Boolean = false, onClick: () -> Unit,
+    canFocus: Boolean = true, quiet: Boolean = false, ownSound: Boolean = false, onClick: () -> Unit,
 ) {
     FocusBox(
         { if (canFocus) onClick() }, modifier.focusProperties { this.canFocus = canFocus }, RoundedCornerShape(FireSpec.CARD_RADIUS),
-        focusRequester = focusRequester, plain = true, tapSound = if (canFocus) FireSound.Select else null,
+        focusRequester = focusRequester, plain = true, tapSound = if (canFocus && !ownSound) FireSound.Select else null,
     ) {
+        if (ownSound) OwnSound()
         FireOptionCard(title, sub, LocalFire.current, LocalItemFocused.current, Modifier.fillMaxSize(), LocalAnim.current, task = task, quiet = quiet)
     }
 }
@@ -425,12 +426,26 @@ private fun MakeItYours(a: SettingsActivity) {
     val first = rememberFirst()
     var focused by remember { mutableIntStateOf(-1) }
     Frame(a, SetupStep.LOOK, "Make it yours", "You find both in Settings too.", full = true, content = {
-        ThemeRow(theme, first) { pr.themeIndex = it; pr.matchHearth = false; a.refresh() }
+        ThemeChoice(a, theme, first)
         BasicText(accentHeading(focused, accent, locked = false).uppercase(), Modifier.padding(start = 7.dp, end = 7.dp, top = 10.dp, bottom = 1.dp), style = fireCaps(fp.sub))
         AccentCircles(accent, locked = false, side = 0.dp, onFocus = { focused = it }) { pr.accent = it; pr.matchHearth = false; a.refresh() }
     }) {
         BackButton(a)
         Pill("Next", primary = true) { a.next() }
+    }
+}
+
+/** The four themes side by side where all of them fit whole; else one row that opens them as a list, as in Wildfire's setup. */
+@Composable
+private fun ThemeChoice(a: SettingsActivity, chosen: Int, first: FocusRequester) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val words = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = fireText(FireType.BUTTON, LocalFire.current.text, FontWeight.SemiBold)
+    // each as wide as when it is the chosen one, so a choice never changes what is there
+    val wide = with(LocalDensity.current) { emberThemes.sumOf { words.measure(it.word, style, maxLines = 1).size.width + 1 }.toDp() } + 32.dp * emberThemes.size + 6.dp
+    if (wide <= maxWidth) ThemeRow(chosen, first) { a.chooseTheme(it) }
+    else {
+        ActionRow("Theme", null, first, value = emberThemes[chosen.coerceIn(emberThemes.indices)].word) { a.openThemeList() }
+        FocusAfter(a.themeList >= 0, first)
     }
 }
 
@@ -440,7 +455,7 @@ private fun ThemeRow(chosen: Int, first: FocusRequester, onChoose: (Int) -> Unit
     val fp = LocalFire.current
     val pill = RoundedCornerShape(50)
     Row(Modifier.fireGlass(fp, pill).padding(3.dp)) {
-        listOf("Light", "Dark", "AMOLED").forEachIndexed { i, name ->
+        emberThemes.map { it.word }.forEachIndexed { i, name ->
             FocusBox({ onChoose(i) }, Modifier.height(40.dp), pill, focusRequester = if (i == chosen) first else null, plain = true) {
                 val on = LocalItemFocused.current
                 Box(
@@ -1035,10 +1050,10 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                     verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
                 ) {
                     if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accent))
+                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accentText))
                         BasicText("Try it yourself", style = fireTitle(FireType.CARD_TITLE_NARROW, fp.text), maxLines = 1)
                     } else {
-                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accent))
+                        if (!a.fromSettings) BasicText("STEP ${index + 1} OF ${steps.size}", style = fireCaps(fp.accentText))
                         // from the settings the header already says "Try it"
                         if (!a.fromSettings) BasicText("Try it yourself", style = fireTitle(FireType.SETUP_TITLE, fp.text), maxLines = 2)
                         BasicText("Type anything. Nothing here is saved.", Modifier.padding(top = 2.dp, bottom = if (roomy) 10.dp else (2f - 2f * squeeze).dp), style = fireText(FireType.SETUP_TEXT, fp.sub, FontWeight.Normal).copy(lineHeight = 24.sp))

@@ -142,7 +142,7 @@ fun EmberTourStrip(title: String, step: Int, count: Int, pal: FirePal, modifier:
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BasicText("${step + 1} OF $count", style = fireCaps(pal.accent))
+                    BasicText("${step + 1} OF $count", style = fireCaps(pal.accentText))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(count) { i -> FireEmberDot(i <= step, pal, size = 6.dp) } }
                 }
                 BasicText(title, style = fireTitle(if (small) FireType.CARD_TITLE_NARROW else FireType.CARD_TITLE, pal.text), maxLines = 2, overflow = TextOverflow.Ellipsis)

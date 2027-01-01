@@ -77,6 +77,9 @@ class Plan(val badges: Map<Pair<Int, Int>, EmberBadge>, val bar: List<Said>)
 /** Keys lower than this (with the 3 around them) have the smaller badges: the usual ones leave their signs no room. */
 val LOW_KEYS = 45.5.dp
 
+/** On keys lower than this (without the 3 around them; only the tour has them, the size "Small" is 38) a badge above the sign would push it onto the edge. */
+private val BESIDE_KEYS = 37.5.dp
+
 /** Measures keys and hints for [Plan]; one for a keyboard. */
 class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** The kit's text, for its font. */ private val style: TextStyle) {
     private fun width(text: String, size: Float, weight: FontWeight, grows: Boolean): Dp = with(dense) {
@@ -110,14 +113,16 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
         if (wide + 7.dp > width || size.edge * 2 + size.height > height) return null
         val middle = wide > width * 0.6f
         val sign = sign(k, width, small, usual) ?: return EmberBadge(text, middle, 0.dp, size)
+        // the tour's low keys: beside the sign, with 4 free at each side of both. The sign never gets smaller for it: without that room there is no badge
+        if (height < BESIDE_KEYS) return if (sign.half * 2 + EmberBadge.BESIDE + wide + 8.dp <= width) EmberBadge(text, middle, 0.dp, size, beside = true) else null
         val under = size.edge + size.height + size.gap
         // the sign's middle at its usual place, lower where it needs more, and its ink never nearer than 3 to the lower edge
         val most = height / 2 - 3.dp - sign.bottom
         val down = minOf(maxOf(size.middle - height / 2, under - height / 2 - sign.top, 0.dp), most)
         if (down >= 0.dp && height / 2 + sign.top + down >= under - 0.1.dp) return EmberBadge(text, middle, down, size)
-        // on a low, wide key the badge stands beside the sign, which keeps a little more air under it, and on the tour's lowest keys its place
+        // on a wide key the badge stands beside the sign, which keeps a little more air under it
         val beside = !middle && width / 2 - sign.half - size.edge - wide >= size.gap
-        return if (beside) EmberBadge(text, middle, if (height < 36.dp) 0.dp else minOf(size.middle - height / 2, most - 2.dp).coerceAtLeast(0.dp), size) else null
+        return if (beside) EmberBadge(text, middle, minOf(size.middle - height / 2, most - 2.dp).coerceAtLeast(0.dp), size) else null
     }
 
     /** Where everything is said on [layer] of a keyboard whose rows are [width] wide, with keys [h] high (and the 3 around them). */

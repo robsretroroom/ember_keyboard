@@ -2,11 +2,21 @@ package app.hearth.ember
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 import app.hearth.ember.firelight.FireControllerMode
 
-enum class ThemeMode { LIGHT, DARK, AMOLED }
+/** The theme is saved by its place here: a new one only ever goes at the end. */
+enum class ThemeMode {
+    LIGHT, DARK, AMOLED, SYSTEM;
+
+    /** What is drawn: "Follow system" is Light or Dark, whichever Android shows ([dark]). */
+    fun shown(dark: Boolean): ThemeMode = if (this != SYSTEM) this else if (dark) DARK else LIGHT
+}
+
+/** Whether Android shows its dark theme now. */
+val Context.systemDark: Boolean get() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
 /** Ember's own settings. The keyboard reads them each time it opens, the settings screen writes them. */
 class Prefs(ctx: Context) {
@@ -145,9 +155,9 @@ data class Look(val pal: Pal, val confirmRight: Boolean, val lettersSwapped: Boo
     }
 }
 
-/** From Ember's settings alone, so it is quick; HearthTheme keeps what Hearth sent there. */
-fun resolveLook(prefs: Prefs): Look {
-    val pal = (if (prefs.matchHearth) HearthLook.load(prefs.hearthLook)?.pal else null) ?: palette(prefs.theme, prefs.accent)
+/** From Ember's settings alone, so it is quick; HearthTheme keeps what Hearth sent there. [dark]: Android shows its dark theme, for "Follow system" ([systemDark]). */
+fun resolveLook(prefs: Prefs, dark: Boolean): Look {
+    val pal = (if (prefs.matchHearth) HearthLook.load(prefs.hearthLook)?.pal else null) ?: palette(prefs.theme.shown(dark), prefs.accent)
     val right = when (if (prefs.hearthLayout) prefs.hearthConfirm else "") {
         "bottom" -> false
         "right" -> true

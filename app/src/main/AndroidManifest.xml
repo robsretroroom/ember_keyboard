@@ -20,9 +20,11 @@
         android:supportsRtl="true"
         android:theme="@style/Ember">
 
+        <!-- not among the recent apps: "Clear all" there stops an app, and Android then chooses another keyboard for good -->
         <activity
             android:name=".SettingsActivity"
             android:exported="true"
+            android:excludeFromRecents="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density">
             <intent-filter>

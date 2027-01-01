@@ -34,6 +34,8 @@ import app.hearth.ember.firelight.ember.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
 class FirelightShotsTest {
+    @get:org.junit.Rule(order = -1) val quick = QuickClock()
+
     @get:Rule(order = 0)
     val register =
         object : org.junit.rules.TestWatcher() {
@@ -177,7 +179,7 @@ class FirelightShotsTest {
      * screen: "step" (a SetupStep's ordinal, -1 for the settings), "tab", "detail", "settingsAnyway", "about", "licences".
      * [press]: buttons pressed once it is open.
      */
-    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), touch: Boolean = false, then: (app.hearth.ember.SettingsActivity) -> Unit = {}, state: android.os.Bundle.() -> Unit = {}) {
+    private fun realEmber(name: String, prefs: (app.hearth.ember.Prefs) -> Unit = {}, press: List<android.view.KeyEvent> = emptyList(), touch: Boolean = false, then: (app.hearth.ember.SettingsActivity) -> Unit = {}, draw: (android.view.View) -> Unit = { it.captureRoboImage("build/screens/$name.png") }, state: android.os.Bundle.() -> Unit = {}) {
         // not called "app": that name would hide the package app.hearth.ember
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
         app.hearth.ember.Prefs(ctx).apply { setupDone = true; prefs(this) }
@@ -186,8 +188,9 @@ class FirelightShotsTest {
         val saved = android.os.Bundle().apply { putInt("step", -1); state() }
         // drawn as with a controller (not in touch mode), so the focused item shows: Compose's clickables take focus only then
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(touch)
-        val a = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java)
-            .create(saved).start().postCreate(saved).resume().visible().get()
+        val open = org.robolectric.Robolectric.buildActivity(app.hearth.ember.SettingsActivity::class.java)
+            .create(saved).start().postCreate(saved).resume().visible()
+        val a = open.get()
         // what is measured after the first frame (the tour's lit element) changes state: let Compose apply it and draw again
         val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         repeat(3) {
@@ -206,7 +209,8 @@ class FirelightShotsTest {
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         looper.idleFor(java.time.Duration.ofMillis(300))
         runCatching { rule.waitForIdle() }
-        a.window.decorView.captureRoboImage("build/screens/$name.png")
+        draw(a.window.decorView)
+        open.pause().stop().destroy()
     }
 
     /**
@@ -498,7 +502,7 @@ class FirelightShotsTest {
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
     @Test fun phoneSetupLook320() = look("phone_320_setup_look", touch = true)
     // the settings' circles, with the first colour focused, so its ring at the edge of a phone is seen
-    private fun circles(name: String, left: Int = 0) = realEmber(name, press = List(3) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) } + List(left) { key(android.view.KeyEvent.KEYCODE_DPAD_LEFT) }, state = page(3))
+    private fun circles(name: String, left: Int = 0) = realEmber(name, press = List(4) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) } + List(left) { key(android.view.KeyEvent.KEYCODE_DPAD_LEFT) }, state = page(3))
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun realSetLookCircles() = circles("real_set_look_circles_handheld")
     @Config(qualifiers = "w622dp-h467dp-land-mdpi")
@@ -513,11 +517,11 @@ class FirelightShotsTest {
     @Test fun realSetLookCirclesLocked() = withHearth { realEmber("real_set_look_circles_locked_handheld", followHearth, press = List(4) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3)) }
     // "Key popups" under "Show button hints"
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realSetLookPopups() = realEmber("real_set_look_popups_handheld", press = List(9) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3))
+    @Test fun realSetLookPopups() = realEmber("real_set_look_popups_handheld", press = List(10) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3))
 
     // a row in the middle of a list that goes on: clear of the soft end below (above, going down) and above (here, going up again)
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
-    @Test fun realSetLookGoingUp() = realEmber("real_set_look_going_up_handheld", press = List(12) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) } + List(5) { key(android.view.KeyEvent.KEYCODE_DPAD_UP) }, state = page(3))
+    @Test fun realSetLookGoingUp() = realEmber("real_set_look_going_up_handheld", press = List(13) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) } + List(5) { key(android.view.KeyEvent.KEYCODE_DPAD_UP) }, state = page(3))
 
     // the first step's words with the step "Look": the narrowest phones, and the G2 with Hearth's button layout (it needs no question)
     @Config(qualifiers = "w360dp-h780dp-port-mdpi")
@@ -1011,4 +1015,151 @@ class FirelightShotsTest {
     @Test fun rc23TypingPhone() = phone("typing_keys", state = page(0))
     @Config(qualifiers = "w360dp-h780dp-port-mdpi")
     @Test fun rc23TypingPhoneLarge() = big { phone("typing_keys_large", state = page(0)) }
+
+    // ---- 0.3.0-rc31: kit alpha
+
+    /** All six pages of the settings on one sheet, three beside each other. */
+    private fun pages(name: String, mode: app.hearth.ember.ThemeMode = app.hearth.ember.ThemeMode.DARK, large: Boolean = false) {
+        if (large) org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        try {
+            val all = (0 until app.hearth.ember.SettingsActivity.PAGES).map { n ->
+                lateinit var one: android.graphics.Bitmap
+                realEmber(name, prefs = { it.themeIndex = app.hearth.ember.emberThemes.indexOfFirst { t -> t.name.equals(mode.name, ignoreCase = true) }; it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }, draw = { v ->
+                    one = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) }
+                }, state = page(n))
+                one
+            }
+            val (w, h) = all[0].width to all[0].height
+            val sheet = android.graphics.Bitmap.createBitmap(w * 3 + 16, h * 2 + 8, android.graphics.Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(sheet).apply { drawColor(android.graphics.Color.GRAY); all.forEachIndexed { i, b -> drawBitmap(b, (i % 3) * (w + 8f), (i / 3) * (h + 8f), null) } }
+            sheet.captureRoboImage("build/screens/$name.png")
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f); app.hearth.ember.Prefs(org.robolectric.RuntimeEnvironment.getApplication()).themeIndex = 1 }
+    }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PagesDarkHandheld() = pages("rc31_pages_dark_handheld", app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PagesDarkHandheldLarge() = pages("rc31_pages_dark_handheld_large", app.hearth.ember.ThemeMode.DARK, large = true)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc31PagesDark43() = pages("rc31_pages_dark_43", app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc31PagesDark43Large() = pages("rc31_pages_dark_43_large", app.hearth.ember.ThemeMode.DARK, large = true)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc31PagesDarkSquare() = pages("rc31_pages_dark_square", app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc31PagesDarkSquareLarge() = pages("rc31_pages_dark_square_large", app.hearth.ember.ThemeMode.DARK, large = true)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun rc31PagesDarkPhone() = pages("rc31_pages_dark_phone", app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun rc31PagesDarkPhoneLarge() = pages("rc31_pages_dark_phone_large", app.hearth.ember.ThemeMode.DARK, large = true)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc31PagesDarkSideways() = pages("rc31_pages_dark_sideways", app.hearth.ember.ThemeMode.DARK)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc31PagesDarkSidewaysLarge() = pages("rc31_pages_dark_sideways_large", app.hearth.ember.ThemeMode.DARK, large = true)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PagesLightHandheld() = pages("rc31_pages_light_handheld", app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PagesLightHandheldLarge() = pages("rc31_pages_light_handheld_large", app.hearth.ember.ThemeMode.LIGHT, large = true)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc31PagesLight43() = pages("rc31_pages_light_43", app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc31PagesLight43Large() = pages("rc31_pages_light_43_large", app.hearth.ember.ThemeMode.LIGHT, large = true)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc31PagesLightSquare() = pages("rc31_pages_light_square", app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc31PagesLightSquareLarge() = pages("rc31_pages_light_square_large", app.hearth.ember.ThemeMode.LIGHT, large = true)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun rc31PagesLightPhone() = pages("rc31_pages_light_phone", app.hearth.ember.ThemeMode.LIGHT)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun rc31PagesLightPhoneLarge() = pages("rc31_pages_light_phone_large", app.hearth.ember.ThemeMode.LIGHT, large = true)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PagesAmoledHandheld() = pages("rc31_pages_amoled_handheld", app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PagesAmoledHandheldLarge() = pages("rc31_pages_amoled_handheld_large", app.hearth.ember.ThemeMode.AMOLED, large = true)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc31PagesAmoled43() = pages("rc31_pages_amoled_43", app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc31PagesAmoled43Large() = pages("rc31_pages_amoled_43_large", app.hearth.ember.ThemeMode.AMOLED, large = true)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc31PagesAmoledSquare() = pages("rc31_pages_amoled_square", app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc31PagesAmoledSquareLarge() = pages("rc31_pages_amoled_square_large", app.hearth.ember.ThemeMode.AMOLED, large = true)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun rc31PagesAmoledPhone() = pages("rc31_pages_amoled_phone", app.hearth.ember.ThemeMode.AMOLED)
+    @Config(qualifiers = "w390dp-h844dp-port-mdpi")
+    @Test fun rc31PagesAmoledPhoneLarge() = pages("rc31_pages_amoled_phone_large", app.hearth.ember.ThemeMode.AMOLED, large = true)
+
+    // the previews: each theme with the focus, in another theme too, with another accent, and in the largest letters
+    private fun preview(name: String, row: Int, scale: Float = 1f, prefs: (app.hearth.ember.Prefs) -> Unit = {}) {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        try { realEmber(name, prefs, press = List(row) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(3)) } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f); app.hearth.ember.Prefs(org.robolectric.RuntimeEnvironment.getApplication()).also { it.themeIndex = 1; it.accent = 0 } }
+    }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PreviewLight() = preview("rc31_preview_light", 0)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PreviewDark() = preview("rc31_preview_dark_on_light", 1) { it.themeIndex = 0; it.accent = 1 }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PreviewAmoled() = preview("rc31_preview_amoled_large", 2, 1.3f) { it.accent = flare }
+    @Config(qualifiers = "w800dp-h440dp-land-mdpi")
+    @Test fun rc31PreviewLargest() = preview("rc31_preview_light_largest", 0, 2f)
+
+    // "Private by design" whole beside the rows, in large and the largest letters
+    private fun private(name: String, scale: Float) {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        try { realEmber(name, press = List(9) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN) }, state = page(5)) } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+    @Config(qualifiers = "w830dp-h443dp-land-mdpi")
+    @Test fun rc31PrivateLarge() = private("rc31_private_large", 1.3f)
+    @Config(qualifiers = "w800dp-h440dp-land-mdpi")
+    @Test fun rc31PrivateLargest() = private("rc31_private_largest", 2f)
+
+    // a tap with the finger on a row that Hearth sets
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31HearthSetsThis() = withHearth { realEmber("rc31_hearth_sets_this", { followHearth(it) }, then = { it.hearthSetsThis() }, state = page(3)) }
+
+    // "Follow system": the settings' rows with the focus on it, the setup's step "Look" and its list, in every shape
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PreviewSystem() = preview("rc31_preview_system", 3)
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31PreviewSystemLarge() = preview("rc31_preview_system_large", 3, 1.3f) { it.themeIndex = 3 }
+    @Config(qualifiers = "w800dp-h440dp-land-mdpi")
+    @Test fun rc31PreviewSystemLargest() = preview("rc31_preview_system_largest", 3, 2f)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc31SystemRow43Large() = preview("rc31_system_row_43_large", 3, 1.3f)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc31SystemRowSquareLarge() = preview("rc31_system_row_square_large", 3, 1.3f)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc31SystemRowSidewaysLarge() = preview("rc31_system_row_sideways_large", 3, 1.3f)
+    /** The step, with "Follow system" chosen, in normal and large letters, and the list where there is one: on one sheet. */
+    private fun lookStep(name: String, mode: app.hearth.ember.ThemeMode = app.hearth.ember.ThemeMode.SYSTEM) {
+        try {
+            val all = listOf(1f, 1.3f).flatMap { scale -> listOf(-1, 3).mapNotNull { list ->
+                var one: android.graphics.Bitmap? = null
+                org.robolectric.RuntimeEnvironment.setFontScale(scale)
+                realEmber(name, prefs = { it.setupDone = false; it.themeIndex = mode.ordinal; it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }, draw = { v ->
+                    one = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) }
+                }) { putInt("step", app.hearth.ember.SetupStep.LOOK.ordinal); putIntArray("trail", intArrayOf(0)); putInt("themeList", list) }
+                one
+            } }
+            val (w, h) = all[0].width to all[0].height
+            val sheet = android.graphics.Bitmap.createBitmap(w * 2 + 8, h * 2 + 8, android.graphics.Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(sheet).apply { drawColor(android.graphics.Color.GRAY); all.forEachIndexed { i, b -> drawBitmap(b, (i % 2) * (w + 8f), (i / 2) * (h + 8f), null) } }
+            sheet.captureRoboImage("build/screens/$name.png")
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f); app.hearth.ember.Prefs(org.robolectric.RuntimeEnvironment.getApplication()).themeIndex = 1 }
+    }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc31LookStepHandheld() = lookStep("rc31_look_step_handheld")
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc31LookStep43() = lookStep("rc31_look_step_43")
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc31LookStepSquare() = lookStep("rc31_look_step_square")
+    @Config(qualifiers = "w480dp-h320dp-land-mdpi")
+    @Test fun rc31LookStepSmall() = lookStep("rc31_look_step_small")
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc31LookStepSideways() = lookStep("rc31_look_step_sideways")
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun rc31LookStepPhone() = lookStep("rc31_look_step_phone")
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc31LookStepPhone360() = lookStep("rc31_look_step_phone360")
+    @Config(qualifiers = "w320dp-h640dp-port-mdpi")
+    @Test fun rc31LookStepPhone320() = lookStep("rc31_look_step_phone320")
 }
