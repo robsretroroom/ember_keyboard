@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc24
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The focus no longer moves on by itself after you let go of the left stick
+- Held diagonally, the stick no longer jumps between two directions
+- With small keys, the buttons on the keys are a little smaller, so the signs of the keys no longer stand on the lower edge
+
+More changes:
+
+- With small keys, more buttons have room on their keys, and the bar under them names fewer.
+- This version uses kit 43 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/e81ab4d. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc23
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
