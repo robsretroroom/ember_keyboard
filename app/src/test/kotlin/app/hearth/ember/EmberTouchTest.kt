@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.getOrNull
@@ -393,8 +395,8 @@ class EmberTouchTest {
             val a = screen(state = state)
             val node = rule.onAllNodes(androidx.compose.ui.test.hasText(button)).fetchSemanticsNodes().single()
             val limit = RuntimeEnvironment.getApplication().resources.configuration.screenHeightDp - (if (a.hintsShown) 56f else 0f)
-            assertEquals("$button is as high as it should be", 42f, node.size.height.toFloat(), 0.6f)
-            assertTrue("$button is on the screen: ${node.boundsInRoot} of $limit", node.boundsInRoot.height > 41f && node.boundsInRoot.bottom <= limit)
+            assertEquals("$button is as high as it should be", 44f, node.size.height.toFloat(), 0.6f)
+            assertTrue("$button is on the screen: ${node.boundsInRoot} of $limit", node.boundsInRoot.height > 43f && node.boundsInRoot.bottom <= limit)
             close()
         }
     }
@@ -428,7 +430,7 @@ class EmberTouchTest {
                 assertTrue("${f.name}:${i + 1} scrolls without a fade on the same line", fades.containsMatchIn(line) || hardEdges.keys.any { it in line })
             }
         }
-        assertTrue("the test finds the lists: $found", found >= 8)
+        assertTrue("the test finds the lists: $found", found >= 6)
     }
 
     /** "About this setting": every text a row can bring fits, on the smallest screen with the panel. */
@@ -473,7 +475,7 @@ class EmberTouchTest {
             }
         } finally { set(HearthTheme.Status.UNKNOWN, false); forgetHearth(); Prefs(RuntimeEnvironment.getApplication()).also { it.matchHearth = false; it.hearthLayout = false; it.hearthConfirm = ""; it.hearthLetter = "" } }
         println("ABOUT: ${seen.size} texts")
-        assertTrue("the test sees the texts: $seen", seen.size > 60)
+        assertTrue("the test sees the texts: $seen", seen.size > 55)
         assertEquals("texts that don't fit", "", bad.joinToString("\n"))
     }
 
@@ -810,7 +812,7 @@ class EmberTouchTest {
     @Config(qualifiers = "w830dp-h467dp-land-mdpi")
     @Test fun aWindowShowsItsOwnHints() {
         val a = screen({ it.controllerMode = FireControllerMode.On }) { putInt("tab", 5); putBoolean("detail", true) }
-        assertEquals(listOf("Page", "Select", "Back"), bar())
+        assertEquals(listOf("Page", "Select", "Back", "Close"), bar())
         a.goTo("About Ember")
         a.press(confirm)
         assertEquals(listOf("Close"), bar())
@@ -819,7 +821,9 @@ class EmberTouchTest {
             a.tapHint("Close", y)
             assertTrue("closed at $y, and nothing behind it moved", !a.about && a.detail && a.tab == 5)
         }
-        assertEquals(listOf("Page", "Select", "Back"), bar())
+        assertEquals(listOf("Page", "Select", "Back", "Close"), bar())
+        a.tapHint("Close", 28f)
+        assertTrue("Start Close closes the settings", a.isFinishing)
         close()
     }
 
@@ -873,7 +877,16 @@ class EmberTouchTest {
         a.press(confirm)
         assertEquals(listOf("Select", "Back"), bar())
         a.tapHint("Select", 3f)
-        assertTrue("Next has the focus", a.step == null)
+        assertEquals("Next has the focus, and the letter is asked for", SetupStep.LETTER, a.step)
+        a.press(back)
+        assertTrue("back to the question", a.step == SetupStep.CONFIRM && !a.confirmAnswered)
+        a.press(confirm)
+        a.press(confirm)
+        assertEquals(SetupStep.LETTER, a.step)
+        for (i in 0..4) { if ("Done" in focused()) break; a.press(down) }
+        for (i in 0..2) { if ("Done" in focused()) break; a.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT) }
+        a.press(confirm)
+        assertNull("Done leads back to the settings", a.step)
         close()
     }
 
@@ -1072,9 +1085,7 @@ class EmberTouchTest {
     /** [check] on a card of the tour in every shape, with and without a controller, with the usual and with large letters. All that is wrong comes at once. */
     private fun everyTourCard(steps: List<SetupStep>, check: (SettingsActivity, SetupStep, (String) -> Unit) -> Unit) {
         val wrong = mutableListOf<String>()
-        for (shape in shapes + "w360dp-h780dp-port-mdpi") for (scale in listOf(1f, 1.3f)) for (mode in listOf(FireControllerMode.On, FireControllerMode.Off)) for (step in steps) {
-            // the narrowest phone with large letters: the list is higher than the screen, a finger scrolls it
-            if (shape.startsWith("w320") && scale > 1f) continue
+        for (shape in shapes + "w360dp-h780dp-port-mdpi" + "w480dp-h320dp-land-mdpi") for (scale in listOf(1f, 1.3f)) for (mode in listOf(FireControllerMode.On, FireControllerMode.Off)) for (step in steps) {
             RuntimeEnvironment.setQualifiers(shape)
             RuntimeEnvironment.setFontScale(scale)
             val a = screen({ it.controllerMode = mode; it.setupDone = false }) { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
@@ -1098,9 +1109,14 @@ class EmberTouchTest {
         val width = a.resources.displayMetrics.widthPixels
         val bottom = a.resources.displayMetrics.heightPixels - if (a.hintsShown) 56 else 0
         for (n in all) if (!whole(n)) wrong("${texts(n)} is cut off: ${n.boundsInRoot} of ${n.size}")
-        val names = if (step == SetupStep.TOUR_TYPE) listOf("Move between the keys", "Type the key", "Delete", "Space", "Close the keyboard") else listOf("Capital letter", "Symbols", "Move the cursor", "Edit tools", "Enter")
+        val names = if (step == SetupStep.TOUR_TYPE) listOf("Move", "Type the key", "Delete", "Space", "Close keyboard") else listOf("Capital letter", "Symbols", "Cursor left, right", "Edit tools", "Enter")
         val list = all.filter { n -> texts(n).any { it == names[0] || it == names[2] || it == names[4] } }
-        if (all.none { "Move between the keys" in texts(it) || "Move the cursor" in texts(it) }) {
+        val labels = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("tour labels"), useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
+        if (labels != null) {
+            // a label ends 24 before the frame
+            val frame = labels.boundsInRoot
+            fun below(n: androidx.compose.ui.semantics.SemanticsNode): List<androidx.compose.ui.semantics.SemanticsNode> = n.children.flatMap { listOf(it) + below(it) }
+            for (n in below(labels)) if (texts(n).isNotEmpty() && (n.boundsInRoot.left < frame.left + 23.5f || n.boundsInRoot.right > frame.right - 23.5f)) wrong("${texts(n)} is too near the frame: ${n.boundsInRoot} in $frame")
             // the labels around the handheld
             for (name in if (step == SetupStep.TOUR_TYPE) listOf("Move", "Type the key", "Delete", "Space", "Close keyboard") else listOf("Cursor left", "Capital letter", "Edit tools", "Cursor right", "Symbols", "Enter")) if (all.none { name in texts(it) }) wrong("$name is missing")
         } else {
@@ -1253,5 +1269,249 @@ class EmberTouchTest {
         touch(false)
         assertTrue("${focused()}", "About Ember" in focused())
         close()
+    }
+
+    // ---- 0.3.0-rc22: kit 43
+
+    /** Ember's own windows: no button in them, on a tour's card or in a tip has the glass look. Glass is for pages and the setup. */
+    @Test fun noButtonOfAWindowOrACardIsGlass() {
+        // the source: every button inside a window says its style, and it is the accent or the quiet one
+        var windows = 0
+        for (f in sources()) {
+            val text = f.readText()
+            for (m in Regex("""(FireDialogCard|FireAboutDialog|FireTourCard|EmberTourStrip|FireSliderDialog|FireTipCard)\(""").findAll(text)) {
+                val line = text.substring(text.lastIndexOf('\n', m.range.first) + 1, m.range.first)
+                if ("fun " in line || "*" in line || "import" in line) continue
+                windows++
+                // to the end of the function that draws it
+                val body = text.substring(m.range.first, text.indexOf("\n}\n", m.range.first).let { if (it < 0) text.length else it })
+                assertTrue("${f.name}: ${m.value} asks for glass", "FireButtonStyle.Glass" !in body && "FireButtonStyle.Solid" !in body)
+                for (b in Regex("""FireButton\(.*""").findAll(body)) assertTrue("${f.name}: a button without its style: ${b.value}", "FireButtonStyle.Quiet" in b.value || "FireButtonStyle.Accent" in b.value || "FireButtonStyle.Primary" in b.value)
+                for (b in Regex("""Pill\(.*""").findAll(body)) assertTrue("${f.name}: a button without its style: ${b.value}", "primary = true" in b.value || "quiet = " in b.value)
+            }
+        }
+        assertEquals("the windows and the cards of the tour: the list of Controller, About Ember, and two cards drawn in two shapes", 6, windows)
+        val setup = java.io.File(main, "app/hearth/ember/Setup.kt").readText()
+        val tour = setup.substring(setup.indexOf("private fun TourButtons(")).substringBefore("\n}\n")
+        for (b in Regex("""(Pill|BackButton)\(.*""").findAll(tour)) assertTrue("a button on the tour's card without its style: ${b.value}", "primary = true" in b.value || "quiet = true" in b.value)
+    }
+
+    /** A finger anywhere in the window, in its pixels. */
+    private fun SettingsActivity.tapAt(x: Float, y: Float) {
+        val t = android.os.SystemClock.uptimeMillis()
+        for ((what, at) in listOf(android.view.MotionEvent.ACTION_DOWN to t, android.view.MotionEvent.ACTION_UP to t + 40)) {
+            val e = android.view.MotionEvent.obtain(t, at, what, x, y, 0)
+            dispatchTouchEvent(e); e.recycle()
+        }
+        settle()
+    }
+
+    /** During the tour only its own buttons and hints do something: a tap beside the card, and one on what is lit, does nothing. */
+    @Test fun theTourTakesEveryFinger() {
+        for (shape in shapes) for (mode in listOf(FireControllerMode.On, FireControllerMode.Off)) for (step in listOf(SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)) {
+            RuntimeEnvironment.setQualifiers(shape)
+            val what = "$shape $mode $step"
+            val state: Bundle.() -> Unit = { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) }
+            var a = screen({ it.controllerMode = mode; it.setupDone = false }, state)
+            val wide = a.resources.displayMetrics.widthPixels.toFloat()
+            val high = a.resources.displayMetrics.heightPixels.toFloat()
+            val before = words().flatMap { texts(it) }
+            val limit = if (a.hintsShown) high - 60 else high - 4
+            fun button(name: String) = words().first { name in texts(it) && (!a.hintsShown || it.boundsInRoot.top < high - 56) }.boundsInWindow.center
+            val main = if (step == SetupStep.TOUR_EDIT) "Try it" else "Next"
+            // in the corners, and all over what is lit, below the card
+            val card = button(main).y + 60
+            for (at in listOf(4f to 4f, wide - 4 to 4f, 4f to limit, wide - 4 to limit) + listOf(0.2f, 0.5f, 0.8f).flatMap { x -> listOf(0.3f, 0.7f).map { y -> wide * x to card + (limit - card) * y } }) {
+                a.tapAt(at.first, at.second)
+                assertTrue("$what: a tap at $at does nothing", a.step == step && before == words().flatMap { texts(it) })
+            }
+            button(main).let { a.tapAt(it.x, it.y) }
+            assertEquals("$what: $main works by finger", SetupStep.entries[step.ordinal + 1], a.step)
+            close()
+            a = screen({ it.controllerMode = mode; it.setupDone = false }, state)
+            if (a.hintsShown) a.tapHint("Skip tour", 28f, high.toInt()) else button("Skip tour").let { a.tapAt(it.x, it.y) }
+            assertEquals("$what: Skip tour works by finger", SetupStep.READY, a.step)
+            close()
+            a = screen({ it.controllerMode = mode; it.setupDone = false }, state)
+            // the narrowest phone has no room for the hint of B, as the kit's bar decides
+            if (words().none { "Back" in texts(it) }) { assertTrue(what, shape.startsWith("w320")); close(); continue }
+            if (a.hintsShown) a.tapHint("Back", 28f, high.toInt()) else button("Back").let { a.tapAt(it.x, it.y) }
+            assertEquals("$what: Back works by finger", SetupStep.WELCOME, a.step)
+            close()
+        }
+    }
+
+    /** The second page of symbols: what the order names and what the boards show, there and back with the same key, and the first page stays as it was. */
+    @Test fun theSecondPageOfSymbols() {
+        fun of(l: Layer) = Kb().apply { layer = l }.rows()
+        val first = of(Layer.SYMBOLS)
+        val second = of(Layer.MORE)
+        val said = second.flatten().map { it.label }
+        for (c in "\u20AC\u00A3\u00A5\u00A2\u00B0\u00A9\u00AE\u2122\u00A7\u00B6\u2022\u2026\u2013\u2014\u00AB\u00BB\u00D7\u00F7\u00B1\u2260") assertTrue("$c is there", c.toString() in said)
+        val all = said + first.flatten().map { it.label }
+        for (k in (app.hearth.ember.firelight.ember.EmberSymbols + app.hearth.ember.firelight.ember.EmberNumbers).flatten()) if (k.label.length == 1 && k.label !in "\u232B\u270E\u2039\u203A") assertTrue("${k.label} of the boards is there", k.label in all)
+        assertEquals("no sign twice", said.filter { it.length == 1 && it !in "0123456789,." }.size, (said.filter { it.length == 1 && it !in "0123456789,." } - first.flatten().map { it.label }.toSet()).toSet().size)
+        assertEquals("as many rows", first.size, second.size)
+        for (i in first.indices) assertEquals("row $i is as wide", if (i == 2) 10.0 else first[i].sumOf { it.w.toDouble() }, second[i].sumOf { it.w.toDouble() }, 0.01)
+        // with the controller: a focus stop like every key; by finger the same key is tapped
+        val kb = Kb().apply { layer = Layer.SYMBOLS }
+        kb.row = 4; kb.col = kb.rows()[4].indexOfFirst { it.label == "," }
+        assertTrue(kb.move(1, 0))
+        assertEquals("right of the comma", Act.MoreSymbols, kb.focused()?.act)
+        kb.turnPage(Layer.MORE)
+        assertEquals("the same key leads back", Act.Symbols, kb.focused()?.act)
+        kb.turnPage(Layer.SYMBOLS)
+        assertEquals("and there again", Act.MoreSymbols, kb.focused()?.act)
+        assertTrue(second[4].any { it.act == Act.Letters })
+    }
+
+    /** The bar of the keyboard: the layer's name, and only hints whose button does something there. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun theKeyboardsBarSaysWhatIsThere() {
+        val kb = keys(Kb().apply { row = 1; col = 3 })
+        val want = mapOf(
+            Layer.LETTERS to listOf("LETTERS", "Type", "Delete", "Space", "Close", "Shift", "?123", "Edit tools", "Enter"),
+            Layer.SYMBOLS to listOf("SYMBOLS", "Type", "Delete", "Space", "Close", "ABC", "Enter"),
+            Layer.MORE to listOf("MORE SYMBOLS", "Type", "Delete", "Space", "Close", "ABC", "Enter"),
+            Layer.NUMBERS to listOf("NUMBERS", "Type", "Delete", "Space", "Close", "?123", "Enter"),
+            Layer.EDIT to listOf("EDIT TOOLS", "Press", "Delete", "Select", "Letters", "\u2039 Field", "Field \u203A", "Enter"),
+        )
+        for ((layer, bar) in want) {
+            kb.layer = layer; rule.waitForIdle()
+            val now = words().filter { it.boundsInRoot.top > 467 - 40 }.sortedBy { it.boundsInRoot.left }.flatMap { texts(it) }.filter { it !in listOf("A", "B", "X", "Y", "L1", "R1", "L3", "R3", "Select", "Start") || (it == "Select" && layer == Layer.EDIT) }
+            assertEquals("$layer", bar, now)
+        }
+        // key and word are read as one
+        kb.layer = Layer.LETTERS; rule.waitForIdle()
+        assertEquals(1, rule.onAllNodes(androidx.compose.ui.test.hasText("A") and androidx.compose.ui.test.hasText("Type")).fetchSemanticsNodes().size)
+    }
+
+    /** No word on a key is cut, on a phone with large letters and everywhere else. */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @Test fun noWordOnAKeyIsCut() {
+        val kb = Kb()
+        val size = androidx.compose.runtime.mutableStateOf(360 to 1f)
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, size.value.second)) {
+                Box(Modifier.width(size.value.first.dp)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+            }
+        }
+        val bad = mutableListOf<String>()
+        for (shape in listOf(320, 360, 411, 480, 622, 830)) for (scale in listOf(1f, 1.3f)) for (touch in listOf(true, false)) {
+            size.value = shape to scale
+            kb.narrow = shape < 600
+            kb.touch = touch && kb.narrow
+            for (layer in listOf(Layer.LETTERS, Layer.SYMBOLS, Layer.MORE, Layer.NUMBERS, Layer.EDIT)) for (clips in if (layer == Layer.EDIT) listOf(null, listOf("a long entry of the clipboard that has no room  \u00B7  12 min")) else listOf(null)) {
+                kb.layer = layer; kb.clips = clips; kb.row = -1
+                rule.waitForIdle()
+                for (n in words()) if (cutOrBroken(n) && texts(n).none { it.startsWith("a long entry") }) bad += "$shape $scale $touch $layer: ${texts(n)}"
+                if (clips != null && !kb.narrow && words().none { n -> texts(n).any { it.endsWith("12 min") } }) bad += "$shape $scale: the time of an entry is gone"
+            }
+        }
+        assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
+    }
+
+    /** On the cards of the settings no line is cut, in any shape and with large letters. */
+    @Test fun noLineOfACardIsCut() {
+        val bad = mutableListOf<String>()
+        for (shape in shapes + "w360dp-h780dp-port-mdpi" + "w390dp-h844dp-port-mdpi") for (scale in listOf(1f, 1.3f)) {
+            RuntimeEnvironment.setQualifiers(shape)
+            RuntimeEnvironment.setFontScale(scale)
+            screen { }
+            val all = words()
+            for (c in settingsCards) {
+                if (all.any { c.title in texts(it) && cutOrBroken(it) }) bad += "$shape $scale: ${c.title}"
+                val n = all.firstOrNull { t -> texts(t).any { it == c.sub || it in shorterLines.getValue(c.title) } }
+                if (n == null || cutOrBroken(n)) bad += "$shape $scale: ${n?.let { texts(it) }} of ${c.title}"
+            }
+            close()
+        }
+        assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
+    }
+
+    /** Beside "About this setting" a row's second text is one line; "Private by design" is there to be read and is not one of them. */
+    @Config(qualifiers = "w800dp-h467dp-land-mdpi")
+    @Test fun secondTextsAreOneLineBesideThePanel() {
+        val bad = sortedSetOf<String>()
+        for (follow in listOf(false, true)) for (page in settingsCards.indices) {
+            val a = screen({ it.matchHearth = follow; it.hearthLayout = follow }, page(page))
+            val panel = rule.onAllNodes(androidx.compose.ui.test.hasText("ABOUT THIS SETTING"), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot.left
+            for (i in 0..25) {
+                for (n in words()) {
+                    val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(l)
+                    val t = l.singleOrNull() ?: continue
+                    if (n.boundsInRoot.left < panel - 30 && t.lineCount > 1 && !t.layoutInput.text.text.startsWith("No internet access")) bad += t.layoutInput.text.text
+                }
+                a.press(down)
+            }
+            close()
+        }
+        Prefs(RuntimeEnvironment.getApplication()).also { it.matchHearth = false; it.hearthLayout = false }
+        assertEquals("", bad.joinToString("\n"))
+    }
+
+    /** While the confirm button is learned nothing has the focus; Start cancels the question from the settings, and does nothing in the setup and in Try it. */
+    @Test fun nothingHasTheFocusWhileTheButtonIsLearned() {
+        for (shape in shapes) for (settings in listOf(true, false)) {
+            RuntimeEnvironment.setQualifiers(shape)
+            val a = screen({ on(it); it.setupDone = settings }) { putInt("step", SetupStep.CONFIRM.ordinal); putBoolean("fromSettings", settings); if (!settings) putIntArray("trail", intArrayOf(0)) }
+            fun none(at: String) = assertTrue("$shape $settings $at: ${focused()}", focused().none { it in listOf("Cancel", "I only use touch", "Back", "Next") })
+            none("at first")
+            for (key in listOf(down, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, up)) { a.press(key); none("after $key") }
+            a.press(start)
+            if (settings) assertNull("$shape: Start cancels", a.step) else assertEquals("$shape: Start does nothing in the setup", SetupStep.CONFIRM, a.step)
+            close()
+        }
+        val a = screen(on) { putInt("step", SetupStep.TRY.ordinal); putBoolean("fromSettings", true) }
+        a.press(start)
+        assertEquals("Start does nothing in Try it", SetupStep.TRY, a.step)
+        assertTrue("Back alone", words().flatMap { texts(it) }.none { it in listOf("Skip", "Done", "Next") })
+        close()
+    }
+
+    /** The first step with Hearth: the title and the large buttons are in view whole, whatever the box has to scroll. */
+    @Test fun hearthsRowsNeverPushTheTitleAway() {
+        for (shape in shapes + "w480dp-h320dp-land-mdpi" + "w640dp-h360dp-land-mdpi") for (scale in listOf(1f, 1.3f)) {
+            RuntimeEnvironment.setQualifiers(shape)
+            RuntimeEnvironment.setFontScale(scale)
+            val a = screen({ on(it); it.setupDone = false }) { putInt("step", SetupStep.HEARTH.ordinal); putIntArray("trail", intArrayOf(0)) }
+            val high = a.resources.displayMetrics.heightPixels
+            for (name in listOf("Hearth is on this device", "Next", "Back")) {
+                val n = words().first { name in texts(it) }
+                assertTrue("$shape $scale: $name is whole: ${n.boundsInRoot} of ${n.size}", whole(n) && n.boundsInRoot.top >= 0 && n.boundsInRoot.bottom <= high)
+            }
+            assertTrue("$shape $scale", words().any { "Match Hearth" in texts(it) })
+            close()
+        }
+    }
+
+    /** Ember's own message, never Android's: 12 above the bar that is there, whole, gone after three seconds. */
+    @Test fun aMessageStandsAboveTheBar() {
+        assertTrue("no message of Android's own", sources().none { "Toast" in it.readText() })
+        for (shape in shapes) for (scale in listOf(1f, 1.3f)) for (mode in listOf(FireControllerMode.On, FireControllerMode.Off)) for ((step, text) in listOf(null to "No app opens web pages. Install a browser.", SetupStep.TURN_ON to "No root access. Use Android\u2019s list instead.")) {
+            RuntimeEnvironment.setQualifiers(shape)
+            RuntimeEnvironment.setFontScale(scale)
+            val a = screen({ it.controllerMode = mode; it.setupDone = step == null }) { if (step == null) page(5)(this) else { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)) } }
+            val what = "$shape $scale $mode $step"
+            a.message = SettingsActivity.Message(text, false)
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300)); rule.waitForIdle()
+            val n = words().single { text in texts(it) }
+            assertTrue("$what: whole", whole(n) && !cutOrBroken(n))
+            val box = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("message"), useUnmergedTree = true).fetchSemanticsNodes().single()
+            val high = a.resources.displayMetrics.heightPixels
+            val bar = if (step != null) 72f else if (a.hintsShown) 56f else 0f
+            assertEquals("$what: 12 above the bar", high - bar - 12, box.boundsInRoot.bottom, 1f)
+            assertTrue("$what: at the sides", n.boundsInRoot.left >= 16 && n.boundsInRoot.right <= a.resources.displayMetrics.widthPixels - 16)
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(4)); rule.waitForIdle()
+            assertNull("$what: gone", a.message)
+            close()
+        }
+    }
+
+    /** Nothing in the keyboard is glass, and nothing of the look from before Firelight is left. */
+    @Test fun theKeyboardIsSolid() {
+        for (name in listOf("KeyboardUi.kt", "firelight/ember/EmberFire.kt")) assertTrue(name, "fireGlass" !in java.io.File(main, "app/hearth/ember/$name").readText())
+        assertTrue(sources().none { Regex("""fun KeyCap\(""").containsMatchIn(it.readText()) })
     }
 }

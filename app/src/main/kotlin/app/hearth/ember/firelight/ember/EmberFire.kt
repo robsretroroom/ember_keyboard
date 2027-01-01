@@ -3,6 +3,7 @@ package app.hearth.ember.firelight.ember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.Color
@@ -16,6 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +50,9 @@ import app.hearth.ember.firelight.FirePal
 import app.hearth.ember.firelight.LocalFireSerif
 import app.hearth.ember.firelight.fireCaps
 import app.hearth.ember.firelight.fireFocus
-import app.hearth.ember.firelight.fireGlass
+import app.hearth.ember.firelight.fireFocusFill
+import app.hearth.ember.firelight.fireInk
+import app.hearth.ember.firelight.fireSolid
 import app.hearth.ember.firelight.fireText
 
 // Ember's own Firelight parts: the keyboard, drawn exactly as the canvas "Firelight — all four apps" shows it. Not shared
@@ -66,7 +74,7 @@ fun EmberFireType(content: @Composable () -> Unit) {
 /** Ember's own three settings cards (top row). */
 val EmberSettingsCards = listOf(
     FireCardSpec(FireIcons.keys, "Typing", "Letters, accents, emoji"),
-    FireCardSpec(FireIcons.cursor, "Try it", "A field to try Ember"),
+    FireCardSpec(FireIcons.play, "Try it", "A field to try Ember"),
     // a card that names another app shows that app's own logo (the guide)
     FireCardSpec(FireIcons.home, "Hearth", "Hearth\u2019s look and buttons", mark = FireApp.Hearth),
 )
@@ -120,28 +128,35 @@ fun FireEmberKey(
     small: Boolean = false,
     /** Room kept at the right for a button of its own (an entry's X): the label then starts at the left and ends in "…". */
     endRoom: Dp = 0.dp,
+    /** What stands behind the label and is always whole (the time of an entry of the clipboard): the label ends in "…" before it. */
+    tail: String? = null,
+    /** On a narrow screen: a word keeps its usual size with Android's large letters, or it would not fit its key. */
+    usual: Boolean = false,
 ) {
     if (key.kind == EmberKeyKind.Gap) { Spacer(modifier.height(height)); return }
     val shape = RoundedCornerShape(12.dp)
     val bg = when {
-        focused -> pal.focusFill
         key.kind == EmberKeyKind.Enter -> pal.accent
         key.kind == EmberKeyKind.Mod -> pal.text.copy(alpha = 0.07f)
         else -> pal.text.copy(alpha = 0.13f)
     }
-    val fg = when {
-        focused -> pal.onFocus
-        key.kind == EmberKeyKind.Enter -> pal.onAccent
-        key.kind == EmberKeyKind.Mod -> pal.sub
-        else -> pal.text
-    }
+    // fill and letter fade together with the outline
+    val fg = fireInk(
+        focused, pal.onFocus,
+        when {
+            key.kind == EmberKeyKind.Enter -> pal.onAccent
+            key.kind == EmberKeyKind.Mod -> pal.sub
+            else -> pal.text
+        },
+        animate,
+    )
     val letter = key.kind == EmberKeyKind.Letter
     Box(
         modifier
             .height(height)
             .fireFocus(focused, FireFocusKind.Dense, 12.dp, pal, animate)
             .clip(shape)
-            .background(bg, shape)
+            .fireFocusFill(focused, pal, shape, animate, Modifier.background(bg, shape))
             .then(if (key.spoken != null) Modifier.semantics { contentDescription = key.spoken } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -151,18 +166,41 @@ fun FireEmberKey(
                 key.label, Modifier.fillMaxWidth().padding(start = 10.dp, end = endRoom),
                 style = fireText(12.5f.sp, fg, FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
-            else if (small && key.label.isNotEmpty()) BasicText(
+            else if (tail != null) {
+                val style = fireText(15.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium)
+                BasicText(key.label, Modifier.weight(1f, fill = false).padding(start = 10.dp), style = style, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                BasicText(tail, Modifier.padding(end = 10.dp), style = style, maxLines = 1)
+            }
+            else if (small && key.label.isNotEmpty()) KeyWord(
                 key.label,
                 // one key wide holds "Select" only this small
-                style = fireText(if (key.weight <= 1f) 10.sp else 12.5f.sp, fg, FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 15.sp),
-                maxLines = 2,
+                fireText(if (key.weight <= 1f) 10.sp else 12.5f.sp, fg, FontWeight.SemiBold).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 15.sp),
+                lines = 2, usual = usual,
             )
-            else if (key.label.isNotEmpty()) BasicText(
-                key.label,
-                style = fireText(if (letter && key.label.length <= 2) 19.sp else 15.sp, fg, when { key.kind == EmberKeyKind.Enter -> FontWeight.Bold; focused || !letter -> FontWeight.SemiBold; else -> FontWeight.Medium }),
-                maxLines = 1,
-            )
+            else if (key.label.isNotEmpty()) {
+                val style = fireText(if (letter && key.label.length <= 2) 19.sp else 15.sp, fg, when { key.kind == EmberKeyKind.Enter -> FontWeight.Bold; focused || !letter -> FontWeight.SemiBold; else -> FontWeight.Medium })
+                if (letter && key.label.length <= 2) BasicText(key.label, style = style, maxLines = 1) else KeyWord(key.label, style, lines = 1, usual = usual)
+            }
         }
+    }
+}
+
+/** A word on a key, always whole: where it doesn't fit, its letters get smaller until it does. [usual]: not larger than without Android's large letters. */
+@Composable
+private fun KeyWord(text: String, style: TextStyle, lines: Int, usual: Boolean) {
+    val measurer = rememberTextMeasurer()
+    val scale = LocalDensity.current.fontScale
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        // a little air beside the word, so it never touches the edge of its key
+        val room = constraints.maxWidth - with(LocalDensity.current) { (if (maxWidth < 44.dp) 4.dp else 8.dp).roundToPx() }.coerceAtMost(constraints.maxWidth - 1)
+        val fitting = remember(text, style, room, scale, usual, lines) {
+            fun sized(part: Float) = style.copy(fontSize = style.fontSize * part, lineHeight = if (style.lineHeight.isSp) style.lineHeight * part else style.lineHeight)
+            fun fits(s: TextStyle) = measurer.measure(text, s, maxLines = lines, constraints = Constraints(maxWidth = room)).let { !it.hasVisualOverflow && it.multiParagraph.intrinsics.minIntrinsicWidth <= room }
+            var part = if (usual && scale > 1f) 1f / scale else 1f
+            while (part > 0.4f && !fits(sized(part))) part -= 0.03f
+            sized(part)
+        }
+        BasicText(text, style = fitting, maxLines = lines)
     }
 }
 
@@ -207,7 +245,7 @@ fun FireEmberKeyboard(
                 FireMark(FireApp.Ember, pal, 24.dp, label = null)
                 settings()
                 Row(
-                    Modifier.height(28.dp).fireGlass(pal, RoundedCornerShape(50)).padding(horizontal = 12.dp),
+                    Modifier.height(28.dp).fireSolid(pal, RoundedCornerShape(50)).padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

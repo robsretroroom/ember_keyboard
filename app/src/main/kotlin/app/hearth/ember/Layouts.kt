@@ -17,6 +17,8 @@ sealed interface Act {
     data object Space : Act
     data object Enter : Act
     data object Symbols : Act
+    /** The second page of symbols. */
+    data object MoreSymbols : Act
     data object Letters : Act
     data object EditTools : Act
     data object CursorLeft : Act
@@ -58,7 +60,7 @@ data class K(
 /** A key with a popup under a finger: one that types a single letter, digit or symbol. */
 val K.hasPopup: Boolean get() = act is Act.Text && act.s.codePointCount(0, act.s.length) == 1
 
-enum class Layer { LETTERS, SYMBOLS, EDIT, NUMBERS, EMOJI }
+enum class Layer { LETTERS, SYMBOLS, MORE, EDIT, NUMBERS, EMOJI }
 enum class ShiftState { OFF, AUTO, ONCE, LOCK }
 
 /** The Enter key for the field being typed into: its label, icon and editor action (null types a new line). */
@@ -116,6 +118,8 @@ class Kb {
     var triggersCursor by mutableStateOf(true)
     var look by mutableStateOf(Look(palette(ThemeMode.DARK, 0), confirmRight = false, lettersSwapped = false))
     var keySize by mutableIntStateOf(1)
+    /** Whether things may move: off while Android's "Remove animations" is on. Read each time the keyboard opens. */
+    var animate by mutableStateOf(true)
     /** Only in the tour, on a short screen: the keys are this high, whatever the key size. */
     var fitHeight by mutableStateOf<androidx.compose.ui.unit.Dp?>(null)
     var showHints by mutableStateOf(true)
@@ -172,7 +176,7 @@ class Kb {
         val list = emojiGroups.getOrNull(emojiGroup)?.second.orEmpty()
         val grid = list.chunked(EMOJI_COLUMNS).map { r -> r.map { K(it, Act.Text(it), 1f, null, KStyle.Normal, it) } + List(EMOJI_COLUMNS - r.size) { gap(1f) } }
         return grid + listOf(listOf(
-            K("ABC", Act.Letters, 1.5f, null, KStyle.On),
+            K("ABC", Act.Letters, 1.5f, null, KStyle.Mod),
             K("", Act.Space, 5f, null, KStyle.Normal, "Space"),
             K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
             enterKey(),
@@ -191,6 +195,7 @@ class Kb {
     fun rows(): List<List<K>> = when (layer) {
         Layer.LETTERS -> letters()
         Layer.SYMBOLS -> symbols()
+        Layer.MORE -> moreSymbols()
         Layer.EDIT -> edit()
         Layer.NUMBERS -> numbers()
         Layer.EMOJI -> emoji()
@@ -247,12 +252,35 @@ class Kb {
         listOf(gap(0.5f)) + chars("*\"':;!?=%") + gap(0.5f),
         chars("~`|\\[]{}<>") + K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
         listOf(
-            K("ABC", Act.Letters, 1.5f, null, KStyle.On),
+            K("ABC", Act.Letters, 1.5f, null, KStyle.Mod),
             editKey(),
             K("\u263A", Act.Emoji, 1f, null, KStyle.Mod, "Emoji"),
             K(",", Act.Text(",")),
-            K("", Act.Space, 3f, null, KStyle.Normal, "Space"),
-            if (webField) K(".com", Act.Text(".com"), 1.4f) else K(".", Act.Text(".")),
+            // it takes its room from the space bar alone, so every other key keeps its place
+            K("More", Act.MoreSymbols, 1.3f, null, KStyle.Mod, "More symbols"),
+            K("", Act.Space, 1.7f, null, KStyle.Normal, "Space"),
+            dotKey(),
+        ) + arrows() + enterKey(),
+    )
+
+    private fun dotKey() = if (webField) K(".com", Act.Text(".com"), 1.4f) else K(".", Act.Text("."))
+
+    /**
+     * The second page of symbols: what Ember's boards show and the first page has not. The numbers stay on top, and "?123" lies where
+     * "More" is on the first page, so the same key goes there and back.
+     */
+    private fun moreSymbols(): List<List<K>> = listOf(
+        chars("1234567890"),
+        chars("\u20AC\u00A3\u00A5\u00A2\u00B0\u00A9\u00AE\u2122\u00A7\u00B6"),
+        chars("\u2022\u2026\u2013\u2014\u00AB\u00BB\u201E\u201C\u201D\u2713"),
+        chars("\u00D7\u00F7\u00B1\u2260\u221A\u03C0\u2206^\u00BF\u00A1") + K("", Act.Delete, 1.5f, Ic.Delete, KStyle.Mod, "Delete"),
+        listOf(
+            K("ABC", Act.Letters, 1.5f, null, KStyle.Mod),
+            editKey(),
+            K(",", Act.Text(",")),
+            K("?123", Act.Symbols, 2.3f, null, KStyle.Mod, "First page of symbols"),
+            K("", Act.Space, 1.7f, null, KStyle.Normal, "Space"),
+            dotKey(),
         ) + arrows() + enterKey(),
     )
 
@@ -338,6 +366,15 @@ class Kb {
         row = row.coerceIn(0, rs.size - 1)
         val x = if (oldRow != null && col in oldRow.indices) center(oldRow, col) else 0.5f
         col = nearest(rs[row], x)
+    }
+
+    /** Turns to the other page of symbols ([to] is SYMBOLS or MORE), with the focus on the key that leads back. */
+    fun turnPage(to: Layer) {
+        layer = to
+        accents = null
+        val back = if (to == Layer.MORE) Act.Symbols else Act.MoreSymbols
+        row = rows().lastIndex
+        col = rows()[row].indexOfFirst { it.act == back }
     }
 
     /** Focus the letters key with this label, such as "g". */

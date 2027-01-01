@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -108,6 +107,12 @@ class SettingsActivity : ComponentActivity() {
 
     /** The licences are open. They then take every button, see licencesKey. */
     var licences by mutableStateOf(false)
+    /** The message at the bottom, for three seconds: what went wrong and what to do instead, see [say]. */
+    var message by mutableStateOf<Message?>(null)
+    /** One message; each is a new one, so the same words start their time again. [ok]: an ember for done, a coal for failed, null where it only explains. */
+    class Message(val text: String, val ok: Boolean?)
+    private fun say(text: String, ok: Boolean?) { sound(FireSound.Notify); message = Message(text, ok) }
+
     /** The row in the licences, see [showLicence]. */
     var licence by mutableIntStateOf(0)
         private set
@@ -327,7 +332,8 @@ class SettingsActivity : ComponentActivity() {
             SetupStep.WELCOME -> if (hearthHere) go(SetupStep.HEARTH) else afterWelcome()
             SetupStep.HEARTH -> afterWelcome()
             SetupStep.TURN_ON -> go(keyPages().first())
-            SetupStep.CONFIRM -> { confirmAnswered = false; if (fromSettings) openSettings() else go(keyPages().let { it[it.indexOf(SetupStep.CONFIRM) + 1] }) }
+            SetupStep.CONFIRM -> { confirmAnswered = false; // from the settings too the letter is asked for after the press, unless Hearth sends it
+                if (!fromSettings) go(keyPages().let { it[it.indexOf(SetupStep.CONFIRM) + 1] }) else if (prefs.hearthSetsLetter) openSettings() else go(SetupStep.LETTER) }
             SetupStep.LETTER -> if (fromSettings) openSettings() else go(SetupStep.LAYOUT)
             SetupStep.LAYOUT -> go(if (lookHere) SetupStep.LOOK else SetupStep.TOUR_TYPE)
             SetupStep.LOOK -> go(SetupStep.TOUR_TYPE)
@@ -468,10 +474,7 @@ class SettingsActivity : ComponentActivity() {
                 false
             }
             runOnUiThread {
-                if (!ok) {
-                    sound(FireSound.Notify)
-                    Toast.makeText(this, "Root access was not granted", Toast.LENGTH_SHORT).show()
-                }
+                if (!ok) say("No root access. Use Android\u2019s list instead.", ok = false)
                 refresh()
             }
         }.start()
@@ -529,12 +532,12 @@ class SettingsActivity : ComponentActivity() {
                 if (event.action == KeyEvent.ACTION_UP) onBackPressedDispatcher.onBackPressed()
                 return true
             }
-            // Start closes the settings from anywhere and skips the tour
+            // Start closes the settings from anywhere, skips the tour, and cancels the question for the confirm button, where A and B are both the answer
             KeyEvent.KEYCODE_BUTTON_START -> {
                 if (event.action == KeyEvent.ACTION_UP) when (now) {
                     null -> { sound(FireSound.Back); finish() }
                     SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT -> { sound(FireSound.Back); skipTour() }
-                    SetupStep.TRY -> { sound(FireSound.Select); next() }
+                    SetupStep.CONFIRM -> if (fromSettings && !confirmAnswered) { sound(FireSound.Back); onlyTouch() }
                     else -> {}
                 }
                 return true
@@ -665,8 +668,7 @@ class SettingsActivity : ComponentActivity() {
     /** Opens Ember's page in the browser; Ember itself has no internet permission. */
     fun openSource() {
         try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://$SOURCE_PAGE"))) } catch (_: Exception) {
-            sound(FireSound.Notify)
-            Toast.makeText(this, "No app here opens web pages", Toast.LENGTH_SHORT).show()
+            say("No app opens web pages. Install a browser.", ok = false)
         }
     }
 

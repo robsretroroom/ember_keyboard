@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0-rc22
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- A second page of symbols: "More" on the symbols brings €, £, °, ©, ™, •, “ ”, ×, ≠ and more, and "?123" leads back
+- Words on the keys and lines in the settings are no longer cut off, also on a phone with large letters
+- "Button layout" in the settings now asks for the letter on the button too, and Start cancels it
+
+More changes:
+
+- The bar of the keyboard names the number pad and shows "Select Edit tools" on the letters. Long entries of the clipboard end in "…", and their time stays whole.
+- On the smallest screens, the first two cards of the tour show the buttons without the drawing, so nothing has to scroll.
+- The settings show that Start closes them. "Letter on the button" is one row.
+- Messages look like the rest of Ember and say what to do.
+- On a phone held sideways, Ember keeps clear of the camera.
+- TalkBack reads a button hint as one: "A, Type".
+- This version uses kit 43 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/e81ab4d. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc21
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.

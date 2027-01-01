@@ -140,7 +140,7 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
 
 // ---------------------------------------------------------------- the frame around every page
 
-private val TOUR = setOf(SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)
+internal val TOUR = setOf(SetupStep.TOUR_TYPE, SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)
 
 /**
  * The frame of a step: the kit's [FireSetupFrame] (Hearth's sizes, the steps as embers, the logo's sparks growing with
@@ -156,6 +156,8 @@ private fun Frame(
     picture: (@Composable (Modifier) -> Unit)? = null,
     /** The step keeps its own room above and below. */
     full: Boolean = false,
+    /** The step scrolls by itself (the kit's [FireSetupRows]), so the title and the large buttons always stay in view. */
+    own: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
     buttons: @Composable RowScope.() -> Unit = {},
 ) {
@@ -163,7 +165,7 @@ private fun Frame(
     if (a.fromSettings) Column(Modifier.fillMaxSize()) {
         // the settings' header: back to the settings (not on the confirm step, where A and B are answers)
         FireHeader(side = 28.dp) { EmberTitle(settingsPart(step), "Settings", canFocus = step != SetupStep.CONFIRM) { a.onBackPressedDispatcher.onBackPressed() } }
-        CompositionLocalProvider(LocalInFade provides true) { EmberSetupFrame(fp, emptyList(), 0, title, Modifier.weight(1f), text = text, picture = picture, panel = false, content = content, buttons = buttons) }
+        CompositionLocalProvider(LocalInFade provides true) { EmberSetupFrame(fp, title, Modifier.weight(1f), text = text, picture = picture, content = content, buttons = buttons) }
         if (LocalHintsShown.current) FireBottomBar(fp, setupHints(a, step))
     } else BoxWithConstraints(Modifier.fillMaxSize()) {
         // tick: Hearth may answer while the first step is on screen, and Match Hearth takes the step "Look" away
@@ -178,6 +180,7 @@ private fun Frame(
             FireApp.Ember, fp, steps, index, title, text = text, compact = maxWidth < FireSpec.NARROW, upright = heldUpright(),
             animate = LocalAnim.current, within = page.toFloat() / pages, count = fireSetupCount(index, steps.size, page, pages),
             content = {
+                if (own) CompositionLocalProvider(LocalInFade provides true) { content() } else {
                 // as Hearth does: the step's choices scroll when they don't fit, and the words above them stay
                 // (6 of air inside, so a focused card's glow isn't cut at the scrolling box's edge)
                 val scroll = rememberScrollState()
@@ -191,6 +194,7 @@ private fun Frame(
                         picture?.invoke(Modifier.width(drawing))
                         content()
                     }
+                }
                 }
             },
             buttons = { SetupButtons(buttons) },
@@ -291,7 +295,7 @@ private fun Welcome(a: SettingsActivity) {
     // on a narrow screen without a controller there is no button to ask for: the ordinary first step
     if (a.tick.let { a.confirmKnown } || !LocalHintsShown.current) Frame(
         a, SetupStep.WELCOME, "Type anywhere with your controller",
-        (if ("Look" in a.stepNames) "Setup has four short parts: turn Ember on, pick your keys, choose a look, then a tour and a try." else "Setup has three short parts: turn Ember on, pick your keys, then a tour and a try.") + " Ember has no internet access, so nothing you type can leave your device.",
+        "A keyboard for your controller that has no internet access, so nothing you type can leave your device.",
     ) { Pill("Next", primary = true, focusRequester = first) { a.next() } }
     // Ember doesn't know yet which button confirms: the press that starts the setup tells it (SettingsActivity.startWith).
     // Next is there for touch alone; the controller's A and B are the answer here, so it takes no focus.
@@ -336,10 +340,10 @@ private val CARD_ROWS = 12.dp
 
 /**
  * Two option cards beside each other, equally high also when only one of them needs another line (the guide's rule). Not [beside]: one
- * under the other. Null leaves the place empty. Each card gets its place as a modifier.
+ * under the other. Null leaves the place empty. Each card gets its place as a modifier. The cards stand flush with the words and the buttons; their glow reaches past the edge.
  */
 @Composable
-private fun CardRow(beside: Boolean, vararg cards: (@Composable (Modifier) -> Unit)?, padding: PaddingValues = PaddingValues(4.dp)) {
+private fun CardRow(beside: Boolean, vararg cards: (@Composable (Modifier) -> Unit)?, padding: PaddingValues = PaddingValues(vertical = 4.dp)) {
     if (beside) Row(Modifier.fillMaxWidth().padding(padding).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
         cards.forEach { card -> card?.invoke(Modifier.weight(1f).fillMaxHeight()) ?: Spacer(Modifier.weight(1f)) }
     } else Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(CARD_ROWS)) {
@@ -358,7 +362,7 @@ private fun cardsBeside(cards: List<Pair<String, String>>): Boolean {
     // held upright one card per row, always
     if (heldUpright()) return false
     val measurer = rememberTextMeasurer()
-    val card = (screen - FireSetupSpec.WORDS_COMPACT * 2 - 8.dp - FireSpec.GAP) / 2 - 40.dp
+    val card = (screen - FireSetupSpec.WORDS_COMPACT * 2 - FireSpec.GAP) / 2 - 40.dp
     val density = LocalDensity.current
     fun fits(text: String, style: TextStyle, room: Dp, lines: Int): Boolean {
         val px = with(density) { room.roundToPx() }
@@ -457,14 +461,15 @@ private fun FollowHearth(a: SettingsActivity) {
     // read again after each change
     val match = remember(a.tick) { pr.matchHearth }
     val layout = remember(a.tick) { pr.hearthLayout }
-    Frame(a, SetupStep.HEARTH, "Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", content = {
-        // two rows with a switch, as in the settings and in the other apps: two cards under each other don't fit a handheld
-        Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(6.dp)) {
-            ToggleRow("Match Hearth", "Theme and accent come from Hearth", match, first) { pr.matchHearth = it; a.refresh() }
-            ToggleRow(
-                "Use Hearth\u2019s button layout",
-                if (pr.hearthLetter.isNotEmpty()) "The confirm button and its letter come from Hearth" else "The confirm button comes from Hearth", layout,
-            ) { pr.hearthLayout = it; a.refresh() }
+    // on the smallest screens held sideways the rows need the room of the sentence
+    val roomForText = LocalConfiguration.current.screenHeightDp.let { it >= 360 && it / LocalDensity.current.fontScale >= 300f }
+    Frame(a, SetupStep.HEARTH, "Hearth is on this device", if (roomForText) "Ember can follow it, so both look and work the same. You can change this later in the settings." else null, own = true, content = {
+        // the kit's box and words, the same in every app; where it doesn't fit, the box scrolls and the title stays
+        // the kit's row ends after two lines; the narrowest phones with large letters need a third
+        val whole = LocalConfiguration.current.screenWidthDp < 360 && LocalDensity.current.fontScale > 1.05f
+        FireSetupRows(LocalFire.current, Modifier.weight(1f, fill = false), rememberScrollState()) {
+            ToggleRow(FireHearthWords.MATCH, FireHearthWords.matchSub(volume = false), match, first, whole = whole) { pr.matchHearth = it; a.refresh() }
+            ToggleRow(FireHearthWords.LAYOUT, FireHearthWords.LAYOUT_SUB, layout, whole = whole) { pr.hearthLayout = it; a.refresh() }
         }
     }) {
         BackButton(a)
@@ -478,10 +483,11 @@ private fun FollowHearth(a: SettingsActivity) {
 private fun ConfirmButton(a: SettingsActivity) {
     if (!a.confirmAnswered) {
         // until the answer, the buttons of this page all mean an answer: pressing the button is the answer
-        Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "It is one of the four on the right. Ember sets the rest from it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
-            BackButton(a, focusable = false)
-            // for touch alone
-            Pill(if (a.fromSettings) "Cancel" else "I only use touch", back = a.fromSettings) { a.onlyTouch() }
+        Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "Then choose the letter on it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
+            // from the settings Cancel leads back: one button for it
+            if (!a.fromSettings) BackButton(a, focusable = false)
+            // for touch alone: A and B are both the answer, so nothing has the focus (from the settings Start cancels with a controller)
+            Pill(if (a.fromSettings) "Cancel" else "I only use touch", canFocus = false, back = a.fromSettings) { a.onlyTouch() }
         }
     } else {
         // the answer is shown and the step waits for Next; the confirm button now selects and the other goes back
@@ -513,7 +519,7 @@ private fun ButtonLetter(a: SettingsActivity) {
         },
     ) {
         BackButton(a)
-        Pill("Next", primary = true) { a.next() }
+        Pill(if (a.fromSettings) "Done" else "Next", primary = true) { a.next() }
     }
 }
 
@@ -532,17 +538,26 @@ private fun typeTour(l: Look): TourPage {
     return TourPage(
         setOf(Part.DPAD, Part.STICK, Part.FACE), 32f, false,
         listOf(
-            Item("D-pad", "Move between the keys", "Hold to go faster. The left stick works too"), Item(ok, "Type the key", "Hold it on a letter for ä, é and more"), Item(del, "Delete", "Hold it to keep deleting"),
-            Item(space, "Space"), Item(close, "Close the keyboard"),
+            Item("D-pad", "Move", "$HOLD_MOVE. The left stick works too"), Item(ok, "Type the key", HOLD_TYPE), Item(del, "Delete", HOLD_DELETE),
+            Item(space, "Space"), Item(close, "Close keyboard"),
         ),
     ) { s, pitch, show -> TypeCallouts(s, pitch, show, ok, del, space, close) }
 }
 
+// the same short words on the labels around the handheld and in the list; a label ends 24 before the frame (a test measures it)
+private const val HOLD_MOVE = "Hold to go faster"
+private const val HOLD_TYPE = "Hold for ä, é, ß"
+private const val HOLD_DELETE = "Hold to repeat"
+private const val CAPS = "Twice: caps lock"
+private const val LETTERS_AGAIN = "R1 again: letters"
+private const val NEXT_PAGE = "See next page"
+private const val ENTER_TOO = "Or Search, Done"
+
 private val shortcutTour = TourPage(
     setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), 50f, true,
     listOf(
-        Item("L1", "Capital letter", "Twice for caps lock"), Item("R1", "Symbols", "R1 again for letters"), Item("L2+R2", "Move the cursor", "One letter at a time"),
-        Item("Select", "Edit tools", "On the next page"), Item("Start", "Enter", "Or Search, Go, Done"),
+        Item("L1", "Capital letter", CAPS), Item("R1", "Symbols", LETTERS_AGAIN), Item("L2+R2", "Cursor left, right", "One letter at a time"),
+        Item("Select", "Edit tools", NEXT_PAGE), Item("Start", "Enter", ENTER_TOO),
     ),
 ) { s, pitch, show -> ShortcutCallouts(s, pitch, show) }
 
@@ -616,7 +631,6 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
     }
     val lit = remember { Lit() }
     var cardH by remember { mutableStateOf(0) }
-    val list = rememberScrollState()
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
         // the kit's 400-wide card where there is room for it and the large picture under it (about 190 + 272 with the
@@ -629,29 +643,29 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
                 val s = minOf(maxWidth / 780.dp, maxHeight / 296.dp, 1.15f)
                 val room = maxHeight
                 // the labels around the handheld need this much room, and the usual letters; else they become a list
-                if (s >= 0.92f && density.fontScale <= 1.05f) Box(Modifier.size(780.dp * s, 296.dp * s).litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
-                else Column(Modifier.fireListFade(list).verticalScroll(list)) { TourList(page, pitch.value, wide, room, Modifier.fillMaxWidth().litItem(lit)) }
+                if (s >= 0.92f && density.fontScale <= 1.05f) Box(Modifier.size(780.dp * s, 296.dp * s).testTag("tour labels").litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
+                else TourList(page, pitch.value, wide, room, Modifier.fillMaxWidth().testTag("tour list").litItem(lit))
             }
         }
         FireTourVeil(fp, lit.rect, 18.dp)
         if (roomy) FireTourCard(title, text, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
             TourButtons(a, "Next", first, fill = true)
-        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, stacked = stacked) {
+        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, stacked = stacked, small = maxHeight < 330.dp) {
             TourButtons(a, "Next", first, fill = stacked)
         }
     }
 }
 
-/** How the list of a tour page stands: the drawing's width, the words' width, one or two columns, and whether they stand below the drawing. */
-private class ListPlan(val picture: Int, val words: Int, val columns: Int, val below: Boolean, val gap: Int, val score: Float)
+/** How the list of a tour page stands: the drawing's width (0: none), the words' width, one or two columns, whether they stand below the drawing, and whether the second lines show. */
+private class ListPlan(val picture: Int, val words: Int, val columns: Int, val below: Boolean, val gap: Int, val score: Float, val lines: Boolean = true)
 
-/** A [ListPlan] with its last numbers: the distance of the rows and how high each one is. [fits]: all of it shows without scrolling. */
-private class ListPlace(val plan: ListPlan, val gap: Int, val rows: List<Int>, val fits: Boolean)
+/** A [ListPlan] with its last numbers: the distance of the rows and how high each one is. */
+private class ListPlace(val plan: ListPlan, val gap: Int, val rows: List<Int>)
 
 /**
  * The handheld and what its buttons do, as a list, on a screen too small for the labels around it. All of it shows at once in [room], because
- * nothing there can be scrolled with a controller: the list stands below the drawing or beside it, whichever leaves the larger drawing, and the rows
- * move closer together when they have to. Only where even that is too much it is higher than [room], and a finger scrolls it.
+ * nothing there can be scrolled: the list stands below the drawing or beside it, whichever leaves the larger drawing, and the rows
+ * move closer together when they have to. On the smallest screens the drawing is left out, and only where even that is too much the second lines too.
  */
 @Composable
 private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modifier: Modifier) {
@@ -688,6 +702,7 @@ private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modi
             val titleW = titles.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) }
             val fullW = maxOf(titleW, subs.maxOf { it.maxIntrinsicWidth(Constraints.Infinity) })
             val heights = mutableMapOf<Int, List<Int>>()
+            fun titleRows(w: Int) = List(n) { i -> maxOf(keys[i].minIntrinsicHeight(Constraints.Infinity), titles[i].minIntrinsicHeight(w)) }
             fun rows(w: Int) = heights.getOrPut(w) { List(n) { i ->
                 maxOf(keys[i].minIntrinsicHeight(Constraints.Infinity), titles[i].minIntrinsicHeight(w) + if (items[i].text.isEmpty()) 0 else subs[i].minIntrinsicHeight(w))
             } }
@@ -708,13 +723,22 @@ private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modi
             }
             fun best(gap: Int, width: Int) = plans.filter { it.gap == gap.dp.roundToPx() && it.picture >= width.dp.roundToPx() }.maxByOrNull { it.score }
             val fits = best(13, 200) ?: best(8, 150) ?: plans.maxByOrNull { it.score }
-            val plan = fits ?: if (wide) (inner * 0.5f).toInt().let { ListPlan(it, maxOf(1, minOf(fullW, inner - it - between - keyW - air)), 1, false, 13.dp.roundToPx(), 0f) }
-                else ListPlan(inner, maxOf(1, minOf(fullW, inner - keyW - air)), 1, true, 13.dp.roundToPx(), 0f)
+            // no room for a drawing: the words alone, in one column or two; no word may break
+            fun bare(): ListPlan {
+                val word = (titles + subs).maxOf { it.minIntrinsicWidth(Constraints.Infinity) }
+                for (lines in listOf(true, false)) for (gap in listOf(8, 4, 1).map { it.dp.roundToPx() }) for (columns in 1..2) {
+                    val words = minOf(if (lines) fullW else titleW, (inner - (columns - 1) * between) / columns - keyW - air)
+                    if (words >= word && listHeight(if (lines) rows(words) else titleRows(words), columns, gap) <= high) return ListPlan(0, words, columns, false, gap, 0f, lines)
+                }
+                return ListPlan(0, maxOf(1, minOf(titleW, inner - keyW - air)), 1, false, 0, 0f, false)
+            }
+            val plan = fits ?: bare()
+            val rows = if (plan.lines) rows(plan.words) else titleRows(plan.words)
             // the rows take the room that is left, up to their usual distance
             val picture = if (plan.below) (plan.picture * ratio).toInt() + air else 0
-            val spare = high - picture - listHeight(rows(plan.words), plan.columns, 0)
-            val gap = if (fits == null) plan.gap else (spare / (split(plan.columns).maxOf { it.count() } - 1)).coerceIn(plan.gap, 13.dp.roundToPx())
-            return ListPlace(plan, gap, rows(plan.words), fits != null)
+            val spare = high - picture - listHeight(rows, plan.columns, 0)
+            val gap = (spare / (split(plan.columns).maxOf { it.count() } - 1)).coerceIn(plan.gap, 13.dp.roundToPx())
+            return ListPlace(plan, gap, rows)
         }
         val place = known.getOrPut(c.maxWidth to high) { work() }
         val plan = place.plan
@@ -723,15 +747,16 @@ private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modi
         val parts = split(plan.columns)
         val listH = listHeight(place.rows, plan.columns, gap)
         val height = if (plan.below) pictureH + air + listH else maxOf(pictureH, listH)
-        val edge = if (place.fits) ((room.roundToPx() - height) / 2).coerceIn(air, side) else air
+        val edge = ((room.roundToPx() - height) / 2).coerceIn(air, side)
         val listW = plan.columns * (keyW + air + plan.words) + (plan.columns - 1) * between
         val picture = m[0].measure(Constraints.fixed(plan.picture, pictureH))
-        val placed = List(n) { i -> Triple(keys[i].measure(Constraints()), titles[i].measure(Constraints(maxWidth = plan.words)), subs[i].measure(Constraints(maxWidth = plan.words))) }
+        val placed = List(n) { i -> Triple(keys[i].measure(Constraints()), titles[i].measure(Constraints(maxWidth = plan.words)), if (plan.lines) subs[i].measure(Constraints(maxWidth = plan.words)) else null) }
         layout(c.maxWidth, height + 2 * edge) {
-            val group = if (plan.below) maxOf(plan.picture, listW) else plan.picture + between + listW
+            val beside = if (plan.picture == 0) 0 else plan.picture + between
+            val group = if (plan.below) maxOf(plan.picture, listW) else beside + listW
             val left = (c.maxWidth - group) / 2
-            picture.place(if (plan.below) (c.maxWidth - plan.picture) / 2 else left, edge + if (plan.below) 0 else (height - pictureH) / 2)
-            val listX = if (plan.below) (c.maxWidth - listW) / 2 else left + plan.picture + between
+            if (plan.picture > 0) picture.place(if (plan.below) (c.maxWidth - plan.picture) / 2 else left, edge + if (plan.below) 0 else (height - pictureH) / 2)
+            val listX = if (plan.below) (c.maxWidth - listW) / 2 else left + beside
             parts.forEachIndexed { column, part ->
                 var y = edge + if (plan.below) pictureH + air else (height - listH) / 2
                 val x = listX + column * (keyW + air + plan.words + between)
@@ -739,7 +764,7 @@ private fun TourList(page: TourPage, pitch: Float, wide: Boolean, room: Dp, modi
                     val (key, title, sub) = placed[i]
                     key.place(x + keyW - key.width, y)
                     title.place(x + keyW + air, y)
-                    sub.place(x + keyW + air, y + title.height)
+                    sub?.place(x + keyW + air, y + title.height)
                     y += place.rows[i] + gap
                 }
             }
@@ -774,12 +799,11 @@ private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: Strin
             line(listOf(Offset(602f, rows.first() - 14), Offset(602f, rows.last() + 14)))
         }
     }
-    Callout(s, show, true, pad.y, "D-pad", "Move", "Hold to go faster")
-    Callout(s, show, true, stick.y, "Stick", "Move", "Tilt further for faster")
-    Callout(s, show, false, rows[0], ok, "Type the key", "Hold for ä, é and more")
-    Callout(s, show, false, rows[1], del, "Delete", "Hold to keep deleting")
+    Callout(s, show, true, pad.y, "D-pad", "Move", HOLD_MOVE)
+    Callout(s, show, true, stick.y, "Stick", "Move", "Tilt to go faster")
+    Callout(s, show, false, rows[0], ok, "Type the key", HOLD_TYPE)
+    Callout(s, show, false, rows[1], del, "Delete", HOLD_DELETE)
     Callout(s, show, false, rows[2], space, "Space")
-    // short, so it stays clear of the panel's edge on the G2
     Callout(s, show, false, rows[3], close, "Close keyboard")
 }
 
@@ -807,11 +831,11 @@ private fun BoxScope.ShortcutCallouts(s: Float, pitch: Float, show: Float) {
         }
     }
     Callout(s, show, true, 36f, "L2", "Cursor left")
-    Callout(s, show, true, 98f, "L1", "Capital letter", "Twice for caps lock")
-    Callout(s, show, true, 256f, "Select", "Edit tools", "On the next page")
+    Callout(s, show, true, 98f, "L1", "Capital letter", CAPS)
+    Callout(s, show, true, 256f, "Select", "Edit tools", NEXT_PAGE)
     Callout(s, show, false, 36f, "R2", "Cursor right")
-    Callout(s, show, false, 98f, "R1", "Symbols", "R1 again for letters")
-    Callout(s, show, false, 256f, "Start", "Enter", "Or Search, Done")
+    Callout(s, show, false, 98f, "R1", "Symbols", LETTERS_AGAIN)
+    Callout(s, show, false, 256f, "Start", "Enter", ENTER_TOO)
 }
 
 @Composable
@@ -865,6 +889,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         }
     }
     kb.look = a.look
+    kb.animate = LocalAnim.current
     val sample: @Composable (Modifier) -> Unit = { m ->
         Box(m.height(46.dp).fireSolid(fp, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
             Row {
@@ -902,30 +927,28 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         Column(Modifier.fillMaxSize().padding(top = if (roomy) 0.dp else with(density) { cardH.toDp() } + FireSpec.EDGE * 2)) {
             // the words being edited, where there is room for them (a short screen may have none between the card and the keys)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
-                if (maxHeight >= 46.dp) sample(Modifier.align(if (roomy) Alignment.TopEnd else Alignment.BottomEnd).fillMaxWidth(if (wide) 0.4f else 1f))
+                // beside the card, or between it and the keys: clear of both and of their glow, else they are left out
+                if (roomy) { if (maxWidth * 0.6f >= FireTourSpec.CARD_WIDTH + 24.dp) sample(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.4f)) }
+                else if (maxHeight >= 70.dp) sample(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (wide) 0.4f else 1f))
             }
             Box(Modifier.padding(start = side, end = side, bottom = FireSpec.EDGE).testTag("edit tools").litItem(lit).clip(RoundedCornerShape(26.dp))) {
                 CompositionLocalProvider(LocalDensity provides if (wide) density else androidx.compose.ui.unit.Density(density.density * small, minOf(density.fontScale, 1f))) {
-                    KeyboardView(kb, onKey = { _, _ -> }, onHint = {})
+                    KeyboardView(kb, onKey = { _, _ -> }, onHint = {}, camera = false)
                 }
             }
         }
         FireTourVeil(fp, lit.rect, 26.dp)
         if (roomy) FireTourCard(
             "Fix text with Select", text, 2, 3, fp,
-            Modifier.padding(start = side, end = side, top = FireSpec.EDGE).then(if (wide) Modifier.fillMaxWidth(0.55f) else Modifier.fillMaxWidth()).testTag("tour card").onSizeChanged { measured(it.height) },
+            Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) },
         ) { TourButtons(a, TRY_IT, first, fill = true) }
-        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) }, text = listOf(text, out, null)[less], below = !wide || !hints, stacked = !wide && !hints) {
+        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) }, text = listOf(text, out, null)[less], below = !wide || !hints, stacked = !wide && !hints, small = maxHeight < 330.dp) {
             TourButtons(a, TRY_IT, first, fill = !wide && !hints)
         }
     }
 }
 
 // ---------------------------------------------------------------- try it
-
-/** Try it's forward button: "Skip" until all four tasks are done, or without them something was typed (the kit's fireSetupNext), then "Next", or "Done" from the settings. */
-private fun tryLabel(a: SettingsActivity, allDone: Boolean): String =
-    if (a.fromSettings && allDone) "Done" else fireSetupNext(skippable = true, allDone = allDone)
 
 /**
  * A field with Ember open and four small tasks. Nothing typed here is kept. With the keyboard closed it is a step like the
@@ -973,7 +996,7 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         val panel = !typing && !a.fromSettings && maxWidth >= FireSpec.NARROW
         val upright = maxWidth < FireSpec.NARROW
         // Back and Skip stand in the last line on every screen, with and without hints, as in every step. Opened from the settings
-        // they stand under the step, which then just fits a handheld: they keep 16 above the bar (the guide: at least 12), and
+        // they stand under the step, which then just fits a handheld: they keep 14 above the bar (the guide: at least 12), and
         // the gaps tighten a little more where Android's status bar takes some of the height.
         val oneLine = !typing && !a.fromSettings
         val roomy = maxHeight >= 500.dp || oneLine
@@ -983,15 +1006,15 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
         val squeeze = if (roomy) 0f else ((467f - maxHeight.value) / 24f).coerceIn(0f, 1f)
         val buttons: @Composable RowScope.() -> Unit = {
             BackButton(a)
-            // only going on once it is done has the accent; Skip is a plain button
-            Pill(tryLabel(a, ready), primary = ready) { a.next() }
+            // only going on once it is done has the accent; Skip is a plain button. From the settings there is nothing to go on to: Back alone
+            if (!a.fromSettings) Pill(fireSetupNext(skippable = true, allDone = ready), primary = ready) { a.next() }
         }
         Column(Modifier.fillMaxSize()) {
             if (a.fromSettings && !typing) FireHeader(side = 28.dp) { EmberTitle(settingsPart(SetupStep.TRY), "Settings") { a.onBackPressedDispatcher.onBackPressed() } }
             val words: @Composable (Modifier) -> Unit = { room -> CompositionLocalProvider(LocalInFade provides true) { Column(
                     room.fillMaxWidth().fireListFade(scroll).verticalScroll(scroll)
                         .padding(horizontal = if (typing) 20.dp else if (panel) FireSetupSpec.WORDS else edge)
-                        .padding(top = if (typing) 10.dp else (14f - 8f * squeeze).dp, bottom = if (typing) 10.dp else if (roomy) 14.dp else 16.dp),
+                        .padding(top = if (typing) 10.dp else (14f - 8f * squeeze).dp, bottom = if (typing) 10.dp else 14.dp),
                     verticalArrangement = Arrangement.spacedBy(if (typing) 8.dp else (10f - 3f * squeeze).dp, if (typing) Alignment.Top else Alignment.CenterVertically),
                 ) {
                     if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1018,7 +1041,7 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
                         val beside = cardsBeside(tasks.map { it.second to it.third })
                         fun card(i: Int): @Composable (Modifier) -> Unit = { FireOptionCard(tasks[i].second, tasks[i].third, fp, false, it, LocalAnim.current, task = FireSetupTask(i in done, i == current)) }
                         Column(verticalArrangement = Arrangement.spacedBy(CARD_ROWS)) {
-                            tasks.indices.chunked(2).forEach { row -> CardRow(beside, card(row[0]), card(row[1]), padding = PaddingValues(horizontal = 4.dp)) }
+                            tasks.indices.chunked(2).forEach { row -> CardRow(beside, card(row[0]), card(row[1]), padding = PaddingValues(0.dp)) }
                         }
                     }
                     if (!typing && !oneLine) Row(Modifier.padding(top = if (roomy) 14.dp else (6f - 4f * squeeze).dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
@@ -1079,7 +1102,7 @@ private fun TryField(text: String, onChange: (String) -> Unit, focusRequester: F
                     else -> false
                 }
             },
-        textStyle = TextStyle(color = p.text, fontSize = 18.sp),
+        textStyle = fireText(FireType.ROW, p.text),
         cursorBrush = SolidColor(p.accent),
         singleLine = true,
         // no automatic capitals, so "Make a capital" is really tried
@@ -1103,7 +1126,7 @@ private fun Ready(a: SettingsActivity) {
     val first = rememberFirst()
     Frame(
         a, SetupStep.READY, "Ember is ready",
-        "Open any text field and Ember appears. The Ember icon on the keyboard opens the settings; the tour is there again under Try it.",
+        "Open any text field and Ember appears. The sliders on the keyboard open the settings; the tour is there again under Try it.",
     ) {
         BackButton(a)
         Pill("Open settings") { a.openSettings() }
