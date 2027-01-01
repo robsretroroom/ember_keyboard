@@ -10,6 +10,13 @@ For the next test version, no extra version for these (Paul, 1 January). Build o
 
 - A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. It comes with the next kit, which makes it easier for every app: wait for that kit.
 - "Select" in the edit tools is very small on a phone with large letters, because its key is narrow. It is still whole.
+- **L1 on the symbols turns between the two pages** (Paul, 1 January; until now it presses Shift there without a hint). This replaces "L1 does nothing new there" under "Symbols" below.
+  - On the first page L1 opens "More symbols", on the second it goes back to the first. Pressed twice quickly, it turns twice; no lock. What Shift was set to on the letters stays as it was.
+  - The focus stays in its place: the same row, and the key nearest to where it was. Only the keys "More" and "?123" move it to the key that leads back, as now.
+  - Hints: "L1 More" on the first page, "L1 ?123" on the second, by finger too. Where the bar is full, they go in the usual order.
+  - The keys "More" and "?123" stay. R1 still goes to the letters. Nothing changes on the number pad, in the emoji and in the edit tools.
+  - The settings' text about the keys names L1 too: "Symbols with R1, more of them with L1".
+  - Tests: there and back from every key, twice quickly, held down (it turns once), and after Caps lock on the letters. Pictures of both pages with the new hint, in every shape, and with large letters.
 
 Besides:
 
