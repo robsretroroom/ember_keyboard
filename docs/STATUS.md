@@ -1,12 +1,14 @@
 # Status
 
-Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
+Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc21**, version code 29, commit `1802c37` on `release-0.3.0`, kit 42 (`cbb11ad`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc22**, version code 30, commit `b1e7ceb` on `release-0.3.0`, kit 43 (`e81ab4d`). Newest full release: 0.2.2.
 
 ## List for the next version
 
-- Nothing is open. New wishes go here; build only on Paul's "start".
+- Nothing is ordered. New wishes go here; build only on Paul's "start". The guide chat checks rc22 against `docs/GUIDE-CHECK.md`; the file stays until then.
+- Left as they are in rc22, by Paul's order: B11, B14, B17, B22, B28, B33 and B37 of that file.
+- New in the guide with kit 43 and not ordered: a tap on a row that Hearth locks says "Hearth sets this. See Settings, Hearth".
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
@@ -17,7 +19,9 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
 - **G2:** Match Hearth switched on in the first step with the real Hearth: 6 steps become 5. The letter of the confirm button coming from the real Hearth.
 - **G2:** the setup with the controller, "Try it yourself" while the keyboard opens and closes, the "Controller" list, the red icon.
-- **G2, new in rc21:** the three cards of the tour; the frame of "Fix text with Select" is clear of the screen's edge.
+- **G2, new in rc22:** "More" on the symbols and "?123" back, with the controller and by finger; "Button layout" in the settings asks for the letter too, and Start cancels it; the messages (root refused, no browser); TalkBack on the keyboard's bar; "Remove animations" on the keys.
+- **Phone held sideways with a camera cut-out, new in rc22:** keyboard and settings stay clear of it.
+- **G2, since rc21:** the three cards of the tour; the frame of "Fix text with Select" is clear of the screen's edge.
 - **G2, new in rc20:** only the owner line at the top of Ember's licence.
 - **G2, since rc19:** the settings open on the last page's card, also from the Ember icon on the keyboard; the focus is back on the row after a window, the tour and "Try it", also after a finger; Android's back gesture; Start on every card of the tour.
 - **G2, since rc17:** the setup's large buttons with the controller and by touch, B in "Back"; "Try it yourself" while the keyboard opens. A finger on "A Select" in the settings: it does what A does on the row that had the focus. The windows' own hints.
@@ -39,14 +43,18 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **Key popups:** the lighter brown with the thin accent edge; for keys that type one letter, digit or symbol, not emoji, ".com" or accents; never in password and PIN fields. On at first. The clear strip above the keys is there only when popups are.
 - **Setup:** Welcome (confirm button by a press, then Hearth), Turn on (can't be skipped), Your keys, Look, Tour and try, Done. "Look" is left out while Match Hearth is on and Hearth is there. "Next" on the first step brings the confirm question later; "I only use touch" goes on to the letter layout, which starts with the device's language on new installs only. "Run the setup again" asks nothing first and keeps the settings.
 - **Without button hints** (narrow, no controller) the setup keeps its words; the one exception is "Tap here, then type", without tasks, "Skip" until something is typed. The tasks come back with a controller, and what was typed counts.
-- "Skip" in "Try it yourself" is glass, not in the accent colour (Paul, 31 December).
+- "Skip" in "Try it yourself" is glass, not in the accent colour (Paul, 31 December). From the settings "Back" stands there alone.
 - **The last page** (`SettingsActivity.lastPage`) is only in memory, as long as Ember's process lives; that is also as long as Ember is the keyboard. A row that opens a part of the setup gives its title (`openFromSettings`), and that row has the focus again afterwards.
 - **The tour's cards:** where the hints show, only "Next" stands on the card; else Back, Skip tour and Next.
 - **Hints by touch:** a finger takes the focus away (Android), so "A Select" does what A did on the thing that had it when the finger came down (`ConfirmTap`). After a page change by touch nothing has the focus yet, and it does nothing, as A.
-- "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there.
+- "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there, so nothing has the focus, and Start cancels. Then it asks for the letter, unless Hearth sends it.
+- **Symbols:** "More" took its room from the space bar alone, so every other key of the first page kept its place. L1 does nothing new there. The second page keeps the numbers on top; its third row is ten keys wide, so all the signs fit.
+- **Hints:** "Select Edit tools" stands on the letters, not in the edit tools; it is the first to go where the bar is full.
+- **The settings' cards:** each line has shorter ones (`shorterLines`), and the longest that fits on one line is taken.
+- **Messages** are Ember's own (`SettingsActivity.say`), never Android's.
 - "Show button hints" off always wins and hides the slim touch row too. The keyboard decides when it opens, so its height doesn't change while typing.
 - "Use Hearth's button layout" locks "Button layout"; the letter is locked only when Hearth sends one. "Controller" is never locked.
-- "A Select" leaves the bar, and A is silent, where A does nothing. Start closes the settings without a hint.
+- "A Select" leaves the bar, and A is silent, where A does nothing. "Start Close" stands in the settings' bar. In "Try it yourself" Start does nothing.
 - The accent heading says "Set in Hearth" while Hearth sets the colour, also with the focus on a circle.
 - "About this setting" is there only from 800 x 440; a test checks that every text fits.
 - On 4:3 and square screens option cards stand one under the other as soon as a word would be cut (rc15, Claude's way to meet "no word is cut").
@@ -59,7 +67,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - For Ember: updates, "What changed", backup, "Follow system", an "Animations" switch (it follows Android), a row "Learn the confirm button", a splash, a quick menu.
 - Android's backup: a restored one made Ember skip the setup after a new install.
 - Cards instead of rows for the Hearth step; small accent circles with a ring; the darker popup (look 2).
-- Sample words on the tour's third page on the G2: no room.
+- Sample words on the tour's third page where they have no room, as on the G2.
 
 ## Later
 
@@ -74,5 +82,6 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - Compose keeps the focus off clickable things in touch mode; `FocusBox` sets `canFocus` itself. A frame in a `BoxWithConstraints` comes a moment later: ask for the focus with `ask()`.
 - Android's touch mode in a test: `setInTouchMode` alone doesn't reach an open window; tell its `ViewTreeObserver` too (`afterAFingerTheFocusComesBackWithTheFirstButton`). `lastPage` lives for the whole run: set it to 0 first.
 - In a `FireHint` name `onClick` when it isn't the lambda at the end: the fourth place is `onFirst` since kit 42.
+- `delay()` in a test runs in real time: what ends by itself after a while uses the view's `postDelayed`. After a change of state a picture needs `rule.waitForIdle()`.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
 - Kit commits that a released version uses must never be deleted: the builds fetch them.
