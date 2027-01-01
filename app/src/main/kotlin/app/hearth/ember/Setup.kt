@@ -463,9 +463,11 @@ private fun FollowHearth(a: SettingsActivity) {
     val layout = remember(a.tick) { pr.hearthLayout }
     Frame(a, SetupStep.HEARTH, "Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", own = true, content = {
         // the kit's box and words, the same in every app; where it doesn't fit, the box scrolls and the title stays
+        // the kit's row ends after two lines; the narrowest phones with large letters need a third
+        val whole = LocalConfiguration.current.screenWidthDp < 360 && LocalDensity.current.fontScale > 1.05f
         FireSetupRows(LocalFire.current, Modifier.weight(1f, fill = false), rememberScrollState()) {
-            ToggleRow(FireHearthWords.MATCH, FireHearthWords.matchSub(volume = false), match, first) { pr.matchHearth = it; a.refresh() }
-            ToggleRow(FireHearthWords.LAYOUT, FireHearthWords.LAYOUT_SUB, layout) { pr.hearthLayout = it; a.refresh() }
+            ToggleRow(FireHearthWords.MATCH, FireHearthWords.matchSub(volume = false), match, first, whole = whole) { pr.matchHearth = it; a.refresh() }
+            ToggleRow(FireHearthWords.LAYOUT, FireHearthWords.LAYOUT_SUB, layout, whole = whole) { pr.hearthLayout = it; a.refresh() }
         }
     }) {
         BackButton(a)
@@ -645,7 +647,7 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
         FireTourVeil(fp, lit.rect, 18.dp)
         if (roomy) FireTourCard(title, text, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }) {
             TourButtons(a, "Next", first, fill = true)
-        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, stacked = stacked) {
+        } else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).onSizeChanged { cardH = it.height }, stacked = stacked, small = maxHeight < 330.dp) {
             TourButtons(a, "Next", first, fill = stacked)
         }
     }
@@ -937,7 +939,7 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
             "Fix text with Select", text, 2, 3, fp,
             Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) },
         ) { TourButtons(a, TRY_IT, first, fill = true) }
-        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) }, text = listOf(text, out, null)[less], below = !wide || !hints, stacked = !wide && !hints) {
+        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) }, text = listOf(text, out, null)[less], below = !wide || !hints, stacked = !wide && !hints, small = maxHeight < 330.dp) {
             TourButtons(a, TRY_IT, first, fill = !wide && !hints)
         }
     }

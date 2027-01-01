@@ -179,7 +179,7 @@ fun FireEmberKey(
             )
             else if (key.label.isNotEmpty()) {
                 val style = fireText(if (letter && key.label.length <= 2) 19.sp else 15.sp, fg, when { key.kind == EmberKeyKind.Enter -> FontWeight.Bold; focused || !letter -> FontWeight.SemiBold; else -> FontWeight.Medium })
-                if (key.label.length <= 2) BasicText(key.label, style = style, maxLines = 1) else KeyWord(key.label, style, lines = 1, usual = usual)
+                if (letter && key.label.length <= 2) BasicText(key.label, style = style, maxLines = 1) else KeyWord(key.label, style, lines = 1, usual = usual)
             }
         }
     }

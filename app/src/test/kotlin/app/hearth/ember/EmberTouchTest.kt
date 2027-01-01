@@ -1333,6 +1333,8 @@ class EmberTouchTest {
             assertEquals("$what: Skip tour works by finger", SetupStep.READY, a.step)
             close()
             a = screen({ it.controllerMode = mode; it.setupDone = false }, state)
+            // the narrowest phone has no room for the hint of B, as the kit's bar decides
+            if (words().none { "Back" in texts(it) }) { assertTrue(what, shape.startsWith("w320")); close(); continue }
             if (a.hintsShown) a.tapHint("Back", 28f, high.toInt()) else button("Back").let { a.tapAt(it.x, it.y) }
             assertEquals("$what: Back works by finger", SetupStep.WELCOME, a.step)
             close()
@@ -1416,7 +1418,12 @@ class EmberTouchTest {
             RuntimeEnvironment.setQualifiers(shape)
             RuntimeEnvironment.setFontScale(scale)
             screen { }
-            for (n in words()) for (c in settingsCards) if (texts(n).any { it == c.sub || it == c.title } && cutOrBroken(n)) bad += "$shape $scale: ${texts(n)}"
+            val all = words()
+            for (c in settingsCards) {
+                if (all.any { c.title in texts(it) && cutOrBroken(it) }) bad += "$shape $scale: ${c.title}"
+                val n = all.firstOrNull { t -> texts(t).any { it == c.sub || it in shorterLines.getValue(c.title) } }
+                if (n == null || cutOrBroken(n)) bad += "$shape $scale: ${n?.let { texts(it) }} of ${c.title}"
+            }
             close()
         }
         assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())

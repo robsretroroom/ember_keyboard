@@ -134,9 +134,11 @@ fun EmberApp(a: SettingsActivity) {
 @Composable
 private fun BoxScope.Messages(a: SettingsActivity, step: SetupStep?) {
     val now = a.message ?: return
-    LaunchedEffect(now) {
-        kotlinx.coroutines.delay(3000)
-        if (a.message === now) a.message = null
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(now) {
+        val end = Runnable { if (a.message === now) a.message = null }
+        view.postDelayed(end, 3000)
+        onDispose { view.removeCallbacks(end) }
     }
     val large = step != null && !a.fromSettings && step !in TOUR
     val bar = if (large) FireWideSpec.EDGE + FireWideSpec.BUTTON else if (LocalHintsShown.current) FireSpec.BAR else 0.dp
@@ -366,7 +368,7 @@ private suspend fun FocusRequester.comeBack(input: androidx.compose.ui.input.Inp
 @Composable
 private fun SettingRow(
     title: String, desc: String?, onClick: () -> Unit, focusRequester: FocusRequester?, onFocus: () -> Unit, locked: Boolean = false,
-    end: ListEnd = ListEnd.None, ember: Boolean? = null, aboutText: String? = null, acts: Boolean = true, right: @Composable RowScope.(Boolean) -> Unit = {},
+    end: ListEnd = ListEnd.None, ember: Boolean? = null, aboutText: String? = null, acts: Boolean = true, /** Every line of [desc], where the kit's row would cut it. */ whole: Boolean = false, right: @Composable RowScope.(Boolean) -> Unit = {},
 ) {
     val about = LocalAbout.current
     val own = remember { FocusRequester() }
@@ -383,13 +385,14 @@ private fun SettingRow(
     ) {
         val focused = LocalItemFocused.current
         DeadRow(locked || !acts)
-        FireSettingRow(title, LocalFire.current, focused, sub = desc?.takeIf { it.isNotEmpty() }, ember = ember, animate = LocalAnim.current, locked = locked) { right(focused) }
+        if (whole && desc != null) WholeWords(title, desc) { right(focused) }
+        else FireSettingRow(title, LocalFire.current, focused, sub = desc?.takeIf { it.isNotEmpty() }, ember = ember, animate = LocalAnim.current, locked = locked) { right(focused) }
     }
 }
 
 @Composable
-fun ToggleRow(title: String, desc: String?, on: Boolean, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None, about: String? = null, onChange: (Boolean) -> Unit) {
-    SettingRow(title, desc, { onChange(!on) }, focusRequester, onFocus, end = end, aboutText = about) { focused -> FireSwitch(on, LocalFire.current, onFocusFill = focused) }
+fun ToggleRow(title: String, desc: String?, on: Boolean, focusRequester: FocusRequester? = null, onFocus: () -> Unit = {}, end: ListEnd = ListEnd.None, about: String? = null, whole: Boolean = false, onChange: (Boolean) -> Unit) {
+    SettingRow(title, desc, { onChange(!on) }, focusRequester, onFocus, end = end, aboutText = about, whole = whole) { focused -> FireSwitch(on, LocalFire.current, onFocusFill = focused) }
 }
 
 @Composable
@@ -422,7 +425,7 @@ private fun ReadRow(title: String, text: String, aboutText: String = text, end: 
 
 /** The kit's setting row, drawn here with every line of its words. */
 @Composable
-private fun WholeWords(title: String, text: String) {
+private fun WholeWords(title: String, text: String, right: @Composable RowScope.() -> Unit = {}) {
         val fp = LocalFire.current
         val focused = LocalItemFocused.current
         val animate = LocalAnim.current
@@ -436,6 +439,7 @@ private fun WholeWords(title: String, text: String) {
                 BasicText(title, style = fireText(FireType.ROW, fireInk(focused, fp.onFocus, fp.text, animate), FontWeight.SemiBold))
                 BasicText(text, style = fireText(FireType.SMALL, fireInk(focused, fp.onFocusSub, fp.sub, animate)))
             }
+            right()
         }
 }
 
@@ -465,6 +469,27 @@ fun Choices(
 val emberSharedCards: List<FireCardSpec> = FireSettingsBottomRow.zip(
     listOf("Theme, accent, keys", "Buttons, stick, triggers", "Version, privacy, licences"),
 ) { card, sub -> card.copy(sub = sub) }
+
+/** A card's line always stands on one line: on a narrow card, or with large letters, the longest of these that fits. The card's own line comes first. */
+internal val shorterLines = mapOf(
+    "Typing" to listOf("Letters, emoji", "Letters"), "Try it" to listOf("Try Ember"), "Hearth" to listOf("Look and buttons", "Its look"),
+    "Look and sound" to listOf("Theme, accent", "Theme"), "Controls" to listOf("Buttons, stick", "Buttons"), "System" to listOf("Version, licences", "Version"),
+)
+
+/** [cards] with the lines that fit a card on a page [width] wide (the kit's measures: three cards beside each other, or two). */
+@Composable
+private fun fitting(cards: List<FireCardSpec>, width: Dp): List<FireCardSpec> {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = fireText(FireType.BODY, LocalFire.current.sub)
+    val density = LocalDensity.current
+    val columns = if (width >= FireSettingsHomeSpec.WIDE) 3 else 2
+    val card = (width - (if (width < FireSettingsHomeSpec.COMPACT) 16.dp else 28.dp) * 2 - FireSpec.GAP * (columns - 1)) / columns
+    val room = with(density) { (card - if (card < 220.dp) 32.dp else 44.dp).toPx() } - 1f
+    return cards.map { c ->
+        val all = listOf(c.sub) + shorterLines[c.title].orEmpty()
+        c.copy(sub = all.firstOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room } ?: all.last())
+    }
+}
 
 /** The six cards of the first page, in order: Ember's three, then the three every app has. Each opens its page. */
 val settingsCards: List<FireCardSpec> = EmberSettingsCards + emberSharedCards
@@ -544,7 +569,7 @@ private fun SettingsScreen(a: SettingsActivity) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { NotYourKeyboard(a) }
                 if (LocalHintsShown.current) FireBottomBar(fp, settingsHints(a, "Select", null), side = side)
             }
-            else -> SettingsHome(a, page, backFocused, backModifier, settingsHints(a, "Open", pages))
+            else -> SettingsHome(a, page, maxWidth, backFocused, backModifier, settingsHints(a, "Open", pages))
         }
         // the unseen place for the focus while a page is swapped (see SettingsActivity.parkFocus); it takes no room
         Box(Modifier.size(1.dp).focusProperties { canFocus = a.parking }.focusRequester(a.focusPark).focusable())
@@ -553,7 +578,7 @@ private fun SettingsScreen(a: SettingsActivity) {
 
 /** The first page: one card per page in the kit's scrolling grid, the one last opened focused. */
 @Composable
-private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, backModifier: Modifier, hints: List<FireHint>) {
+private fun SettingsHome(a: SettingsActivity, page: Int, width: Dp, backFocused: Boolean, backModifier: Modifier, hints: List<FireHint>) {
     val fp = LocalFire.current
     val first = remember { FocusRequester() }
     // the grid is laid out a moment later (the kit's BoxWithConstraints): ask until the card is there
@@ -563,7 +588,7 @@ private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, b
     val open = { i: Int -> a.parkFocus(); a.tab = i; a.detail = true }
     ConfirmDoes(focusedCard >= 0) { a.tapSound(FireSound.Select); open(lastCard) }
     FireSettingsHome(
-        FireApp.Ember, "Ember", EmberSettingsCards, fp, focusedCard, bar = LocalHintsShown.current,
+        FireApp.Ember, "Ember", fitting(EmberSettingsCards, width), fp, focusedCard, bar = LocalHintsShown.current,
         animate = LocalAnim.current, hints = hints,
         cardModifier = { i ->
             Modifier
@@ -579,7 +604,7 @@ private fun SettingsHome(a: SettingsActivity, page: Int, backFocused: Boolean, b
         },
         onCard = { a.tapSound(FireSound.Select); open(it) },
         onBack = { a.tapBack() }, backFocused = backFocused, backModifier = backModifier,
-        shared = emberSharedCards,
+        shared = fitting(emberSharedCards, width),
     )
 }
 
