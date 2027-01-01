@@ -1797,7 +1797,7 @@ class EmberTouchTest {
         screen({ it.setupDone = false; it.controllerMode = FireControllerMode.On }) { putInt("step", SetupStep.TURN_ON.ordinal); putIntArray("trail", intArrayOf(0)) }.also { a ->
             for (i in 0..6) { if ("Use root instead" in focused()) break; a.press(down) }
             assertTrue("${focused()}", "Use root instead" in focused())
-            a.heard = { sounds += it }
+            a.heard = { sounds += it }; a.su = "no-su-here"
             a.dispatchKeyEvent(android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_DOWN, confirm, 0)); a.dispatchKeyEvent(android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_UP, confirm, 0))
             for (i in 0..200) { if (a.message != null) break; Thread.sleep(10); Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
             assertEquals("No root access. Use Android\u2019s list instead.", a.message?.text)
@@ -1808,7 +1808,7 @@ class EmberTouchTest {
         // the answer comes after Ember left the screen
         val made = Robolectric.buildActivity(SettingsActivity::class.java).create().start().postCreate(null).resume().visible()
         made.pause().stop()
-        made.get().heard = { sounds += it }
+        made.get().heard = { sounds += it }; made.get().su = "no-su-here"
         made.get().useRoot()
         for (i in 0..200) { if (made.get().message != null) break; Thread.sleep(10); Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
         assertEquals("No root access. Use Android\u2019s list instead.", made.get().message?.text)

@@ -168,6 +168,8 @@ class SettingsActivity : ComponentActivity() {
 
     /** For the tests: every sound that is played. */
     internal var heard: ((FireSound) -> Unit)? = null
+    /** For the tests: a computer's own "su" may wait for a password. */
+    internal var su = "su"
 
     /** 1 while the focused button leads back (Back, Cancel, Close, Skip tour, the header's arrow): A on it plays Back. */
     val backButtons = mutableIntStateOf(0)
@@ -513,7 +515,7 @@ class SettingsActivity : ComponentActivity() {
         view.postDelayed(press, 150)
         Thread {
             val ok = try {
-                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "ime enable $imeId && ime set $imeId"))
+                val p = Runtime.getRuntime().exec(arrayOf(su, "-c", "ime enable $imeId && ime set $imeId"))
                 p.waitFor() == 0
             } catch (_: Exception) {
                 false
