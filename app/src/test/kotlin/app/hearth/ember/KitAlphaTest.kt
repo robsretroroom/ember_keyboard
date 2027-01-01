@@ -47,6 +47,7 @@ private val ACCENTS = listOf("Amber" to 0xFFFFB454, "Mint" to 0xFF7CE0C3, "Blue"
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = WIDE, application = android.app.Application::class)
 class KitAlphaTest {
+    @get:org.junit.Rule(order = -1) val quick = QuickClock()
     @get:Rule(order = 0)
     val register = object : org.junit.rules.TestWatcher() {
         override fun starting(description: org.junit.runner.Description) {
@@ -168,7 +169,39 @@ class KitAlphaTest {
     @Test fun tabsStayWhole() { val tabs = listOf("Favorites", "Recent", "SNES", "Game Boy Advance", "PlayStation", "Nintendo 64", "PSP").map { FireScrollTab(it, it, 12) }; var wide by mutableStateOf(520.dp); var on by mutableStateOf("PlayStation"); val st = androidx.compose.foundation.lazy.LazyListState()
         rule.setContent { EmberFireType { val p = pal(FireMode.Dark); Box(Modifier.background(p.bg).fillMaxSize().padding(20.dp)) { Box(Modifier.width(wide)) { FireScrollTabs(tabs, on, p, Modifier.testTag("row"), maxWidth = null, animate = false, state = st, item = { _, t, o -> FireScrollTabLabel(t, o, false, p, false, Modifier.testTag(t.id)) }) } } } }
         for (w in listOf(520.dp, 400.dp, 330.dp, 290.dp, 480.dp)) for (t in listOf("PlayStation", "SNES", "PSP", "Favorites")) { on = t; rule.waitForIdle(); wide = w; rule.waitForIdle(); wide = w - 60.dp; rule.waitForIdle()
-            val u = box(t); val c = rule.onNodeWithTag(t, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot; println("ALPHA-TAB $t $w ${st.layoutInfo.viewportStartOffset} ${st.layoutInfo.viewportEndOffset} ${st.layoutInfo.visibleItemsInfo.map { it.key to (it.offset to it.size) }}"); assertEquals("$t whole at $w", (u.right - u.left).value, c.width / rule.density.density, 1f) }
+            val u = box(t); val c = rule.onNodeWithTag(t, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot; println("ALPHA-TAB $t $w ${st.layoutInfo.viewportStartOffset} ${st.layoutInfo.viewportEndOffset} ${st.layoutInfo.visibleItemsInfo.map { it.key to (it.offset to it.size) }}"); assertEquals("$t whole at $w", (u.right - u.left).value, c.width / rule.density.density, 1f); if (t == "Favorites") assertFalse("at the very start, $w", st.canScrollBackward); if (t == "PSP") assertFalse("at the very end, $w", st.canScrollForward) }
         on = "Nintendo 64"; wide = 330.dp; rule.waitForIdle(); shot("tabs") }
     @Test fun tiles() { rule.setContent { EmberFireType { val p = pal(FireMode.Light); Row(Modifier.background(p.bg).padding(20.dp), Arrangement.spacedBy(24.dp)) { FireTile("PlayStation", "36 games", p, false, Modifier.size(140.dp, 110.dp), ember = true, animate = false); FireTile("PlayStation", "36 games", p, true, Modifier.size(140.dp, 110.dp), ember = true, animate = false, nameSize = 18.sp); FireContinueTile("Continue · SNES", "Super Metroid", "2 h ago", p, false, Modifier.size(260.dp, 130.dp), animate = false); Box(Modifier.size(60.dp)) { FireIcon(FireIcons.wildfire, p.text, size = 48.dp) } } } }; shot("tiles") }
+
+    // ---- About this setting
+
+    private val aboutText = "No internet access, and nothing you type is kept. Clipboard history, if you turn it on, stays in memory for an hour. Recent emoji stay on this device."
+    private fun aboutPanel(high: Int, scale: Float, title: String, words: String, name: String?, button: Boolean = false): Pair<Boolean, Float> {
+        var cut = false; FireAboutFit.cut = { _, _ -> cut = true }
+        rule.setContent { EmberFireType { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(androidx.compose.ui.platform.LocalDensity.current.density, scale)) {
+            val p = pal(FireMode.Dark); Box(Modifier.background(p.bg).padding(10.dp).height(high.dp)) { FireAboutPanel(title, words, p, Modifier.testTag("panel"), extra = if (button) ({ Box(Modifier.testTag("button").size(120.dp, 44.dp).background(p.accent)) }) else null) } } } }
+        if (name != null) shot(name)
+        FireAboutFit.cut = null
+        val b = box("panel"); val t = rule.onNodeWithText(words, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        if (!cut) assertTrue("text inside: ${t.bottom} of ${b.bottom}", t.bottom <= b.bottom - 23.dp)
+        if (button) assertTrue("button under the text", box("button").top >= t.bottom && box("button").bottom <= b.bottom - 23.dp)
+        return cut to text(words).layoutInput.density.fontScale
+    }
+    @Test fun aboutNormal() { assertEquals(false to 1f, aboutPanel(349, 1f, "Private by design", aboutText, "about_normal")) }
+    @Test fun aboutLarge() { val (cut, s) = aboutPanel(349, 1.3f, "Private by design", aboutText, "about_large"); println("ALPHA-ABOUT large $s"); assertFalse(cut); assertTrue(s in 1f..1.3f) }
+    @Test fun aboutLargeShort() { assertEquals(false to 1.3f, aboutPanel(349, 1.3f, "Licences", "Everything this app is built with", "about_large_short")) }
+    @Test fun aboutSmallest() { val r = aboutPanel(282, 1.3f, "Private by design", "Ember has no internet access and keeps nothing you type. Clipboard history stays in memory for an hour at most.", "about_smallest"); println("ALPHA-ABOUT smallest $r"); assertFalse(r.first) }
+    @Test fun aboutTooLong() { assertTrue(aboutPanel(282, 1f, "Private by design", aboutText + " " + aboutText, null).first) }
+    @Test fun aboutButton() { assertFalse(aboutPanel(349, 1.3f, "Notifications", "Ember has no internet access and keeps nothing you type.", "about_button", button = true).first) }
+    /** The apps' own tests read the texts in this order and ask each whether it was cut. */
+    @Test fun aboutOrder() {
+        aboutPanel(282, 1f, "Private by design", aboutText + " " + aboutText, null, button = false)
+        assertTrue(text(aboutText + " " + aboutText).didOverflowHeight)
+    }
+    @Test fun aboutOrderButton() {
+        aboutPanel(349, 1f, "Notifications", "Short words.", null, button = true)
+        val head = rule.onAllNodes(hasText("ABOUT THIS SETTING"), useUnmergedTree = true).fetchSemanticsNodes().single(); val all = head.parent!!.children
+        assertEquals(listOf(0, 3), listOf(all.indexOfFirst { it.id == head.id }, all.indexOfFirst { androidx.compose.ui.semantics.SemanticsProperties.TestTag in it.config && it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] == "button" }))
+    }
+    @Test fun aboutLongWord() { assertFalse(aboutPanel(349, 2f, "Notifications", "Short words.", "about_long_word").first); assertEquals(1, text("Notifications").lineCount) }
 }
