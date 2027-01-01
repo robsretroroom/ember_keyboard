@@ -2,7 +2,7 @@
 
 Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc22**, version code 30, commit `b1e7ceb` on `release-0.3.0`, kit 43 (`e81ab4d`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc23**, version code 31, commit `f336417` on `release-0.3.0`, kit 43 (`e81ab4d`). Newest full release: 0.2.2.
 
 ## List for the next version
 
@@ -95,4 +95,5 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - In a `FireHint` name `onClick` when it isn't the lambda at the end: the fourth place is `onFirst` since kit 42.
 - `delay()` in a test runs in real time: what ends by itself after a while uses the view's `postDelayed`. After a change of state a picture needs `rule.waitForIdle()`.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
+- The picture tests get slower with every picture (from one second to seven); all of them take about 30 minutes, on GitHub too, already in rc22. Closing each screen didn't help.
 - Kit commits that a released version uses must never be deleted: the builds fetch them.
