@@ -119,8 +119,14 @@ val EmberEditTools: List<List<EmberKey>> = run {
 /**
  * A controller's button on its key: the kit's quiet badge (FireHintKey with dim), smaller. Only a sign: it takes no touches, and TalkBack reads the
  * key as before. [middle]: at the top in the middle, where the key is narrow, else in the corner. [down]: how far the key's own sign makes room for it.
+ * [beside]: on a low key, as the tour's: right after the sign, on its line, both together in the middle of the key.
  */
-data class EmberBadge(val text: String, val middle: Boolean, val down: Dp, val size: EmberBadgeSize = EmberBadgeSize.Usual)
+data class EmberBadge(val text: String, val middle: Boolean, val down: Dp, val size: EmberBadgeSize = EmberBadgeSize.Usual, val beside: Boolean = false) {
+    companion object {
+        /** Between a sign and the badge [beside] it. */
+        val BESIDE = 4.dp
+    }
+}
 
 /**
  * A badge's measures: its [height], its [letters], the [air] at each side of them, the [edge] to the key's top and right, the least [gap] to the key's
@@ -137,6 +143,19 @@ internal fun emberKeyStyle(text: TextStyle, kind: EmberKeyKind, weight: Float, s
     // one key wide holds "Select" only this small
     if (small) text.copy(fontSize = if (weight <= 1f) 10.sp else 12.5f.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 15.sp)
     else text.copy(fontSize = 15.sp, fontWeight = when { kind == EmberKeyKind.Enter -> FontWeight.Bold; focused || kind != EmberKeyKind.Letter -> FontWeight.SemiBold; else -> FontWeight.Medium })
+
+/** One rule in every theme: the key's own ink as a light veil, and turned round on the orange key ([enter]). It fades together with the key. */
+@Composable
+private fun BadgeSign(badge: EmberBadge, enter: Boolean, focused: Boolean, pal: FirePal, animate: Boolean, modifier: Modifier = Modifier) {
+    val veil = fireInk(focused, pal.onFocus.copy(alpha = 0.14f), if (enter) pal.onAccent else pal.text.copy(alpha = 0.16f), animate)
+    val ink = fireInk(focused, pal.onFocus, if (enter) pal.accent else pal.text, animate)
+    Box(
+        // never read out; the name is for the tests
+        modifier.clearAndSetSemantics { testTag = "badge ${badge.text}" }
+            .height(badge.size.height).widthIn(min = badge.size.height).background(veil, RoundedCornerShape(50)).padding(horizontal = badge.size.air),
+        contentAlignment = Alignment.Center,
+    ) { BasicText(badge.text, style = fireText((badge.size.letters / LocalDensity.current.fontScale).sp, ink, FontWeight.Bold), maxLines = 1, softWrap = false) }
+}
 
 /** One key. Dense focus: cream with the ring inside. */
 @Composable
@@ -186,40 +205,33 @@ fun FireEmberKey(
             .then(if (key.spoken != null) Modifier.semantics { contentDescription = key.spoken } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.offset(y = badge?.down ?: 0.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            icon?.invoke(fg)
-            if (endRoom > 0.dp) BasicText(
-                key.label, Modifier.fillMaxWidth().padding(start = 10.dp, end = endRoom),
-                style = fireText(12.5f.sp, fg, FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-            else if (tail != null) {
-                val style = fireText(15.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium)
-                BasicText(key.label, Modifier.weight(1f, fill = false).padding(start = 10.dp), style = style, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                BasicText(tail, Modifier.padding(end = 10.dp), style = style, maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(EmberBadge.BESIDE), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.offset(y = badge?.down ?: 0.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                icon?.invoke(fg)
+                if (endRoom > 0.dp) BasicText(
+                    key.label, Modifier.fillMaxWidth().padding(start = 10.dp, end = endRoom),
+                    style = fireText(12.5f.sp, fg, FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                else if (tail != null) {
+                    val style = fireText(15.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium)
+                    BasicText(key.label, Modifier.weight(1f, fill = false).padding(start = 10.dp), style = style, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    BasicText(tail, Modifier.padding(end = 10.dp), style = style, maxLines = 1)
+                }
+                else if (small && key.label.isNotEmpty()) KeyWord(
+                    key.label, emberKeyStyle(fireText(15.sp, fg), key.kind, key.weight, true, focused),
+                    lines = 2, usual = usual,
+                )
+                else if (key.label.isNotEmpty()) {
+                    if (letter && key.label.length <= 2) BasicText(key.label, style = fireText(19.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+                    else KeyWord(key.label, emberKeyStyle(fireText(15.sp, fg), key.kind, key.weight, false, focused), lines = 1, usual = usual)
+                }
             }
-            else if (small && key.label.isNotEmpty()) KeyWord(
-                key.label, emberKeyStyle(fireText(15.sp, fg), key.kind, key.weight, true, focused),
-                lines = 2, usual = usual,
-            )
-            else if (key.label.isNotEmpty()) {
-                if (letter && key.label.length <= 2) BasicText(key.label, style = fireText(19.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
-                else KeyWord(key.label, emberKeyStyle(fireText(15.sp, fg), key.kind, key.weight, false, focused), lines = 1, usual = usual)
-            }
+            if (badge?.beside == true) BadgeSign(badge, key.kind == EmberKeyKind.Enter, focused, pal, animate)
         }
-        if (badge != null) {
-            // one rule in every theme: the key's own ink as a light veil, and turned round on the orange key. It fades together with the key
-            val enter = key.kind == EmberKeyKind.Enter
-            val veil = fireInk(focused, pal.onFocus.copy(alpha = 0.14f), if (enter) pal.onAccent else pal.text.copy(alpha = 0.16f), animate)
-            val ink = fireInk(focused, pal.onFocus, if (enter) pal.accent else pal.text, animate)
-            Box(
-                Modifier.align(if (badge.middle) Alignment.TopCenter else Alignment.TopEnd)
-                    .padding(top = badge.size.edge, end = if (badge.middle) 0.dp else badge.size.edge)
-                    // never read out; the name is for the tests
-                    .clearAndSetSemantics { testTag = "badge ${badge.text}" }
-                    .height(badge.size.height).widthIn(min = badge.size.height).background(veil, RoundedCornerShape(50)).padding(horizontal = badge.size.air),
-                contentAlignment = Alignment.Center,
-            ) { BasicText(badge.text, style = fireText((badge.size.letters / LocalDensity.current.fontScale).sp, ink, FontWeight.Bold), maxLines = 1, softWrap = false) }
-        }
+        if (badge?.beside == false) BadgeSign(
+            badge, key.kind == EmberKeyKind.Enter, focused, pal, animate,
+            Modifier.align(if (badge.middle) Alignment.TopCenter else Alignment.TopEnd).padding(top = badge.size.edge, end = if (badge.middle) 0.dp else badge.size.edge),
+        )
     }
 }
 

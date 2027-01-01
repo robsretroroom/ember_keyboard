@@ -13,7 +13,7 @@ missing or unclear, stop and tell Paul, so he can ask the guide chat. Its `CLAUD
 
 - Plain, short English. Answer first, a picture if it helps. Check each thing once and save tokens. Say what wasn't tested.
 - **Build, push or release only when he says "start".** What he reports or wishes goes on the list in `docs/STATUS.md` until then. New ideas too: never build them unasked.
-- **On "start" you build, test and release the test version as a pre-release yourself,** when every test ran and passed (read the log, not the green tick) and only the expected pictures changed. An unexpected picture: stop and show him.
+- **On "start" you build, test and release the test version as a pre-release yourself,** when every test ran and passed (read the log, not the green tick) and only the expected pictures changed. Compare every changed screen in 16:9, 4:3, square and on a phone, upright and sideways, also with large letters, and check all of them to the end first. If a picture is unexpected, or something is cut off, overlaps, or newly scrolls, stop once and show him all of it together, with a proposal for each.
 - **Stop before the release and report first** when it changes backups, restoring, saves, or deleting and moving files, or when data could get lost.
 - **A full release and any push to `main` only on his word.** Never overwrite a numbered release.
 - **Going back by going forward:** never offer or publish an older version; Android refuses it. If a version is bad, release the last good one again under a higher number, after checking that it reads what the bad one wrote. On his word, like every release.

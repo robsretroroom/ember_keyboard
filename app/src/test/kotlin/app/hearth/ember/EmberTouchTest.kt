@@ -16,7 +16,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.platform.testTag
+import android.os.SystemClock
+import android.view.MotionEvent
+import androidx.compose.ui.graphics.toArgb
 import app.hearth.ember.firelight.FireControllerMode
+import app.hearth.ember.firelight.ember.fire
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,6 +39,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-port-mdpi")
 class EmberTouchTest {
+    @get:org.junit.Rule(order = -1) val quick = QuickClock()
+
     @get:Rule(order = 0)
     val register = object : org.junit.rules.TestWatcher() {
         override fun starting(description: org.junit.runner.Description) {
@@ -154,16 +160,16 @@ class EmberTouchTest {
         p.hearthLayout = true
         p.hearthConfirm = "right"
         p.lettersSwapped = false
-        assertEquals("B", resolveLook(p).letter(Pad.CONFIRM))
+        assertEquals("B", resolveLook(p, dark = true).letter(Pad.CONFIRM))
         assertTrue(!p.hearthSetsLetter)
         p.hearthLetter = "A"
         assertTrue(p.hearthSetsLetter)
-        assertEquals("A", resolveLook(p).letter(Pad.CONFIRM))
-        assertEquals("X", resolveLook(p).letter(Pad.X))
+        assertEquals("A", resolveLook(p, dark = true).letter(Pad.CONFIRM))
+        assertEquals("X", resolveLook(p, dark = true).letter(Pad.X))
         // Hearth's layout off: Ember's own again
         p.hearthLayout = false
-        assertEquals("A", resolveLook(p).letter(Pad.CONFIRM))
-        assertEquals("B", resolveLook(p).letter(Pad.BACK))
+        assertEquals("A", resolveLook(p, dark = true).letter(Pad.CONFIRM))
+        assertEquals("B", resolveLook(p, dark = true).letter(Pad.BACK))
     }
 
     @Config(qualifiers = "de-w390dp-h844dp-port-mdpi")
@@ -393,6 +399,7 @@ class EmberTouchTest {
         for ((state, button) in listOf<Pair<Bundle.() -> Unit, String>>(
             { b: Bundle -> b.putInt("tab", 5); b.putBoolean("detail", true); b.putBoolean("about", true) } to "Close",
             { b: Bundle -> b.putInt("tab", 4); b.putBoolean("detail", true); b.putInt("controllerList", 0) } to "Cancel",
+            { b: Bundle -> b.putInt("step", SetupStep.LOOK.ordinal); b.putIntArray("trail", intArrayOf(0)); b.putInt("themeList", 0) } to "Cancel",
         )) {
             val a = screen(state = state)
             val node = rule.onAllNodes(androidx.compose.ui.test.hasText(button)).fetchSemanticsNodes().single()
@@ -452,21 +459,24 @@ class EmberTouchTest {
         )
         val bad = sortedSetOf<String>()
         val seen = mutableSetOf<String>()
+        val previews = mutableSetOf<String>()
         try {
-            for ((status, there, prefs) in states) for (page in settingsCards.indices) {
+            // the kit names every text that doesn't fit, also the title and the line of a page before a row has the focus
+            app.hearth.ember.firelight.FireAboutFit.cut = { title, text -> bad += "${text.length}: $title: $text" }
+            // in normal letters, and in large and the largest ones
+            for (scale in listOf(1f, 1.3f, 2f)) for ((status, there, prefs) in states) for (page in settingsCards.indices) {
+                RuntimeEnvironment.setFontScale(scale)
                 set(status, there)
                 val a = screen(prefs) { putInt("tab", page); putBoolean("detail", true) }
                 var before = emptyList<String>()
                 for (i in 0..40) {
-                    val head = rule.onAllNodes(androidx.compose.ui.test.hasText("ABOUT THIS SETTING"), useUnmergedTree = true).fetchSemanticsNodes().single()
-                    val all = head.parent!!.children
-                    val from = all.indexOfFirst { it.id == head.id }
-                    for (n in all.subList(from, minOf(from + 3, all.size))) {
-                        val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-                        n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
-                        val text = l.single().layoutInput.text.text
-                        seen += text
-                        if (l.single().didOverflowHeight) bad += "${l.single().size.height} of ${l.single().multiParagraph.height.toInt()}: ($text) ${text.length}, beside ${texts(all[from + 1])}"
+                    val head = rule.onAllNodes(androidx.compose.ui.test.hasText("ABOUT THIS SETTING"), useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
+                    if (head != null) head.parent!!.children.let { all -> seen += texts(all[all.indexOfFirst { it.id == head.id } + 2]) }
+                    else {
+                        // a theme with the focus: its preview, whole
+                        val name = rule.onAllNodes(androidx.compose.ui.test.hasText("PREVIEW", substring = true), useUnmergedTree = true).fetchSemanticsNodes().single()
+                        previews += texts(name)
+                        for (n in name.parent!!.children) if (texts(n).isNotEmpty() && (cutOrBroken(n) || !whole(n))) bad += "$scale: ${texts(n)}"
                     }
                     val now = focused()
                     if (now == before) break
@@ -475,10 +485,15 @@ class EmberTouchTest {
                 }
                 close()
             }
-        } finally { set(HearthTheme.Status.UNKNOWN, false); forgetHearth(); Prefs(RuntimeEnvironment.getApplication()).also { it.matchHearth = false; it.hearthLayout = false; it.hearthConfirm = ""; it.hearthLetter = "" } }
-        println("ABOUT: ${seen.size} texts")
-        assertTrue("the test sees the texts: $seen", seen.size > 55)
+        } finally {
+            app.hearth.ember.firelight.FireAboutFit.cut = null
+            set(HearthTheme.Status.UNKNOWN, false); forgetHearth(); Prefs(RuntimeEnvironment.getApplication()).also { it.matchHearth = false; it.hearthLayout = false; it.hearthConfirm = ""; it.hearthLetter = "" }
+        }
+        println("ABOUT: ${seen.size} texts, longest ${seen.sortedByDescending { it.length }.take(8).map { "${it.length} $it" }}")
         assertEquals("texts that don't fit", "", bad.joinToString("\n"))
+        assertEquals(setOf("PREVIEW \u00B7 LIGHT", "PREVIEW \u00B7 DARK", "PREVIEW \u00B7 AMOLED", "PREVIEW \u00B7 FOLLOW SYSTEM"), previews)
+        assertTrue("the test sees the texts: ${seen.size} $seen", seen.size > 28)
+        assertTrue("about 140 characters at most: ${seen.filter { it.length > 145 }}", seen.none { it.length > 145 })
     }
 
     // ---- the setup held sideways: down leads to the buttons, up leads back
@@ -1450,7 +1465,8 @@ class EmberTouchTest {
         val bad = sortedSetOf<String>()
         for (follow in listOf(false, true)) for (page in settingsCards.indices) {
             val a = screen({ it.matchHearth = follow; it.hearthLayout = follow }, page(page))
-            val panel = rule.onAllNodes(androidx.compose.ui.test.hasText("ABOUT THIS SETTING"), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot.left
+            // beside a theme's row the panel is its preview
+            val panel = rule.onAllNodes(androidx.compose.ui.test.hasText("ABOUT THIS SETTING") or androidx.compose.ui.test.hasText("PREVIEW ", substring = true), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot.left
             for (i in 0..25) {
                 for (n in words()) {
                     val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -1689,5 +1705,282 @@ class EmberTouchTest {
             fun high(label: String): Int = words().filter { label in texts(it) }.minByOrNull { it.boundsInRoot.left }!!.size.height
             assertTrue("$shape $scale $touch: Select ${high("Select")}, Copy ${high("Copy")}", high("Select") >= high("Copy") - 2)
         }
+    }
+
+    // ---- 0.3.0-rc31: kit alpha
+
+    /** Ember's own accents on Light are the same twelve as in every app, darkened once; a colour that Hearth sends is darkened already and stays as it came. */
+    @Test fun theAccentsOnLightAreTheSameInEveryApp() {
+        val want = listOf(0xB7803A, 0x57A08B, 0x4A78B7, 0x7562B7, 0xB75982, 0xB74B4B, 0xB77335, 0xAE9533, 0x76A03E, 0x3599A6, 0x8F9299, 0xB4510A)
+        fun near(what: String, want: Int, c: androidx.compose.ui.graphics.Color) {
+            val got = c.toArgb() and 0xFFFFFF
+            for (shift in listOf(16, 8, 0)) assertTrue("$what: ${Integer.toHexString(got)}, not ${Integer.toHexString(want)}", Math.abs((got shr shift and 0xFF) - (want shr shift and 0xFF)) <= 1)
+        }
+        for (i in accentColors.indices) {
+            val light = palette(ThemeMode.LIGHT, i).fire()
+            near(accentNames[i], want[i], light.accent)
+            for (mode in listOf(ThemeMode.DARK, ThemeMode.AMOLED)) near("${accentNames[i]} $mode", accentColors[i].toArgb() and 0xFFFFFF, palette(mode, i).fire().accent)
+            // the same colour from Hearth, as it is sent and saved
+            val sent = HearthLook.load(HearthLook(palette(ThemeMode.LIGHT, i), "light", accentNames[i]).save())!!
+            near("${accentNames[i]} from Hearth", want[i], sent.pal.fire().accent)
+            // small text in it can be read
+            fun high(c: androidx.compose.ui.graphics.Color) = androidx.core.graphics.ColorUtils.calculateContrast(c.toArgb(), light.bg.toArgb())
+            assertTrue("${accentNames[i]} as small text: ${high(light.accentText)}", high(light.accentText) >= 4.5)
+            assertTrue("Flare has grey surfaces, also on Light", light.neutral == (accentNames[i] == "Flare"))
+        }
+        for (f in sources()) assertTrue("${f.name} draws small text in accentText", Regex("fireCaps\\(\\w+\\.accent\\)") !in f.readText())
+    }
+
+    private val said get() = "Hearth sets this. See Settings, Hearth"
+
+    /** A tap with the finger on a row that Hearth sets says so, without a sound; A does nothing there, is silent and has no hint. Nothing changes. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun aRowThatHearthSetsSaysSo() {
+        fun field(name: String) = HearthTheme.javaClass.getDeclaredField(name).apply { isAccessible = true }
+        val rows = listOf(3 to "Light", 3 to "AMOLED", 3 to "Mint", 4 to "Button layout", 4 to "Letter on the button")
+        try {
+            for ((page, name) in rows) for (tap in listOf(false, true)) {
+                field("status").set(HearthTheme, HearthTheme.Status.FOUND); field("installed").setBoolean(HearthTheme, true); field("running").setBoolean(HearthTheme, true)
+                val a = screen({ on(it); it.matchHearth = true; it.hearthLayout = true; it.hearthConfirm = "bottom"; it.hearthLetter = "B"; it.hearthLook = HearthLook(palette(ThemeMode.DARK, 0), "dark", "Amber").save() }, page(page))
+                val sounds = mutableListOf<app.hearth.ember.firelight.FireSound>()
+                val before = listOf(a.prefs.themeIndex, a.prefs.accent, a.prefs.matchHearth, a.look.letter(Pad.CONFIRM))
+                val matcher = androidx.compose.ui.test.hasText(name) or androidx.compose.ui.test.hasContentDescription(name)
+                for (i in 0..30) { if (focused().any { it == name } || rule.onAllNodes(matcher and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() || name == "Mint" && focusedColour() == name) break; a.press(if (name == "Mint" && focusedColour() != null) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else down) }
+                assertEquals("$name: no hint for A", 0, rule.onAllNodes(androidx.compose.ui.test.hasText("Select")).fetchSemanticsNodes().count { it.layoutInfo.isPlaced })
+                a.heard = { sounds += it }
+                if (tap) {
+                    val at = rule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot.center
+                    val now = SystemClock.uptimeMillis()
+                    for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) a.dispatchTouchEvent(MotionEvent.obtain(now, now, action, at.x, at.y, 0))
+                    settle()
+                } else a.press(confirm)
+                assertEquals("$name, tapped $tap", if (tap) said else null, a.message?.text)
+                assertNull("$name: neither ember nor coal", a.message?.ok)
+                assertEquals("$name, tapped $tap: silent", emptyList<app.hearth.ember.firelight.FireSound>(), sounds)
+                assertEquals("$name: nothing changed", before, listOf(a.prefs.themeIndex, a.prefs.accent, a.prefs.matchHearth, a.look.letter(Pad.CONFIRM)))
+                close()
+            }
+        } finally { field("status").set(HearthTheme, HearthTheme.Status.UNKNOWN); forgetHearth(); Prefs(RuntimeEnvironment.getApplication()).also { it.matchHearth = false; it.hearthLayout = false; it.hearthConfirm = ""; it.hearthLetter = "" } }
+    }
+    /** The accent colour that has the focus, by the heading over them. */
+    private fun focusedColour(): String? = rule.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().firstOrNull()?.let { n ->
+        fun names(x: androidx.compose.ui.semantics.SemanticsNode): List<String> = x.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() + x.children.flatMap { names(it) }
+        names(n).firstOrNull { it in accentNames }
+    }
+
+    /** A message that something didn't work chimes in place of the sound of the press, never with it, and never while Ember isn't on the screen. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun theChimeIsForNews() {
+        val sounds = mutableListOf<app.hearth.ember.firelight.FireSound>()
+        val chime = app.hearth.ember.firelight.FireSound.Notify
+        val select = app.hearth.ember.firelight.FireSound.Select
+        fun wait() { repeat(20) { Thread.sleep(10); Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)) } }
+        // "Source code" without a browser
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+        screen(on, page(5)).also { a ->
+            a.goTo("Source code"); a.heard = { sounds += it }
+            a.press(confirm); wait()
+            assertEquals("No app opens web pages. Install a browser.", a.message?.text)
+            assertEquals(listOf(chime), sounds)
+            close(); sounds.clear()
+        }
+        // and with one: the sound of the press
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).checkActivities(false)
+        screen(on, page(5)).also { a ->
+            a.goTo("Source code"); a.heard = { sounds += it }
+            a.press(confirm); wait()
+            assertEquals(listOf(select), sounds)
+            assertNull(a.message)
+            close(); sounds.clear()
+        }
+        // "Use root instead" on a device without root
+        screen({ it.setupDone = false; it.controllerMode = FireControllerMode.On }) { putInt("step", SetupStep.TURN_ON.ordinal); putIntArray("trail", intArrayOf(0)) }.also { a ->
+            for (i in 0..6) { if ("Use root instead" in focused()) break; a.press(down) }
+            assertTrue("${focused()}", "Use root instead" in focused())
+            a.heard = { sounds += it }; a.su = "no-su-here"
+            a.dispatchKeyEvent(android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_DOWN, confirm, 0)); a.dispatchKeyEvent(android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_UP, confirm, 0))
+            for (i in 0..200) { if (a.message != null) break; Thread.sleep(10); Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
+            assertEquals("No root access. Use Android\u2019s list instead.", a.message?.text)
+            wait()
+            assertEquals(listOf(chime), sounds)
+            close(); sounds.clear()
+        }
+        // the answer comes after Ember left the screen
+        val made = Robolectric.buildActivity(SettingsActivity::class.java).create().start().postCreate(null).resume().visible()
+        made.pause().stop()
+        made.get().heard = { sounds += it }; made.get().su = "no-su-here"
+        made.get().useRoot()
+        for (i in 0..200) { if (made.get().message != null) break; Thread.sleep(10); Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }
+        assertEquals("No root access. Use Android\u2019s list instead.", made.get().message?.text)
+        assertEquals("silent behind another app", emptyList<app.hearth.ember.firelight.FireSound>(), sounds)
+        made.destroy()
+    }
+
+    /** With the focus on a theme the panel shows its preview; on any other row, and while Hearth sets the theme, "About this setting". Without a panel there is no preview. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun thePreviewStandsBesideTheThemes() {
+        fun shown(text: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().size
+        val a = screen(on, page(3))
+        for (name in listOf("LIGHT", "DARK", "AMOLED", "FOLLOW SYSTEM")) {
+            assertEquals(name, 1, shown("PREVIEW \u00B7 $name")); assertEquals(0, shown("ABOUT THIS SETTING"))
+            a.press(down)
+        }
+        assertEquals("on the accents", 1, shown("ABOUT THIS SETTING")); assertEquals(0, shown("PREVIEW"))
+        a.press(up)
+        assertEquals("and back", 1, shown("PREVIEW \u00B7 FOLLOW SYSTEM"))
+        close()
+        RuntimeEnvironment.setQualifiers("w622dp-h467dp-land-mdpi")
+        screen(on, page(3))
+        assertEquals(0, shown("PREVIEW"))
+        close()
+    }
+
+    /** "Clear all" in the recent apps stops an app, and Android then takes another keyboard: Ember's settings stay out of that list. */
+    @Test fun theSettingsStayOutOfTheRecentApps() {
+        val app = RuntimeEnvironment.getApplication()
+        val info = app.packageManager.getActivityInfo(ComponentName(app, SettingsActivity::class.java), 0)
+        assertTrue(info.flags and android.content.pm.ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
+    }
+
+    /** The tour's keyboards, however low their keys: a badge touches neither the key's sign nor its edge, and no word gets smaller or leaves its place for it. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun theBadgesOfTheToursKeyboards() = everyTourCard(listOf(SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)) { a, step, wrong ->
+        val small = a.resources.displayMetrics.widthPixels < 640
+        val picture = drawn()
+        for ((name, place) in badges()) {
+            val seen = mutableSetOf<Int>()
+            val (l, t) = Math.floor(place.left.toDouble()).toInt() - 1 to Math.floor(place.top.toDouble()).toInt() - 1
+            val (r, b) = Math.ceil(place.right.toDouble()).toInt() to Math.ceil(place.bottom.toDouble()).toInt()
+            val round = (place.height / 2).toInt() + 1
+            for (x in l + round..r - round) { seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
+            for (y in t + round..b - round) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
+            if (seen.size > 1) wrong("$name touches something: ${seen.map { Integer.toHexString(it) }} at $place")
+        }
+        if (step == SetupStep.TOUR_EDIT) {
+            fun letters(label: String): Float? = words().firstOrNull { texts(it) == listOf(label) }?.let { n ->
+                val l = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(l)
+                l.single().layoutInput.style.fontSize.value
+            }
+            val copy = letters("Copy")!!
+            for (label in listOf("Select", "ABC", "\u2039 Field", "Field \u203A")) letters(label)?.let { if (it < copy - 0.01f) wrong("$label is $it, Copy $copy") }
+            println("TOUR ${a.resources.displayMetrics.widthPixels}x${a.resources.displayMetrics.heightPixels} ${a.resources.configuration.fontScale} small $small: ${badges().map { it.first }}")
+        }
+    }
+
+    // ---- "Follow system"
+
+    private fun night(on: Boolean) = RuntimeEnvironment.setQualifiers(if (on) "+night" else "+notnight")
+    /** Android switches between light and dark while [this] is open: the manifest keeps the activity, which is only told. */
+    private fun SettingsActivity.switched(dark: Boolean) {
+        night(dark)
+        val c = android.content.res.Configuration(RuntimeEnvironment.getApplication().resources.configuration)
+        @Suppress("DEPRECATION") resources.updateConfiguration(c, resources.displayMetrics)
+        onConfigurationChanged(c)
+        settle()
+    }
+
+    /** Everyone keeps the theme they have, "Dark" is the default, and only "Follow system" goes with Android. */
+    @Test fun everySavedThemeKeepsItsMeaning() {
+        val app = RuntimeEnvironment.getApplication()
+        val raw = app.getSharedPreferences("ember", android.content.Context.MODE_PRIVATE)
+        raw.edit().remove("theme").commit()
+        assertEquals(ThemeMode.DARK, Prefs(app).theme)
+        assertEquals(listOf("Light", "Dark", "AMOLED", "Follow system"), emberThemes.map { it.word })
+        assertEquals(ThemeMode.entries.size, emberThemes.size)
+        val want = mapOf(0 to (ThemeMode.LIGHT to ThemeMode.LIGHT), 1 to (ThemeMode.DARK to ThemeMode.DARK), 2 to (ThemeMode.AMOLED to ThemeMode.AMOLED), 3 to (ThemeMode.LIGHT to ThemeMode.DARK), 9 to (ThemeMode.DARK to ThemeMode.DARK))
+        try {
+            for ((saved, shown) in want) for (accent in listOf(0, 11)) {
+                raw.edit().putInt("theme", saved).putInt("accent", accent).commit()
+                val p = Prefs(app)
+                assertEquals("$saved, Android light", palette(shown.first, accent), resolveLook(p, dark = false).pal)
+                assertEquals("$saved, Android dark", palette(shown.second, accent), resolveLook(p, dark = true).pal)
+                // Match Hearth without an answer ever: Ember's own; with one: Hearth's, whatever Android shows
+                p.matchHearth = true; p.hearthLook = ""
+                assertEquals(palette(shown.first, accent), resolveLook(p, dark = false).pal)
+                val hearths = palette(ThemeMode.AMOLED, 4)
+                p.hearthLook = HearthLook(hearths, "amoled", "Pink").save()
+                for (dark in listOf(false, true)) assertEquals(hearths, resolveLook(p, dark).pal)
+                p.matchHearth = false; p.hearthLook = ""
+            }
+        } finally { raw.edit().remove("theme").remove("accent").commit() }
+    }
+
+    /** Android's start screen for "Follow system" is Light or Dark by itself, also when Ember wasn't open at the switch. */
+    @Test fun theStartScreenFollowsToo() {
+        try {
+            for ((dark, colour) in listOf(true to R.color.bg, false to R.color.bg_light, true to R.color.bg)) {
+                night(dark)
+                val app = RuntimeEnvironment.getApplication()
+                val own = app.resources.newTheme().apply { applyStyle(R.style.EmberSystem, true) }.obtainStyledAttributes(intArrayOf(android.R.attr.windowBackground, android.R.attr.windowSplashScreenBackground))
+                for (i in 0..1) assertEquals("dark $dark, $i", app.getColor(colour), own.getColor(i, 0))
+            }
+        } finally { night(false) }
+    }
+
+    /** Android switches while the settings or the setup are open: they follow at once, and page, row and focus stay. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun theOpenSettingsFollowAndroid() {
+        val look = HearthLook(palette(ThemeMode.AMOLED, 4), "amoled", "Pink").save()
+        try {
+            for (hearth in listOf(false, true)) for (saved in 0..3) for (place in listOf(page(3), page(4), { b: Bundle -> b.putInt("step", SetupStep.LAYOUT.ordinal); b.putIntArray("trail", intArrayOf(0)) })) {
+                night(true)
+                val a = screen({ on(it); it.themeIndex = saved; it.matchHearth = hearth; it.hearthLook = if (hearth) look else "" }, place)
+                a.press(down); a.press(down)
+                val before = focused()
+                assertTrue("something has the focus", before.isNotEmpty())
+                for (dark in listOf(false, true, false)) {
+                    a.switched(dark)
+                    val want = if (hearth) palette(ThemeMode.AMOLED, 4) else palette(ThemeMode.entries[saved].shown(dark), 0)
+                    assertEquals("theme $saved, dark $dark, Hearth $hearth", want, a.look.pal)
+                    assertEquals("the focus stays", before, focused())
+                }
+                close()
+            }
+        } finally { night(false); Prefs(RuntimeEnvironment.getApplication()).also { it.themeIndex = 1; it.matchHearth = false; it.hearthLook = "" } }
+    }
+
+    /** The setup's themes: side by side only where all four are whole; else one row that opens the list, with the focus back on it. */
+    @Test fun theFourThemesInTheSetup() {
+        val side = mutableListOf<String>()
+        try {
+            for (shape in shapes + listOf("w480dp-h320dp-land-mdpi", "w360dp-h780dp-port-mdpi", "w390dp-h844dp-port-mdpi")) for (scale in listOf(1f, 1.3f, 2f)) for (saved in 0..3) {
+                RuntimeEnvironment.setQualifiers(shape); RuntimeEnvironment.setFontScale(scale)
+                val at = "$shape $scale $saved"
+                val a = screen({ on(it); it.setupDone = false; it.themeIndex = saved }) { putInt("step", SetupStep.LOOK.ordinal); putIntArray("trail", intArrayOf(0)) }
+                val names = emberThemes.map { it.word }
+                val there = words().filter { n -> texts(n).any { it in names } }
+                assertTrue("$at: the focus starts on the theme in use, ${focused()}", names[saved] in focused())
+                for (n in there) assertTrue("$at: ${texts(n)} is whole", !cutOrBroken(n) && whole(n))
+                if (there.size == 4) {
+                    if (saved == 0) side += "$shape $scale"
+                    for (i in saved..2) a.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+                    a.press(confirm)
+                    assertEquals("$at: the last one", 3, a.prefs.themeIndex)
+                } else {
+                    assertEquals("$at: one row", listOf(names[saved]), there.flatMap { texts(it) })
+                    val sounds = mutableListOf<app.hearth.ember.firelight.FireSound>()
+                    a.press(confirm)
+                    assertEquals("$at: the list opens on the one in use", saved, a.themeList)
+                    assertTrue("$at: no hints in the setup", words().flatMap { texts(it) }.none { it == "Select" })
+                    a.press(back)
+                    assertTrue("$at: B changes nothing and stays on the step", a.themeList < 0 && a.prefs.themeIndex == saved && a.step == SetupStep.LOOK)
+                    assertTrue("$at: the focus is back, ${focused()}", "Theme" in focused())
+                    a.press(confirm)
+                    a.heard = { sounds += it }
+                    for (i in saved..2) a.press(down)
+                    val last = rule.onAllNodes(androidx.compose.ui.test.hasText("Switches with Android"), useUnmergedTree = true).fetchSemanticsNodes().single()
+                    assertTrue("$at: the row with the focus is seen whole", !cutOrBroken(last) && whole(last))
+                    a.press(confirm)
+                    assertTrue("$at: chosen", a.themeList < 0 && a.prefs.themeIndex == 3 && a.step == SetupStep.LOOK)
+                    assertEquals("$at: one press, one sound", List(3 - saved) { app.hearth.ember.firelight.FireSound.Move } + app.hearth.ember.firelight.FireSound.Select, sounds)
+                    assertTrue("$at: the focus is back on the row, ${focused()}", "Theme" in focused() && "Follow system" in focused())
+                }
+                val scroll = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true).fetchSemanticsNodes().maxOfOrNull { it.config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].maxValue() }
+                if (saved == 0) println("LOOKSTEP $shape $scale: ${there.size}, scrolls $scroll")
+                close()
+            }
+        } finally { RuntimeEnvironment.setFontScale(1f); Prefs(RuntimeEnvironment.getApplication()).themeIndex = 1 }
+        assertTrue("side by side on the G2: $side", "w830dp-h467dp-land-mdpi 1.0" in side)
     }
 }

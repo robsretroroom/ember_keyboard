@@ -1,7 +1,6 @@
 package app.hearth.ember
 
 import android.content.Context
-import android.content.res.Configuration
 import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
@@ -87,7 +86,7 @@ object HearthTheme {
         if (running) { again = true; return }
         running = true
         val app = ctx.applicationContext
-        val dark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val dark = ctx.systemDark
         io.execute {
             runCatching { OldHearthFolder.takeOver(app, prefs) }
             val answer = ask(app, dark)

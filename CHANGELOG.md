@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0-rc31
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- New theme "Follow system": Light or Dark, as Android shows it, also when Android switches while you type
+- "Look and sound" shows a small preview of each theme beside the rows
+- "Clear all" in the recent apps should no longer take Ember away as your keyboard: its settings stay out of that list
+
+More changes:
+
+- On low keys in the tour, the button stands beside the word, so the word no longer moves onto the lower edge.
+- "About this setting" always shows its whole text, also with large letters.
+- A tap on a row that Hearth sets says so.
+- The accent colours on Light are the same in all Firelight apps, and small text in them is easier to read.
+- A message that something worked or didn't has its own sound.
+- This version uses kit alpha of the shared design: https://github.com/robsretroroom/firelight_kit/tree/283e6b6. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc24
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.

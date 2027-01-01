@@ -1,5 +1,6 @@
 package app.hearth.ember
 
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
@@ -66,6 +67,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         savedState.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = Prefs(this)
+        lastConfig = Configuration(resources.configuration)
         FireSounds.init(this, FireSound.Key)
         FireController.start(this)
         HearthTheme.addListener(hearthChanged)
@@ -160,7 +162,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         prefs.recentEmoji = list.take(RECENT_EMOJI).joinToString(" ")
     }
 
-    private val hearthChanged: () -> Unit = { kb.look = resolveLook(prefs) }
+    private val hearthChanged: () -> Unit = { kb.look = resolveLook(prefs, systemDark) }
 
     /** Whether the bar under the keys (hints or touch buttons) is settled: until the keyboard closes or the screen turns, so its height never changes while someone types. */
     private var barSettled = false
@@ -170,10 +172,22 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         barSettled = false
     }
 
+    private var lastConfig: Configuration? = null
+    /** When Android last switched between light and dark, and the field Ember was in ([fieldOf]). */
+    private var switchedAt = Long.MIN_VALUE / 2
+    private var field: Triple<String?, Int, Int>? = null
+    private fun fieldOf(info: EditorInfo) = Triple(info.packageName, info.fieldId, info.inputType)
+
     override fun onConfigurationChanged(newConfig: Configuration) {
-        barSettled = false
+        val what = lastConfig?.diff(newConfig) ?: 0
+        lastConfig = Configuration(newConfig)
+        val switched = what and ActivityInfo.CONFIG_UI_MODE != 0
+        // before super: it may open the keyboard again at once, see onStartInputView
+        if (switched) switchedAt = SystemClock.uptimeMillis()
+        // light or dark alone changes no height: what stands under the keys stays as it is
+        if (!switched || what and SIZES != 0) barSettled = false
         super.onConfigurationChanged(newConfig)
-        // Android may have switched between light and dark
+        kb.look = resolveLook(prefs, systemDark)
         if (isInputViewShown && (prefs.matchHearth || prefs.hearthLayout)) HearthTheme.refresh(this, prefs)
     }
 
@@ -224,7 +238,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        kb.look = resolveLook(prefs)
+        // Android switched between light and dark and opens the keyboard again in the same field (before Android 12 always, later when the app
+        // behind starts again): the layer, the focus, Shift and open accents stay
+        val goesOn = SystemClock.uptimeMillis() - switchedAt < SWITCH_MS && fieldOf(info) == field
+        field = fieldOf(info)
+        kb.look = resolveLook(prefs, systemDark)
         kb.animate = app.hearth.ember.firelight.ember.emberAnimate(this)
         if (prefs.matchHearth || prefs.hearthLayout) HearthTheme.show(this, this, prefs)
         kb.triggersCursor = prefs.triggersCursor
@@ -239,9 +257,10 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             kb.touch = !fireShowsHints(width, fireControllerInUse(prefs.controllerMode))
         }
         kb.wrapRows = prefs.wrapRows
-        kb.accents = null
+        if (!goesOn) kb.accents = null
         readField(info)
         updateClips()
+        if (goesOn) return
         if (!restarting) {
             kb.selecting = false
             val cls = info.inputType and InputType.TYPE_MASK_CLASS
@@ -770,6 +789,11 @@ private const val RECENT_EMOJI = 30
 /** The clipboard history keeps the last three copied, each for an hour. */
 private const val CLIPS = 3
 private const val CLIP_KEPT_MS = 60 * 60 * 1000L
+/** How long after Android switched between light and dark the same field goes on where it was. */
+private const val SWITCH_MS = 2000L
+/** What changes the keyboard's size. */
+private const val SIZES = ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_SCREEN_SIZE or ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+    ActivityInfo.CONFIG_SCREEN_LAYOUT or ActivityInfo.CONFIG_DENSITY or ActivityInfo.CONFIG_FONT_SCALE
 
 /** How much stronger the other axis of the stick has to be before the direction changes. */
 private const val CLEARLY = 1.3f

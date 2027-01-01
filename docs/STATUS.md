@@ -2,24 +2,21 @@
 
 Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc23**, version code 31, commit `f336417` on `release-0.3.0`, kit 43 (`e81ab4d`). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc24**, version code 32, commit `4ecf900` on `release-0.3.0`, kit 43 (`e81ab4d`). Newest full release: 0.2.2.
 
 ## List for the next version
 
 Build only on Paul's "start":
 
-- A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. It comes with the next kit, which makes it easier for every app: wait for that kit.
-
-Besides:
-
-- The guide chat checks rc22 against `docs/GUIDE-CHECK.md`; the file stays until then.
-- Left as they are in rc22, by Paul's order: B11, B14, B17, B22, B28, B33 and B37 of that file.
+- Nothing else is open.
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
 
 Ember has never been tried on a phone, or on any device held upright or with a 4:3 screen. He hasn't reported on any of this yet:
 
+- **G2, new in rc31:** "Follow system": Android switches between light and dark while the keyboard is open over an app, and while it is closed; Android's start screen afterwards. The preview beside the theme rows. "Private by design" is whole, also with his letter size. On a row that Hearth sets a tap says so, and A does nothing. "Clear all" in the recent apps, also straight from Ember's settings: Ember stays the keyboard. The chime of a message ("Source code" without a browser).
+- **Phone or small screen, new in rc31:** the setup's row "Theme" and its list; card 3 of the tour: the buttons beside the words on the low keys.
 - **G2, new in rc24:** the left stick in "Try it" from the settings and in other apps, also pushed while the keyboard opens, and held diagonally: it stops when it is let go. The buttons on the keys at key size "Small".
 - **G2, new in rc23:** the buttons on their keys, in every layer: easy to read, and not too much while typing. Card 2 of the tour. L1 on the symbols there and back. X on an entry of the clipboard.
 - **G2:** key popups of the top row over an app: the app stays still, and a tap just above the keyboard reaches it. Popups on the number pad and at key size "Large".
@@ -37,7 +34,8 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Open faults and known limits
 
-- No open faults.
+- **"Clear all" in the G2's recent apps took Ember's place as the default keyboard away** (Paul, 1 January), when Ember's settings were among them: a forced stop, after which Android chooses another keyboard for good. Since rc31 the settings stay out of the recent apps. Android can still show the app that was open last: Paul has to try that.
+- In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
 - A PIN field that the app doesn't mark as one shows the key popups. Paul: fine.
 - Ember can't know what is held when it opens: it goes by Android's repeats and ignores a direction for 0.3 seconds. A very quick new press can be missed.
 - "Hearth is on this device" is left out when Hearth answers too late. Paul knows; leave it unless he sees it.
@@ -58,13 +56,17 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **Symbols:** "More" took its room from the space bar alone, so every other key of the first page kept its place. L1 turns the page, with the focus in its place, and pressed again it goes back to the very key; Shift stays as it was. The second page keeps the numbers on top; its third row is ten keys wide, so all the signs fit.
 - **The buttons on their keys** (Paul, 1 January, rc23; `Buttons.kt`): what a button does, where it is said and whether its badge fits is worked out there, from the room on the key. Each button is said once, on its key or in the bar. L2 and R2, and L3 and R3, go together. While accents are open there are none; on an entry of the clipboard X is in the bar.
   - Low keys (under 45.5 with the 3 around them: the size "Small", and some of the tour's) have a smaller badge, or their signs stand on the lower edge (Paul, 1 January, rc24).
+  - The tour's lowest keys (under 37.5) have the badge beside the word, where it has room; else it goes and the word stands in the middle. The word never gets smaller (Paul, 1 January, rc31).
   - In the edit tools Select stands on "ABC"; where it has no room, B's "Letters" is enough. R1 works there too, so the bar names it. L3 and R3 also work on the other layers and are only named in the edit tools, as before.
   - On a wide screen the hints always show (the guide), so the badges do too, also by touch.
   - A narrow bar has one row where that is enough for every layer, else two (three at 320 with large letters), so no key moves when the layer changes. The number pad counts for itself.
   - Tour card 2 shows the letters with them; where the keys get too low, the list with the handheld ("More buttons, less moving").
+- **"Follow system"** (Paul, 1 January; it replaces his earlier no): the last theme, Light or Dark as Android shows, never AMOLED. "Dark" stays the default. When Android switches, the same field goes on where it was for two seconds (`goesOn`), because Android or the app behind may open the keyboard again. Android's start screen has a style of its own for it (`EmberSystem`).
+  - In the setup the four stand side by side where all fit whole (measured), else one row "Theme" opens the list. Both lists of choices are one window (`ChoiceList`); over the setup it has no hints, as the guide says.
 - **Texts in the settings:** without "About this setting" beside them, rows show all their lines.
 - **The settings' cards:** each line has shorter ones (`shorterLines`), and the longest that fits on one line is taken.
-- **Messages** are Ember's own (`SettingsActivity.say`), never Android's.
+- **Messages** are Ember's own (`SettingsActivity.say`), never Android's. With an ember or a coal they chime in place of the sound of the press; so "Source code" and "Use root instead" make their sound only when it is clear how they end (`ownSound`).
+- **A row that Hearth sets:** only a tap with the finger says "Hearth sets this. See Settings, Hearth". A does nothing, is silent and has no hint (Paul, 1 January). The comment at `onLockedTap` in kit alpha says otherwise and is wrong.
 - "Show button hints" off always wins and hides the slim touch row too. The keyboard decides when it opens, so its height doesn't change while typing.
 - "Use Hearth's button layout" locks "Button layout"; the letter is locked only when Hearth sends one. "Controller" is never locked.
 - "A Select" leaves the bar, and A is silent, where A does nothing. "Start Close" stands in the settings' bar. In "Try it yourself" Start does nothing.
@@ -77,7 +79,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Decided against
 
-- For Ember: updates, "What changed", backup, "Follow system", an "Animations" switch (it follows Android), a row "Learn the confirm button", a splash, a quick menu.
+- For Ember: updates, "What changed", backup, an "Animations" switch (it follows Android), a row "Learn the confirm button", a splash, a quick menu.
 - Android's backup: a restored one made Ember skip the setup after a new install.
 - Cards instead of rows for the Hearth step; small accent circles with a ring; the darker popup (look 2).
 - Sample words on the tour's third page where they have no room, as on the G2.
@@ -85,7 +87,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 ## Later
 
 - **The full 0.3.0,** on Paul's word, best after a few days with the test version. The order of the apps: Ember, Wildfire and Woodpile first, then Cauldron and Skewer, then Hearth, Roost last; each one only when Paul says so. The workflow changes of `release-0.3.0` go into `main` with it. **Pushing a new version number to `main` publishes the full release at once.** These two files come to `main` then; until that day Paul tells a new chat the branch.
-- Google's check of developers from 2027 on concerns all seven apps. The guide chat takes care of it; nothing to do here.
+- Google's check of developers from 2027 on concerns all seven apps. Paul decides about it before the full versions; nothing to do here.
 - The `kit-…-test` branches: the guide chat decides when they go.
 
 ## Learned while building and testing
@@ -98,5 +100,5 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - `delay()` in a test runs in real time: what ends by itself after a while uses the view's `postDelayed`. After a change of state a picture needs `rule.waitForIdle()`.
 - **The stick** reaches Ember as movement, or, when the app got it first, as D-pad presses that Android makes (`FLAG_FALLBACK`). Their release has a `downTime` of its own: never compare it with the press. The stick keeps its direction until the other axis is 1.3 times as strong.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
-- The picture tests get slower with every picture (from one second to seven); all of them take about 30 minutes, on GitHub too, already in rc22. Closing each screen didn't help.
+- `QuickClock` stands in every test class: without it each picture was slower than the one before.
 - Kit commits that a released version uses must never be deleted: the builds fetch them.
