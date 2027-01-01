@@ -191,7 +191,8 @@ private fun KeyWord(text: String, style: TextStyle, lines: Int, usual: Boolean) 
     val measurer = rememberTextMeasurer()
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(contentAlignment = Alignment.Center) {
-        val room = constraints.maxWidth
+        // a little air beside the word, so it never touches the edge of its key
+        val room = constraints.maxWidth - with(LocalDensity.current) { (if (maxWidth < 44.dp) 4.dp else 8.dp).roundToPx() }.coerceAtMost(constraints.maxWidth - 1)
         val fitting = remember(text, style, room, scale, usual, lines) {
             fun sized(part: Float) = style.copy(fontSize = style.fontSize * part, lineHeight = if (style.lineHeight.isSp) style.lineHeight * part else style.lineHeight)
             fun fits(s: TextStyle) = measurer.measure(text, s, maxLines = lines, constraints = Constraints(maxWidth = room)).let { !it.hasVisualOverflow && it.multiParagraph.intrinsics.minIntrinsicWidth <= room }

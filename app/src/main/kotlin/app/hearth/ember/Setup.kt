@@ -461,7 +461,9 @@ private fun FollowHearth(a: SettingsActivity) {
     // read again after each change
     val match = remember(a.tick) { pr.matchHearth }
     val layout = remember(a.tick) { pr.hearthLayout }
-    Frame(a, SetupStep.HEARTH, "Hearth is on this device", "Ember can follow it, so both look and work the same. You can change this later in the settings.", own = true, content = {
+    // on the smallest screens held sideways the rows need the room of the sentence
+    val roomForText = LocalConfiguration.current.screenHeightDp / LocalDensity.current.fontScale >= 300f
+    Frame(a, SetupStep.HEARTH, "Hearth is on this device", if (roomForText) "Ember can follow it, so both look and work the same. You can change this later in the settings." else null, own = true, content = {
         // the kit's box and words, the same in every app; where it doesn't fit, the box scrolls and the title stays
         // the kit's row ends after two lines; the narrowest phones with large letters need a third
         val whole = LocalConfiguration.current.screenWidthDp < 360 && LocalDensity.current.fontScale > 1.05f
@@ -482,7 +484,8 @@ private fun ConfirmButton(a: SettingsActivity) {
     if (!a.confirmAnswered) {
         // until the answer, the buttons of this page all mean an answer: pressing the button is the answer
         Frame(a, SetupStep.CONFIRM, "Press the button you use to confirm", "Then choose the letter on it.", picture = { HandheldPicture(setOf(Part.FACE), it) }) {
-            BackButton(a, focusable = false)
+            // from the settings Cancel leads back: one button for it
+            if (!a.fromSettings) BackButton(a, focusable = false)
             // for touch alone: A and B are both the answer, so nothing has the focus (from the settings Start cancels with a controller)
             Pill(if (a.fromSettings) "Cancel" else "I only use touch", canFocus = false, back = a.fromSettings) { a.onlyTouch() }
         }

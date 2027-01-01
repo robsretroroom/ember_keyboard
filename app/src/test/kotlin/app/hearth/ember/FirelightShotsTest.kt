@@ -203,6 +203,7 @@ class FirelightShotsTest {
         then(a)
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         looper.idleFor(java.time.Duration.ofMillis(300))
+        runCatching { rule.waitForIdle() }
         a.window.decorView.captureRoboImage("build/screens/$name.png")
     }
 
