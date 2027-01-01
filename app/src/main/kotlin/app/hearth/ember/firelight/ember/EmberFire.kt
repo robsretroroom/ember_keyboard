@@ -120,16 +120,16 @@ val EmberEditTools: List<List<EmberKey>> = run {
  * A controller's button on its key: the kit's quiet badge (FireHintKey with dim), smaller. Only a sign: it takes no touches, and TalkBack reads the
  * key as before. [middle]: at the top in the middle, where the key is narrow, else in the corner. [down]: how far the key's own sign makes room for it.
  */
-data class EmberBadge(val text: String, val middle: Boolean, val down: Dp) {
-    companion object {
-        val HEIGHT = 16.dp
-        /** To the key's top and right edge. */
-        val EDGE = 4.dp
-        /** At each side of the letters. */
-        val AIR = 5.dp
-        /** At least this between the badge and the key's sign. */
-        val GAP = 3.dp
-    }
+data class EmberBadge(val text: String, val middle: Boolean, val down: Dp, val size: EmberBadgeSize = EmberBadgeSize.Usual)
+
+/**
+ * A badge's measures: its [height], its [letters], the [air] at each side of them, the [edge] to the key's top and right, the least [gap] to the key's
+ * own sign, and where the [middle] of that sign is, from the top of the key. Low keys (the key size "Small") have the smaller one, or their signs would
+ * stand on the lower edge.
+ */
+enum class EmberBadgeSize(val height: Dp, val letters: Float, val air: Dp, val edge: Dp, val gap: Dp, val middle: Dp) {
+    Usual(16.dp, 11f, 5.dp, 4.dp, 3.dp, 30.5.dp),
+    Low(14.dp, 10f, 4.dp, 3.dp, 2.dp, 25.5.dp),
 }
 
 /** [text], the kit's style, as the word on a key that isn't a letter has it. */
@@ -213,12 +213,12 @@ fun FireEmberKey(
             val ink = fireInk(focused, pal.onFocus, if (enter) pal.accent else pal.text, animate)
             Box(
                 Modifier.align(if (badge.middle) Alignment.TopCenter else Alignment.TopEnd)
-                    .padding(top = EmberBadge.EDGE, end = if (badge.middle) 0.dp else EmberBadge.EDGE)
+                    .padding(top = badge.size.edge, end = if (badge.middle) 0.dp else badge.size.edge)
                     // never read out; the name is for the tests
                     .clearAndSetSemantics { testTag = "badge ${badge.text}" }
-                    .height(EmberBadge.HEIGHT).widthIn(min = EmberBadge.HEIGHT).background(veil, RoundedCornerShape(50)).padding(horizontal = EmberBadge.AIR),
+                    .height(badge.size.height).widthIn(min = badge.size.height).background(veil, RoundedCornerShape(50)).padding(horizontal = badge.size.air),
                 contentAlignment = Alignment.Center,
-            ) { BasicText(badge.text, style = fireText((11f / LocalDensity.current.fontScale).sp, ink, FontWeight.Bold), maxLines = 1, softWrap = false) }
+            ) { BasicText(badge.text, style = fireText((badge.size.letters / LocalDensity.current.fontScale).sp, ink, FontWeight.Bold), maxLines = 1, softWrap = false) }
         }
     }
 }

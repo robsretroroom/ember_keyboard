@@ -8,10 +8,6 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 Build only on Paul's "start":
 
-- **The stick moves on by itself** (Paul, 1 January, in "Try it" from the settings; both causes are older than rc23 and shown in a trial test):
-  - The release gets lost. Android makes D-pad presses from the stick for an app that didn't take it, for example while the keyboard opens. The release it makes has another `downTime` than the press, so `onKeyUp` doesn't know it, and `repeatMove` runs on for good; letting go of the stick doesn't stop it either, because `stickHeld` is false. To do: a released direction and a stick at rest always end the hold.
-  - On the diagonal the stick's own wobble changes the direction all the time, and each change moves at once: 60 moves in half a second. To do: keep the direction until the other axis is clearly stronger.
-- **Small key size: the signs are too low on the keys with a button** (Paul, 1 January). Suggested, waiting for his yes: on keys lower than 46 a smaller badge (14 high, letters 10, air 4, 3 from the edges, 2 to the sign), and the sign's middle 25.5 from the top.
 - A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. It comes with the next kit, which makes it easier for every app: wait for that kit.
 
 Besides:
@@ -24,6 +20,7 @@ Besides:
 
 Ember has never been tried on a phone, or on any device held upright or with a 4:3 screen. He hasn't reported on any of this yet:
 
+- **G2, new in rc24:** the left stick in "Try it" from the settings and in other apps, also pushed while the keyboard opens, and held diagonally: it stops when it is let go. The buttons on the keys at key size "Small".
 - **G2, new in rc23:** the buttons on their keys, in every layer: easy to read, and not too much while typing. Card 2 of the tour. L1 on the symbols there and back. X on an entry of the clipboard.
 - **G2:** key popups of the top row over an app: the app stays still, and a tap just above the keyboard reaches it. Popups on the number pad and at key size "Large".
 - **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
@@ -60,6 +57,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there, so nothing has the focus, and Start cancels. Then it asks for the letter, unless Hearth sends it.
 - **Symbols:** "More" took its room from the space bar alone, so every other key of the first page kept its place. L1 turns the page, with the focus in its place, and pressed again it goes back to the very key; Shift stays as it was. The second page keeps the numbers on top; its third row is ten keys wide, so all the signs fit.
 - **The buttons on their keys** (Paul, 1 January, rc23; `Buttons.kt`): what a button does, where it is said and whether its badge fits is worked out there, from the room on the key. Each button is said once, on its key or in the bar. L2 and R2, and L3 and R3, go together. While accents are open there are none; on an entry of the clipboard X is in the bar.
+  - Low keys (under 45.5 with the 3 around them: the size "Small", and some of the tour's) have a smaller badge, or their signs stand on the lower edge (Paul, 1 January, rc24).
   - In the edit tools Select stands on "ABC"; where it has no room, B's "Letters" is enough. R1 works there too, so the bar names it. L3 and R3 also work on the other layers and are only named in the edit tools, as before.
   - On a wide screen the hints always show (the guide), so the badges do too, also by touch.
   - A narrow bar has one row where that is enough for every layer, else two (three at 320 with large letters), so no key moves when the layer changes. The number pad counts for itself.
@@ -98,6 +96,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - Android's touch mode in a test: `setInTouchMode` alone doesn't reach an open window; tell its `ViewTreeObserver` too (`afterAFingerTheFocusComesBackWithTheFirstButton`). `lastPage` lives for the whole run: set it to 0 first.
 - In a `FireHint` name `onClick` when it isn't the lambda at the end: the fourth place is `onFirst` since kit 42.
 - `delay()` in a test runs in real time: what ends by itself after a while uses the view's `postDelayed`. After a change of state a picture needs `rule.waitForIdle()`.
+- **The stick** reaches Ember as movement, or, when the app got it first, as D-pad presses that Android makes (`FLAG_FALLBACK`). Their release has a `downTime` of its own: never compare it with the press. The stick keeps its direction until the other axis is 1.3 times as strong.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
 - The picture tests get slower with every picture (from one second to seven); all of them take about 30 minutes, on GitHub too, already in rc22. Closing each screen didn't help.
 - Kit commits that a released version uses must never be deleted: the builds fetch them.

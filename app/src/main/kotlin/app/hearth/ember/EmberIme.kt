@@ -353,7 +353,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
         if (direction) {
             // Ember repeats the move itself, so holding can speed it up; Android's own repeats are left out
-            if (event.repeatCount == 0) startHold(p, 1f)
+            if (event.repeatCount == 0) {
+                startHold(p, 1f)
+                stickHeld = false
+                madeUp = (event.flags and KeyEvent.FLAG_FALLBACK) != 0
+            }
             return true
         }
         if (kb.accents != null && p == Pad.BACK) {
@@ -384,10 +388,13 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         val down = taken[keyCode]
-        if (down != null && down == event.downTime) {
+        val p = mapPad(keyCode)
+        val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
+        // Android makes D-pad presses from a stick that the app was given (FALLBACK); their release has a downTime of its own
+        if (down != null && (down == event.downTime || direction && (event.flags and KeyEvent.FLAG_FALLBACK) != 0)) {
             taken.remove(keyCode)
-            val p = mapPad(keyCode)
-            if (p == held && (p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT)) stopHold()
+            // a stick that has taken over goes on until it is let go itself
+            if (direction && p == held && !stickHeld) stopHold()
             if (heldKey == keyCode) {
                 heldKey = null
                 handler.removeCallbacks(openHeld)
@@ -396,7 +403,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 return true
             }
             if (p == Pad.BACK && backClosedAccents) { backClosedAccents = false; return true }
-            if (mapPad(keyCode) == Pad.BACK && kb.layer != Layer.EDIT && isInputViewShown) requestHideSelf(0)
+            if (p == Pad.BACK && kb.layer != Layer.EDIT && isInputViewShown) requestHideSelf(0)
             return true
         }
         return super.onKeyUp(keyCode, event)
@@ -537,6 +544,21 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open, but the app also gets the
     // news that everything is at rest: a press from before Ember opened would never end for it otherwise.
     private var stickHeld = false
+    /** The direction being held is a press that Android made from the stick or hat. */
+    private var madeUp = false
+
+    /**
+     * Where the stick points. Held near a diagonal it wobbles between two directions: the one it has stays until the other is clearly stronger.
+     */
+    private fun stickDirection(x: Float, y: Float): Pad {
+        val now = held.takeIf { stickHeld }
+        val sideways = when (now) {
+            Pad.LEFT, Pad.RIGHT -> abs(y) <= abs(x) * CLEARLY
+            Pad.UP, Pad.DOWN -> abs(x) > abs(y) * CLEARLY
+            else -> abs(x) > abs(y)
+        }
+        return if (sideways) (if (x < 0) Pad.LEFT else Pad.RIGHT) else (if (y < 0) Pad.UP else Pad.DOWN)
+    }
     private val heldBefore = HeldBefore()
 
     override fun onWindowShown() {
@@ -557,7 +579,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val hat = abs(hx) > 0.5f || abs(hy) > 0.5f
         val dir: Pad? = when {
             abs(hx) > 0.5f || abs(hy) > 0.5f -> if (abs(hx) > abs(hy)) (if (hx < 0) Pad.LEFT else Pad.RIGHT) else (if (hy < 0) Pad.UP else Pad.DOWN)
-            abs(sx) > 0.6f || abs(sy) > 0.6f -> if (abs(sx) > abs(sy)) (if (sx < 0) Pad.LEFT else Pad.RIGHT) else (if (sy < 0) Pad.UP else Pad.DOWN)
+            abs(sx) > 0.6f || abs(sy) > 0.6f -> stickDirection(sx, sy)
             stickHeld && held != null && (abs(sx) > 0.35f || abs(sy) > 0.35f) -> held
             else -> null
         }
@@ -571,9 +593,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         if (heldBefore.ignores(dir != null || lt > 0.6f || rt > 0.6f, released, SystemClock.uptimeMillis())) return true
 
         val t = if (hat) 1f else maxOf(abs(sx), abs(sy)).coerceAtMost(1f)
-        if (dir != null && dir == held) tilt = t
-        else if (dir != null) { startHold(dir, t); stickHeld = true }
-        else if (stickHeld) { stopHold(); stickHeld = false }
+        if (dir != null) { if (dir == held) tilt = t else startHold(dir, t); stickHeld = true; madeUp = false }
+        else if (stickHeld || madeUp && released) { stopHold(); stickHeld = false; madeUp = false }
 
         if (!sawTriggerKeys && prefs.triggersCursor) {
             if (lt > 0.6f && !ltDown) { ltDown = true; perform(Act.CursorLeft) } else if (lt < 0.3f) ltDown = false
@@ -749,3 +770,6 @@ private const val RECENT_EMOJI = 30
 /** The clipboard history keeps the last three copied, each for an hour. */
 private const val CLIPS = 3
 private const val CLIP_KEPT_MS = 60 * 60 * 1000L
+
+/** How much stronger the other axis of the stick has to be before the direction changes. */
+private const val CLEARLY = 1.3f
