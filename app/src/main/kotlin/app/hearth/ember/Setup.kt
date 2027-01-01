@@ -462,7 +462,7 @@ private fun FollowHearth(a: SettingsActivity) {
     val match = remember(a.tick) { pr.matchHearth }
     val layout = remember(a.tick) { pr.hearthLayout }
     // on the smallest screens held sideways the rows need the room of the sentence
-    val roomForText = LocalConfiguration.current.screenHeightDp / LocalDensity.current.fontScale >= 300f
+    val roomForText = LocalConfiguration.current.screenHeightDp.let { it >= 360 && it / LocalDensity.current.fontScale >= 300f }
     Frame(a, SetupStep.HEARTH, "Hearth is on this device", if (roomForText) "Ember can follow it, so both look and work the same. You can change this later in the settings." else null, own = true, content = {
         // the kit's box and words, the same in every app; where it doesn't fit, the box scrolls and the title stays
         // the kit's row ends after two lines; the narrowest phones with large letters need a third
