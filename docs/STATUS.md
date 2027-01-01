@@ -8,7 +8,7 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 Build only on Paul's "start":
 
-- Nothing else is open.
+- **The edit tools with an empty clipboard history** (Paul, 1 January, with a screenshot of the G2): with "Clipboard history" on and nothing copied, the right quarter is blank and looks broken. Keep the space, so no key ever moves, and put a quiet line there, such as "What you copy shows here". It takes no focus and no touch, and goes with the first entry. Add pictures of the empty history in every wide shape, in "Small" and with large letters: there are none yet. On a narrow screen nothing is kept free, so nothing changes there.
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
