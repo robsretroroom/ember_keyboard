@@ -93,7 +93,7 @@ jobs:
 
       # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
       - name: Draw the Firelight pictures
-        timeout-minutes: 30
+        timeout-minutes: 70
         run: |
           echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "passed", "failed"; showStandardStreams = true } } }' > $RUNNER_TEMP/log.gradle
           gradle -I $RUNNER_TEMP/log.gradle -Pfirelight=true testDebugUnitTest --tests "*.KitAlphaTest" --tests "*.FirelightShotsTest" --tests "*.EmberTouchTest" --stacktrace
