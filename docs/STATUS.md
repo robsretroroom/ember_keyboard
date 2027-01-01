@@ -12,7 +12,7 @@ Build only on Paul's "start":
 
 Besides:
 
-- The guide chat checks rc22 against `docs/GUIDE-CHECK.md`; the file stays until then.
+- rc22 is checked by the guide chat. It goes through all points of `docs/GUIDE-CHECK.md` once more when all seven apps are out; the file stays until then.
 - Left as they are in rc22, by Paul's order: B11, B14, B17, B22, B28, B33 and B37 of that file.
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
@@ -37,7 +37,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Open faults and known limits
 
-- No open faults.
+- No open faults. In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
 - A PIN field that the app doesn't mark as one shows the key popups. Paul: fine.
 - Ember can't know what is held when it opens: it goes by Android's repeats and ignores a direction for 0.3 seconds. A very quick new press can be missed.
 - "Hearth is on this device" is left out when Hearth answers too late. Paul knows; leave it unless he sees it.
