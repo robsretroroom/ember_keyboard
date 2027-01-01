@@ -6,9 +6,15 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-- Nothing is ordered. New wishes go here; build only on Paul's "start". The guide chat checks rc22 against `docs/GUIDE-CHECK.md`; the file stays until then.
+For the next test version, no extra version for these (Paul, 1 January). Build only on his "start":
+
+- A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. It comes with the next kit, which makes it easier for every app: wait for that kit.
+- "Select" in the edit tools is very small on a phone with large letters, because its key is narrow. It is still whole.
+
+Besides:
+
+- The guide chat checks rc22 against `docs/GUIDE-CHECK.md`; the file stays until then.
 - Left as they are in rc22, by Paul's order: B11, B14, B17, B22, B28, B33 and B37 of that file.
-- New in the guide with kit 43 and not ordered: a tap on a row that Hearth locks says "Hearth sets this. See Settings, Hearth".
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
 
 ## Only Paul can try
