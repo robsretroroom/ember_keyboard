@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -939,4 +941,57 @@ class FirelightShotsTest {
     @Test fun rc22ListSquare() = realEmber("rc22_controller_list_square") { page(4)(this); putInt("controllerList", 0) }
     @Config(qualifiers = "w390dp-h844dp-port-mdpi")
     @Test fun rc22AboutPhone() = phone("about") { page(5)(this); putBoolean("about", true) }
+
+    // 0.3.0-rc23: the buttons on their keys. One sheet for each shape and size of letters: every layer, the focus on a key with a button, the clipboard, an
+    // entry of it, open accents, and the letters on AMOLED and Light
+    private fun sheet(name: String, narrow: Boolean, large: Boolean = false) {
+        fun kb(state: app.hearth.ember.Kb.() -> Unit) = app.hearth.ember.Kb().apply {
+            this.narrow = narrow; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null)
+            emojiGroups = app.hearth.ember.EMOJI_GROUPS.map { (n, l) -> n to l.split(' ') }
+            state()
+        }
+        fun look(mode: app.hearth.ember.ThemeMode) = app.hearth.ember.Look(app.hearth.ember.palette(mode, 0), confirmRight = false, lettersSwapped = false)
+        val all = listOf(
+            kb(lettersOn), kb { row = 3; col = 8 }, kb { shift = app.hearth.ember.ShiftState.LOCK; row = 4; col = 7 }, kb { lettersOn(); accents = app.hearth.ember.accentsOf("e") }, kb(symbolsOn), kb(moreOn),
+            kb { layer = app.hearth.ember.Layer.NUMBERS; row = 1; col = 1 }, kb { layer = app.hearth.ember.Layer.EMOJI; row = 0; col = 0 },
+            kb(editOn), kb { layer = app.hearth.ember.Layer.EDIT; clips = phoneClips; row = if (narrow) 2 else 1; col = 2 }, kb { layer = app.hearth.ember.Layer.EDIT; clips = phoneClips; row = if (narrow) 0 else 1; col = if (narrow) 0 else 8 },
+            kb { lettersOn(); look = look(app.hearth.ember.ThemeMode.AMOLED) }, kb { row = 3; col = 8; look = look(app.hearth.ember.ThemeMode.LIGHT) },
+        )
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, if (large) 1.3f else 1f)) {
+                androidx.compose.foundation.layout.Column(Modifier.testTag("sheet")) { all.forEach { app.hearth.ember.KeyboardView(it, onKey = { _, _ -> }, onHint = {}) } }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("sheet").captureRoboImage("build/screens/$name.png")
+    }
+    @Config(qualifiers = "w830dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysHandheld() = sheet("rc23_keys_handheld", false)
+    @Config(qualifiers = "w830dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysHandheldLarge() = sheet("rc23_keys_handheld_large", false, large = true)
+    @Config(qualifiers = "w622dp-h4600dp-port-mdpi")
+    @Test fun rc23Keys43() = sheet("rc23_keys_43", true)
+    @Config(qualifiers = "w622dp-h4600dp-port-mdpi")
+    @Test fun rc23Keys43Large() = sheet("rc23_keys_43_large", true, large = true)
+    @Config(qualifiers = "w480dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysSquare() = sheet("rc23_keys_square", true)
+    @Config(qualifiers = "w480dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysSquareLarge() = sheet("rc23_keys_square_large", true, large = true)
+    @Config(qualifiers = "w360dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysPhone() = sheet("rc23_keys_phone", true)
+    @Config(qualifiers = "w360dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysPhoneLarge() = sheet("rc23_keys_phone_large", true, large = true)
+    @Config(qualifiers = "w411dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysPhoneWide() = sheet("rc23_keys_phone_wide", true)
+    @Config(qualifiers = "w411dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysPhoneWideLarge() = sheet("rc23_keys_phone_wide_large", true, large = true)
+    @Config(qualifiers = "w780dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysSideways() = sheet("rc23_keys_sideways", false)
+    @Config(qualifiers = "w780dp-h4600dp-port-mdpi")
+    @Test fun rc23KeysSidewaysLarge() = sheet("rc23_keys_sideways_large", false, large = true)
+    // "Keys" shows all its lines where no text stands beside the rows
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc23TypingPhone() = phone("typing_keys", state = page(0))
+    @Config(qualifiers = "w360dp-h780dp-port-mdpi")
+    @Test fun rc23TypingPhoneLarge() = big { phone("typing_keys_large", state = page(0)) }
 }

@@ -144,4 +144,116 @@ class EmberImeHeldTest {
         assertEquals(at, place())
         motion()
     }
+
+    // ---- 0.3.0-rc23: L1 turns the pages of the symbols
+
+    private fun press(code: Int, held: Int = 0) {
+        val at = SystemClock.uptimeMillis()
+        key(KeyEvent.ACTION_DOWN, code, at)
+        for (i in 1..held) { pass(50); key(KeyEvent.ACTION_DOWN, code, at, i) }
+        key(KeyEvent.ACTION_UP, code, at)
+    }
+    private val l1 = KeyEvent.KEYCODE_BUTTON_L1
+    /** The middle of the key at [col] of [row], as a part of the row's width. */
+    private fun middle(layer: Layer, row: Int, col: Int): Float {
+        val keys = Kb().apply { this.layer = layer }.rows()[row]
+        return (keys.take(col).sumOf { it.w.toDouble() } + keys[col].w / 2).toFloat() / keys.sumOf { it.w.toDouble() }.toFloat()
+    }
+
+    /** There and back from every key of both pages: the same row, the nearest key, and back on the very key. */
+    @Test fun l1TurnsThePageOfTheSymbolsFromEveryKey() {
+        for (from in listOf(Layer.SYMBOLS, Layer.MORE)) {
+            val to = if (from == Layer.SYMBOLS) Layer.MORE else Layer.SYMBOLS
+            val rows = Kb().apply { layer = from }.rows()
+            for (r in rows.indices) for (c in rows[r].indices) if (rows[r][c].act != null) {
+                kb.layer = from; kb.row = r; kb.col = c
+                press(l1)
+                val what = "$from row $r, ${rows[r][c].label.ifEmpty { rows[r][c].description }}"
+                assertEquals(what, to, kb.layer)
+                assertEquals("$what: the same row", r, kb.row)
+                val x = middle(from, r, c)
+                val other = kb.rows()[r]
+                assertTrue("$what: on a real key", other[kb.col].act != null)
+                val best = other.indices.filter { other[it].act != null }.minOf { Math.abs(middle(to, r, it) - x) }
+                assertEquals("$what: the nearest key", best, Math.abs(middle(to, r, kb.col) - x), 0.0001f)
+                press(l1)
+                assertEquals("$what: back", Triple(from, r, c), Triple(kb.layer, kb.row, kb.col))
+            }
+        }
+    }
+
+    /** After a move on the other page the focus stays near the new place, not the old one. */
+    @Test fun l1AfterAMoveGoesFromTheNewPlace() {
+        kb.layer = Layer.SYMBOLS; kb.row = 1; kb.col = 2
+        press(l1)
+        kb.move(1, 0); kb.move(1, 0)
+        press(l1)
+        assertEquals(Triple(Layer.SYMBOLS, 1, 4), Triple(kb.layer, kb.row, kb.col))
+    }
+
+    @Test fun l1TwiceQuicklyTurnsTwiceAndHeldItTurnsOnce() {
+        for (shift in ShiftState.entries) {
+            kb.layer = Layer.SYMBOLS; kb.shift = shift; kb.row = 1; kb.col = 3
+            press(l1); pass(60); press(l1)
+            assertEquals("twice quickly: there and back", Layer.SYMBOLS, kb.layer)
+            assertEquals("no lock, and Shift stays as it was", shift, kb.shift)
+            pass(1000)
+            press(l1, held = 30)
+            assertEquals("held down it turns once", Layer.MORE, kb.layer)
+            assertEquals(shift, kb.shift)
+            // by finger: the hint does what the button does
+            ime.pad(Pad.L1)
+            assertEquals(Layer.SYMBOLS, kb.layer)
+            assertEquals(shift, kb.shift)
+        }
+    }
+
+    /** L1 stays as it was on the number pad, in the emoji and in the edit tools, and R1 still opens the letters from both pages. */
+    @Test fun l1ChangesNothingElsewhere() {
+        for (layer in listOf(Layer.NUMBERS, Layer.EMOJI, Layer.EDIT, Layer.LETTERS)) {
+            kb.layer = layer
+            press(l1)
+            assertEquals(layer, kb.layer)
+        }
+    }
+
+    /** The keys "More" and "?123" still put the focus on the key that leads back. */
+    @Test fun theKeysThatTurnThePageLeadBack() {
+        kb.layer = Layer.SYMBOLS; kb.row = 1; kb.col = 3
+        kb.turnPage(Layer.MORE)
+        assertEquals(Act.Symbols, kb.focused()?.act)
+        kb.turnPage(Layer.SYMBOLS)
+        assertEquals(Act.MoreSymbols, kb.focused()?.act)
+        press(l1)
+        assertEquals("L1 from there", 4, kb.row)
+    }
+
+    /** Every button that says what a key does, does what that key does: the same words sent to the app, and the same layer, Shift and selection after it. */
+    @Test fun everyButtonDoesWhatItsKeyDoes() {
+        val sent = mutableListOf<String>()
+        val connection = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(android.view.inputmethod.InputConnection::class.java)) { _, method, args ->
+            if (!method.name.startsWith("get")) sent += method.name + args.orEmpty().map { a -> if (a is KeyEvent) "${a.action} ${a.keyCode} ${a.metaState}" else "$a" }
+            when (method.returnType) { Boolean::class.javaPrimitiveType -> true; Int::class.javaPrimitiveType -> 0; else -> null }
+        }
+        InputMethodService::class.java.getDeclaredField("mInputConnection").apply { isAccessible = true }.set(ime, connection)
+        var compared = 0
+        for (layer in Layer.entries) for (shift in listOf(ShiftState.OFF, ShiftState.LOCK)) for (said in Kb().says(layer, false)) {
+            val act = said.act ?: continue
+            fun from(what: () -> Unit): List<Any> {
+                pass(1000)
+                sent.clear()
+                kb.accents = null; kb.layer = layer; kb.shift = shift; kb.selecting = false; kb.row = 1; kb.col = 1
+                what()
+                return listOf(sent.toList(), kb.layer, kb.shift, kb.selecting)
+            }
+            val rows = Kb().apply { this.layer = layer }.rows()
+            val r = rows.indexOfFirst { row -> row.any { it.act == act } }
+            val button = from { ime.pad(said.pad) }
+            val key = if (r >= 0) from { ime.tapKey(r, rows[r].indexOfFirst { it.act == act }) } else from { ime.perform(act) }
+            assertEquals("$layer $shift ${said.pad} ${said.label}", key, button)
+            assertTrue("$layer ${said.pad} does something", button != listOf(emptyList<String>(), layer, shift, false))
+            compared++
+        }
+        assertTrue("$compared", compared > 60)
+    }
 }

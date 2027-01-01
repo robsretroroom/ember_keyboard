@@ -20,7 +20,7 @@ The letters are QWERTY (English), QWERTZ (German, with ü, ö and ä on their ow
 | X | Delete (hold to keep deleting) | Delete |
 | Y | Space | Select on or off |
 | B | Close the keyboard | Back to the letters |
-| L1 | Shift (twice for caps lock) | |
+| L1 | Shift (twice for caps lock); on the symbols the other page | |
 | R1 | Symbols / letters | |
 | L2 / R2 | Move the cursor | Move the cursor |
 | L3 / R3 (press the sticks) | Previous / next field of a form | Previous / next field of a form |
@@ -29,7 +29,9 @@ The letters are QWERTY (English), QWERTZ (German, with ü, ö and ä on their ow
 
 Holding the D-pad or the stick moves faster the longer you hold it, and the stick moves faster the further you tilt it. Up from the top row goes to the bottom one. Both can be turned off under Controls.
 
-If you confirm with B, the pairs A and B, and X and Y, swap places. The setup asks once, and the hints on the keyboard then show the letters of your device.
+If you confirm with B, the pairs A and B, and X and Y, swap places. The setup asks once, and the keyboard then shows the letters of your device.
+
+With a controller, the buttons stand on their keys: L1 on Shift, X on Delete, Y on the space bar and so on. The bar under the keys says what has no key of its own. Both can be turned off with "Show button hints" under Look and sound.
 
 The edit tools move the cursor, select text, jump by word, copy, cut, paste, undo and redo, and move between the fields of a form ("‹ Field" and "Field ›").
 

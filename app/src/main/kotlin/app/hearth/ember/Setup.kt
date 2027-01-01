@@ -126,7 +126,7 @@ fun SetupScreen(a: SettingsActivity, step: SetupStep) {
                     SetupStep.LETTER -> ButtonLetter(a)
                     SetupStep.LOOK -> MakeItYours(a)
                     SetupStep.TOUR_TYPE -> Tour(a, 1, "Move and type", "The D-pad or the left stick moves between keys; hold to go faster.", typeTour(a.look), wide, side)
-                    SetupStep.TOUR_SHORTCUTS -> Tour(a, 2, "More buttons, less moving", "Shoulder buttons and Start do the common jobs, so you rarely walk to a key.", shortcutTour, wide, side)
+                    SetupStep.TOUR_SHORTCUTS -> ButtonsTour(a, wide, side)
                     SetupStep.TOUR_EDIT -> EditTour(a, wide, side)
                     SetupStep.TRY -> TryIt(a, wide)
                     SetupStep.READY -> Ready(a)
@@ -528,38 +528,38 @@ private fun ButtonLetter(a: SettingsActivity) {
 /** One button of the tour: where it is on the handheld, and what it does. */
 private class Item(val keys: String, val title: String, val text: String = "")
 
-private class TourPage(val lit: Set<Part>, val pitch: Float, val caps: Boolean, val items: List<Item>, val callouts: @Composable BoxScope.(Float, Float, Float) -> Unit)
+/** [callouts]: the labels around the handheld, where there is room for them; null: always the list. */
+private class TourPage(val lit: Set<Part>, val pitch: Float, val caps: Boolean, val items: List<Item>, val callouts: (@Composable BoxScope.(Float, Float, Float) -> Unit)?)
 
 private fun typeTour(l: Look): TourPage {
     val ok = l.letter(Pad.CONFIRM)
-    val del = l.letter(Pad.X)
-    val space = l.letter(Pad.Y)
     val close = l.letter(Pad.BACK)
     return TourPage(
         setOf(Part.DPAD, Part.STICK, Part.FACE), 32f, false,
         listOf(
-            Item("D-pad", "Move", "$HOLD_MOVE. The left stick works too"), Item(ok, "Type the key", HOLD_TYPE), Item(del, "Delete", HOLD_DELETE),
-            Item(space, "Space"), Item(close, "Close keyboard"),
+            Item("D-pad", "Move", "$HOLD_MOVE. The left stick works too"), Item(ok, "Type the key", HOLD_TYPE), Item(close, "Close keyboard"),
         ),
-    ) { s, pitch, show -> TypeCallouts(s, pitch, show, ok, del, space, close) }
+    ) { s, pitch, show -> TypeCallouts(s, pitch, show, ok, close) }
 }
 
 // the same short words on the labels around the handheld and in the list; a label ends 24 before the frame (a test measures it)
 private const val HOLD_MOVE = "Hold to go faster"
 private const val HOLD_TYPE = "Hold for ä, é, ß"
-private const val HOLD_DELETE = "Hold to repeat"
 private const val CAPS = "Twice: caps lock"
 private const val LETTERS_AGAIN = "R1 again: letters"
 private const val NEXT_PAGE = "See next page"
 private const val ENTER_TOO = "Or Search, Done"
 
-private val shortcutTour = TourPage(
-    setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), 50f, true,
+/** The second card as a list, where the keys would be too low for their buttons. */
+private fun shortcutTour(l: Look) = TourPage(
+    setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START, Part.FACE), 50f, true,
     listOf(
         Item("L1", "Capital letter", CAPS), Item("R1", "Symbols", LETTERS_AGAIN), Item("L2+R2", "Cursor left, right", "One letter at a time"),
+        Item("${l.letter(Pad.X)}+${l.letter(Pad.Y)}", "Delete, space", "Hold ${l.letter(Pad.X)} to repeat"),
         Item("Select", "Edit tools", NEXT_PAGE), Item("Start", "Enter", ENTER_TOO),
     ),
-) { s, pitch, show -> ShortcutCallouts(s, pitch, show) }
+    null,
+)
 
 /**
  * The tour's buttons. Where the hints show, the bar has "Start Skip tour" and "B Back", so the card has only Next. Where they are hidden there
@@ -643,7 +643,7 @@ private fun Tour(a: SettingsActivity, n: Int, title: String, text: String, page:
                 val s = minOf(maxWidth / 780.dp, maxHeight / 296.dp, 1.15f)
                 val room = maxHeight
                 // the labels around the handheld need this much room, and the usual letters; else they become a list
-                if (s >= 0.92f && density.fontScale <= 1.05f) Box(Modifier.size(780.dp * s, 296.dp * s).testTag("tour labels").litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
+                if (page.callouts != null && s >= 0.92f && density.fontScale <= 1.05f) Box(Modifier.size(780.dp * s, 296.dp * s).testTag("tour labels").litItem(lit)) { page.callouts(this, s, pitch.value, show.value) }
                 else TourList(page, pitch.value, wide, room, Modifier.fillMaxWidth().testTag("tour list").litItem(lit))
             }
         }
@@ -777,14 +777,14 @@ private fun polyline(at: List<Offset>) = Path().apply { at.forEachIndexed { i, o
 // The labels around the handheld. Every place is in the units of a 780 x 296 drawing, which s scales to the screen.
 
 @Composable
-private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: String, del: String, space: String, close: String) {
+private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: String, close: String) {
     val p = LocalPal.current
     val fp = LocalFire.current
     val device = Handheld(pitch, 0.91f, 387f, 158f)
     val pad = device.at(-174f, -38f, 6f)
     val stick = device.at(-174f, 36f, 14f)
     val face = device.at(174f, -38f, 6f)
-    val rows = List(4) { face.y - 66 + 44 * it }
+    val rows = List(2) { face.y - 22 + 44 * it }
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "A handheld with a line from each button to its label" }) {
         scale(s * density, s * density, Offset.Zero) {
             device.draw(this, setOf(Part.DPAD, Part.STICK, Part.FACE), p, false, fp)
@@ -802,40 +802,7 @@ private fun BoxScope.TypeCallouts(s: Float, pitch: Float, show: Float, ok: Strin
     Callout(s, show, true, pad.y, "D-pad", "Move", HOLD_MOVE)
     Callout(s, show, true, stick.y, "Stick", "Move", "Tilt to go faster")
     Callout(s, show, false, rows[0], ok, "Type the key", HOLD_TYPE)
-    Callout(s, show, false, rows[1], del, "Delete", HOLD_DELETE)
-    Callout(s, show, false, rows[2], space, "Space")
-    Callout(s, show, false, rows[3], close, "Close keyboard")
-}
-
-@Composable
-private fun BoxScope.ShortcutCallouts(s: Float, pitch: Float, show: Float) {
-    val p = LocalPal.current
-    val fp = LocalFire.current
-    val device = Handheld(pitch, 0.91f, 390f, 158f)
-    Canvas(Modifier.fillMaxSize().semantics { contentDescription = "A handheld from above, with a line from each button to its label" }) {
-        scale(s * density, s * density, Offset.Zero) {
-            device.draw(this, setOf(Part.L1, Part.L2, Part.R1, Part.R2, Part.SELECT, Part.START), p, true, fp)
-            fun line(at: List<Offset>) {
-                drawPath(polyline(at), p.accent, alpha = show, style = Stroke(1.5f))
-                drawCircle(p.bg, 4f, at.last(), alpha = show)
-                drawCircle(p.accent, 4f, at.last(), alpha = show, style = Stroke(2f))
-            }
-            for ((sign, x) in listOf(-1f to 176f, 1f to 604f)) {
-                val back = device.at(sign * 165, -95f, -30f)
-                val front = device.at(sign * 198, -92f, -9.5f)
-                val small = device.at(sign * 149, 73.5f, 4f)
-                line(listOf(Offset(x, 36f), Offset(back.x, 36f), back))
-                line(listOf(Offset(x, 98f), Offset(x - sign * 6, 98f), front))
-                line(listOf(Offset(x, 256f), Offset(small.x, 256f), small))
-            }
-        }
-    }
-    Callout(s, show, true, 36f, "L2", "Cursor left")
-    Callout(s, show, true, 98f, "L1", "Capital letter", CAPS)
-    Callout(s, show, true, 256f, "Select", "Edit tools", NEXT_PAGE)
-    Callout(s, show, false, 36f, "R2", "Cursor right")
-    Callout(s, show, false, 98f, "R1", "Symbols", LETTERS_AGAIN)
-    Callout(s, show, false, 256f, "Start", "Enter", ENTER_TOO)
+    Callout(s, show, false, rows[1], close, "Close keyboard")
 }
 
 @Composable
@@ -875,22 +842,54 @@ private fun AccentGlyph(key: String) {
     }
 }
 
-/** The edit tools themselves, with the words they are working on: the whole keyboard is lit, the card stands above it. */
+/** The edit tools themselves, with the words they are working on. */
 @Composable
 private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
+    val out = "Select or ${a.look.letter(Pad.BACK)} brings the letters back."
+    KeysTour(
+        a, wide, side, 3, "Fix text with Select", listOf("Copy, cut, paste, undo, jump by word or to the next field (also L3 and R3). $out", out, null), TRY_IT, "edit tools",
+        start = { layer = Layer.EDIT; selecting = true }, highest = 46.dp, sample = true,
+    )
+}
+
+/**
+ * The letters with the controller's buttons on their keys. Where the keys would be too low for them, as on a phone held sideways, the buttons
+ * stand in a list instead.
+ */
+@Composable
+private fun ButtonsTour(a: SettingsActivity, wide: Boolean, side: Dp) {
+    val short = "Press a button instead of moving to its key."
+    KeysTour(
+        a, wide, side, 2, "Buttons on the keys", listOf("$short L1 twice is caps lock, holding ${a.look.letter(Pad.X)} keeps deleting.", short), "Next", "letters",
+        start = { enter = EnterInfo("Search", Ic.Search, null) }, highest = keyHeight(1), sample = false,
+    ) { Tour(a, 2, "More buttons, less moving", "These buttons do the common jobs, so you rarely walk to a key.", shortcutTour(a.look), wide, side) }
+}
+
+/**
+ * A tour card with the real keyboard, its buttons on their keys: the whole keyboard is lit, the card stands above it. On a short screen the keys
+ * are at most [highest] high; where they get too low, the card takes the next of its [texts]. [instead]: what stands there when even the shortest
+ * text leaves the keys too low for every button that has room on a key of the usual height.
+ */
+@Composable
+private fun KeysTour(
+    a: SettingsActivity, wide: Boolean, side: Dp, n: Int, title: String, texts: List<String?>, nextLabel: String, tag: String,
+    start: Kb.() -> Unit, highest: Dp, sample: Boolean, instead: (@Composable () -> Unit)? = null,
+) {
     val fp = LocalFire.current
     val first = rememberFirst()
     val kb = remember {
         Kb().apply {
-            layer = Layer.EDIT
-            selecting = true
             showHints = false
+            badgesAlways = true
             row = -1
+            start()
         }
     }
     kb.look = a.look
     kb.animate = LocalAnim.current
-    val sample: @Composable (Modifier) -> Unit = { m ->
+    kb.triggersCursor = a.prefs.triggersCursor
+    kb.layout = a.prefs.letters
+    val words: @Composable (Modifier) -> Unit = { m ->
         Box(m.height(46.dp).fireSolid(fp, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
             Row {
                 T("Meet me ", size = FireType.ROW)
@@ -899,51 +898,68 @@ private fun EditTour(a: SettingsActivity, wide: Boolean, side: Dp) {
         }
     }
     val lit = remember { Lit() }
-    val out = "Select or ${a.look.letter(Pad.BACK)} brings the letters back."
-    val text = "Copy, cut, paste, undo, jump by word or to the next field (also L3 and R3). $out"
     val density = LocalDensity.current
     var cardH by remember { mutableIntStateOf(0) }
     val hints = LocalHintsShown.current
     BoxWithConstraints(Modifier.fillMaxSize().litBox(lit)) {
         // a screen with room has the tour card beside the field; a handheld's short screen the card in one row, so the keys stay clear
         val roomy = maxHeight >= 560.dp
-        kb.keySize = if (roomy) a.prefs.keySize else 0
+        kb.keySize = if (instead != null) maxOf(1, a.prefs.keySize) else if (roomy) a.prefs.keySize else 0
         // the lit keyboard is as wide as the card above it and clear of every edge, so its frame and glow are seen whole
         // On a narrow screen it is drawn as it is at the screen's full width, with the usual letters, and made smaller as a whole: no word breaks that doesn't
         // break on the real one
         val small = if (wide) 1f else (maxWidth - side * 2) / maxOf(maxWidth, 380.dp)
-        kb.narrow = (maxWidth - side * 2) / small < FireSpec.NARROW
+        val across = (maxWidth - side * 2) / small
+        kb.narrow = across < FireSpec.NARROW
+        val inside = androidx.compose.ui.unit.Density(density.density * small, if (wide) density.fontScale else minOf(density.fontScale, 1f))
+        val rooms = rememberRooms(inside)
         // what is left for it under the card. It has five rows (the edit rows count four thirds) and 21 around them; on a short screen the keys are
-        // lower, and before they get too low for their words the card says less: only the way back, then nothing
+        // lower, and before they get too low for their words or their buttons the card says less
         val high = maxHeight
         fun keyRoom(card: Int) = ((high - with(density) { card.toDp() } - FireSpec.EDGE * 3) / small - 21.dp) / 5
+        fun tooLow(h: Dp): Boolean {
+            if (instead == null) return h < 30.dp
+            fun badges(at: Dp) = rooms.plan(kb, kb.layer, false, minOf(across, 1000.dp) - 20.dp, at).badges.size
+            return badges(minOf(h, highest)) < badges(highest)
+        }
         var less by remember(maxWidth, maxHeight, density.fontScale) { mutableIntStateOf(0) }
+        if (instead != null && less > texts.lastIndex) {
+            instead()
+            return@BoxWithConstraints
+        }
+        var seen by remember { mutableStateOf(-1 to 0) }
         fun measured(card: Int) {
             cardH = card
-            if (!roomy && less < 2 && keyRoom(card) < 30.dp) less++
+            if (!roomy && (less < texts.lastIndex || instead != null) && tooLow(keyRoom(card))) less++
         }
-        kb.fitHeight = if (cardH == 0) null else keyRoom(cardH).coerceIn(24.dp, keyHeight(kb.keySize))
+        // heard again for every text, also when the next one leaves the card as high as it was
+        val now = less
+        val heard = Modifier.layout { part, limits ->
+            val card = part.measure(limits)
+            if (seen != now to card.height) { seen = now to card.height; measured(card.height) }
+            layout(card.width, card.height) { card.place(0, 0) }
+        }
+        kb.fitHeight = if (cardH == 0) null else keyRoom(cardH).coerceIn(24.dp, if (roomy) keyHeight(kb.keySize) else highest)
         // on a short screen everything starts 12 under the one-row card, so the card never covers the keys
         Column(Modifier.fillMaxSize().padding(top = if (roomy) 0.dp else with(density) { cardH.toDp() } + FireSpec.EDGE * 2)) {
             // the words being edited, where there is room for them (a short screen may have none between the card and the keys)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
                 // beside the card, or between it and the keys: clear of both and of their glow, else they are left out
-                if (roomy) { if (maxWidth * 0.6f >= FireTourSpec.CARD_WIDTH + 24.dp) sample(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.4f)) }
-                else if (maxHeight >= 70.dp) sample(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (wide) 0.4f else 1f))
+                if (!sample) Unit
+                else if (roomy) { if (maxWidth * 0.6f >= FireTourSpec.CARD_WIDTH + 24.dp) words(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.4f)) }
+                else if (maxHeight >= 70.dp) words(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (wide) 0.4f else 1f))
             }
-            Box(Modifier.padding(start = side, end = side, bottom = FireSpec.EDGE).testTag("edit tools").litItem(lit).clip(RoundedCornerShape(26.dp))) {
-                CompositionLocalProvider(LocalDensity provides if (wide) density else androidx.compose.ui.unit.Density(density.density * small, minOf(density.fontScale, 1f))) {
-                    KeyboardView(kb, onKey = { _, _ -> }, onHint = {}, camera = false)
-                }
+            Box(Modifier.padding(start = side, end = side, bottom = FireSpec.EDGE).testTag(tag).litItem(lit).clip(RoundedCornerShape(26.dp))) {
+                CompositionLocalProvider(LocalDensity provides inside) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}, camera = false) }
             }
         }
         FireTourVeil(fp, lit.rect, 26.dp)
         if (roomy) FireTourCard(
-            "Fix text with Select", text, 2, 3, fp,
-            Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) },
-        ) { TourButtons(a, TRY_IT, first, fill = true) }
-        else EmberTourStrip("Fix text with Select", 2, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").onSizeChanged { measured(it.height) }, text = listOf(text, out, null)[less], below = !wide || !hints, stacked = !wide && !hints, small = maxHeight < 330.dp) {
-            TourButtons(a, TRY_IT, first, fill = !wide && !hints)
+            title, texts[0].orEmpty(), n - 1, 3, fp,
+            Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").then(heard),
+        ) { TourButtons(a, nextLabel, first, fill = true) }
+        else EmberTourStrip(title, n - 1, 3, fp, Modifier.padding(start = side, end = side, top = FireSpec.EDGE).testTag("tour card").then(heard), text = texts[less], below = !wide || !hints, stacked = !wide && !hints, small = maxHeight < 330.dp) {
+            TourButtons(a, nextLabel, first, fill = !wide && !hints)
         }
     }
 }
@@ -970,8 +986,8 @@ private fun TryIt(a: SettingsActivity, wide: Boolean) {
     val tasks = listOf(
         Triple(l.letter(Pad.CONFIRM), "Type a letter", "${l.letter(Pad.CONFIRM)} on any key"),
         Triple("L1", "Make a capital", "L1, then a letter"),
-        Triple(l.letter(Pad.Y), "Add a space", "${l.letter(Pad.Y)} anywhere"),
-        Triple(l.letter(Pad.X), "Delete a letter", "${l.letter(Pad.X)} anywhere"),
+        Triple(l.letter(Pad.Y), "Add a space", if (a.prefs.showHints) "${l.letter(Pad.Y)}, as on its key" else "${l.letter(Pad.Y)} anywhere"),
+        Triple(l.letter(Pad.X), "Delete a letter", if (a.prefs.showHints) "${l.letter(Pad.X)}, as on its key" else "${l.letter(Pad.X)} anywhere"),
     )
     val current = tasks.indices.firstOrNull { it !in done }
     val buttonsToo = LocalHintsShown.current

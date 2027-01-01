@@ -123,6 +123,10 @@ class Kb {
     /** Only in the tour, on a short screen: the keys are this high, whatever the key size. */
     var fitHeight by mutableStateOf<androidx.compose.ui.unit.Dp?>(null)
     var showHints by mutableStateOf(true)
+    /** Only in the tour, which has no bar: the buttons stand on their keys all the same, also without a controller. */
+    var badgesAlways by mutableStateOf(false)
+    /** Whether the buttons stand on their keys: exactly while the hints show. An open letter's accents have the bar for themselves. */
+    val badges: Boolean get() = (badgesAlways || showHints && !touch) && accents == null
     /** "Key popups" is on: the keyboard tells which letter a finger is on. */
     var popups by mutableStateOf(false)
     /** The keys under a finger that have a popup. */
@@ -192,7 +196,9 @@ class Kb {
         accentIndex = (accentIndex + d + list.size) % list.size
     }
 
-    fun rows(): List<List<K>> = when (layer) {
+    fun rows(): List<List<K>> = rowsOf(layer)
+
+    fun rowsOf(layer: Layer): List<List<K>> = when (layer) {
         Layer.LETTERS -> letters()
         Layer.SYMBOLS -> symbols()
         Layer.MORE -> moreSymbols()
@@ -285,7 +291,11 @@ class Kb {
     )
 
     private fun edit(): List<List<K>> {
-        val t = 2.2f
+        // on a narrow screen the middle of the arrows is wide enough for "Select", and the tools beside it are a little narrower
+        val t = if (narrow) 2.07f else 2.2f
+        val side = if (narrow) 0.9f else 1f
+        val middle = if (narrow) 1.7f else 1f
+        val air = if (narrow) 0.2f else 0.3f
         // with the history on, its entries stand at the right of the first three rows: right from the tools goes into them
         // (on a narrow screen they have a row of their own above the tools instead)
         val c = if (narrow) null else clips
@@ -299,13 +309,13 @@ class Kb {
             else -> listOf(gap(0.3f), gap(3.4f))
         }
         return top + listOf(
-            listOf(gap(1f), K("", Act.CursorUp, 1f, Ic.Up, KStyle.Mod, "Cursor up"), gap(1f), gap(0.3f),
+            listOf(gap(side), K("", Act.CursorUp, middle, Ic.Up, KStyle.Mod, "Cursor up"), gap(side), gap(air),
                 K("Copy", Act.Copy, t, Ic.Copy), K("Cut", Act.Cut, t, Ic.Cut), K("Paste", Act.Paste, t, Ic.Paste)) + clip(0),
-            listOf(K("", Act.CursorLeft, 1f, Ic.Left, KStyle.Mod, "Cursor left"),
-                K("Select", Act.SelectToggle, 1f, null, if (selecting) KStyle.On else KStyle.Mod),
-                K("", Act.CursorRight, 1f, Ic.Right, KStyle.Mod, "Cursor right"), gap(0.3f),
+            listOf(K("", Act.CursorLeft, side, Ic.Left, KStyle.Mod, "Cursor left"),
+                K("Select", Act.SelectToggle, middle, null, if (selecting) KStyle.On else KStyle.Mod),
+                K("", Act.CursorRight, side, Ic.Right, KStyle.Mod, "Cursor right"), gap(air),
                 K("Select all", Act.SelectAll, t), K("Word ‹", Act.WordLeft, t), K("Word ›", Act.WordRight, t)) + clip(1),
-            listOf(gap(1f), K("", Act.CursorDown, 1f, Ic.Down, KStyle.Mod, "Cursor down"), gap(1f), gap(0.3f),
+            listOf(gap(side), K("", Act.CursorDown, middle, Ic.Down, KStyle.Mod, "Cursor down"), gap(side), gap(air),
                 K("Undo", Act.Undo, t, Ic.Undo), K("Redo", Act.Redo, t, Ic.Redo), K("Line start / end", Act.LineEnds, t)) + clip(2),
             listOf(K("ABC", Act.Letters, 1.5f, null, KStyle.Mod), K(if (narrow) "" else "Settings", Act.Settings, if (narrow) 1.2f else 1.8f, Ic.Settings, KStyle.Mod, "Settings"),
                 // in a form these reach the other fields; the space bar stays on the letters
@@ -375,6 +385,23 @@ class Kb {
         val back = if (to == Layer.MORE) Act.Symbols else Act.MoreSymbols
         row = rows().lastIndex
         col = rows()[row].indexOfFirst { it.act == back }
+    }
+
+    /** Where the last [turnInPlace] came from: the key it led to, and the place on the row it was for. */
+    private var turned: Pair<Triple<Layer, Int, Int>, Float>? = null
+
+    /**
+     * L1 on the symbols: the other page, with the focus in its place, in the same row on the key nearest to where it was. Pressed again without
+     * a move between, it leads back to the very key it came from, although the bottom rows of the two pages have other keys.
+     */
+    fun turnInPlace() {
+        val from = rows().getOrNull(row)?.takeIf { col in it.indices }
+        val x = turned?.takeIf { it.first == Triple(layer, row, col) }?.second ?: from?.let { center(it, col) } ?: 0.5f
+        layer = if (layer == Layer.MORE) Layer.SYMBOLS else Layer.MORE
+        accents = null
+        row = row.coerceIn(0, rows().lastIndex)
+        col = nearest(rows()[row], x)
+        turned = Triple(layer, row, col) to x
     }
 
     /** Focus the letters key with this label, such as "g". */

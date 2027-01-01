@@ -82,6 +82,9 @@ private val iconPaths = mapOf(
 private val parsed = HashMap<Ic, Path>()
 private fun pathOf(ic: Ic): Path = parsed.getOrPut(ic) { PathParser().parsePathString(iconPaths.getValue(ic)).toPath() }
 
+/** Where [ic] begins and ends on its 24-unit grid, with its stroke. */
+fun inkOf(ic: Ic): androidx.compose.ui.geometry.Rect = pathOf(ic).getBounds().inflate(1f)
+
 /** A line icon on Hearth's 24-unit grid. */
 @Composable
 fun EIcon(ic: Ic, color: Color, size: Dp = 20.dp, modifier: Modifier = Modifier) {

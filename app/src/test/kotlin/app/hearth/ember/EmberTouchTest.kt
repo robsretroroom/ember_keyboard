@@ -14,6 +14,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.platform.testTag
 import app.hearth.ember.firelight.FireControllerMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -1109,8 +1111,17 @@ class EmberTouchTest {
         val width = a.resources.displayMetrics.widthPixels
         val bottom = a.resources.displayMetrics.heightPixels - if (a.hintsShown) 56 else 0
         for (n in all) if (!whole(n)) wrong("${texts(n)} is cut off: ${n.boundsInRoot} of ${n.size}")
-        val names = if (step == SetupStep.TOUR_TYPE) listOf("Move", "Type the key", "Delete", "Space", "Close keyboard") else listOf("Capital letter", "Symbols", "Cursor left, right", "Edit tools", "Enter")
-        val list = all.filter { n -> texts(n).any { it == names[0] || it == names[2] || it == names[4] } }
+        val names = if (step == SetupStep.TOUR_TYPE) listOf("Move", "Type the key", "Close keyboard") else listOf("Capital letter", "Symbols", "Cursor left, right", "Delete, space", "Edit tools", "Enter")
+        // the second card: the real letters with every button that has room on its key
+        if (step == SetupStep.TOUR_SHORTCUTS && all.none { "More buttons, less moving" in texts(it) }) {
+            if (all.none { "Buttons on the keys" in texts(it) }) wrong("the title is missing")
+            val must = listOf("L1", "R1", "X", "Y", "Start")
+            val there = badges().map { it.first }
+            if (!there.containsAll(must)) wrong("only $there")
+            if (width >= 800 && there.size != 8) wrong("only $there")
+            return@everyTourCard
+        }
+        val list = all.filter { n -> texts(n).any { it in names } }
         val labels = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("tour labels"), useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
         if (labels != null) {
             // a label ends 24 before the frame
@@ -1118,7 +1129,7 @@ class EmberTouchTest {
             fun below(n: androidx.compose.ui.semantics.SemanticsNode): List<androidx.compose.ui.semantics.SemanticsNode> = n.children.flatMap { listOf(it) + below(it) }
             for (n in below(labels)) if (texts(n).isNotEmpty() && (n.boundsInRoot.left < frame.left + 23.5f || n.boundsInRoot.right > frame.right - 23.5f)) wrong("${texts(n)} is too near the frame: ${n.boundsInRoot} in $frame")
             // the labels around the handheld
-            for (name in if (step == SetupStep.TOUR_TYPE) listOf("Move", "Type the key", "Delete", "Space", "Close keyboard") else listOf("Cursor left", "Capital letter", "Edit tools", "Cursor right", "Symbols", "Enter")) if (all.none { name in texts(it) }) wrong("$name is missing")
+            for (name in names) if (all.none { name in texts(it) }) wrong("$name is missing")
         } else {
             for (name in names) if (all.none { name in texts(it) }) wrong("$name is missing")
             val edge = if (width >= 600) 28 + 24 else (if (a.hintsShown) 20 else 12) + 18
@@ -1137,9 +1148,10 @@ class EmberTouchTest {
     }
 
     /** The lit keyboard of the last card is as wide as the card, 12 clear of it and of the bottom, and nothing of it is cut off. */
-    @Test fun theEditToolsOfTheTourAreClearOfTheScreensEdge() = everyTourCard(listOf(SetupStep.TOUR_EDIT)) { a, _, wrong ->
+    @Test fun theKeyboardsOfTheTourAreClearOfTheScreensEdge() = everyTourCard(listOf(SetupStep.TOUR_SHORTCUTS, SetupStep.TOUR_EDIT)) { a, step, wrong ->
+        if (words().any { "More buttons, less moving" in texts(it) }) return@everyTourCard // the list
         fun at(tag: String) = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
-        val tools = at("edit tools")
+        val tools = at(if (step == SetupStep.TOUR_EDIT) "edit tools" else "letters")
         val card = at("tour card")
         val width = a.resources.displayMetrics.widthPixels
         val bottom = a.resources.displayMetrics.heightPixels - if (a.hintsShown) 56 else 0
@@ -1147,8 +1159,10 @@ class EmberTouchTest {
         if (Math.abs(tools.left - side) > 1f || Math.abs(width - tools.right - side) > 1f) wrong("at the sides: $tools of $width")
         if (Math.abs(bottom - tools.bottom - 12f) > 1f) wrong("at the bottom: $tools of $bottom")
         if (tools.top < card.bottom + 11f) wrong("the card $card is on the keys $tools")
-        for (n in words()) if (!whole(n) && "Meet me " !in texts(n) && "at eight" !in texts(n)) wrong("${texts(n)} is cut off: ${n.boundsInRoot} of ${n.size}")
-        for (name in listOf("Copy", "Cut", "Paste", "Select all", "Undo", "Redo", "ABC")) if (words().none { name in texts(it) }) wrong("$name is missing")
+        // a word that made room for its button may lose the empty end of its line at the key's edge, never a letter
+        fun seen(n: androidx.compose.ui.semantics.SemanticsNode) = Math.abs(n.boundsInRoot.width - n.size.width) < 1f && n.size.height - n.boundsInRoot.height < 1f + n.size.height * 0.15f
+        for (n in words()) if (!seen(n) && "Meet me " !in texts(n) && "at eight" !in texts(n)) wrong("${texts(n)} is cut off: ${n.boundsInRoot} of ${n.size}")
+        for (name in if (step == SetupStep.TOUR_EDIT) listOf("Copy", "Cut", "Paste", "Select all", "Undo", "Redo", "ABC") else listOf("1", "q", "a", "z", "?123")) if (words().none { name in texts(it) }) wrong("$name is missing")
     }
 
     /** Rows of cards 12 apart, two cards beside each other 24, in every shape. */
@@ -1370,15 +1384,16 @@ class EmberTouchTest {
     @Test fun theKeyboardsBarSaysWhatIsThere() {
         val kb = keys(Kb().apply { row = 1; col = 3 })
         val want = mapOf(
-            Layer.LETTERS to listOf("LETTERS", "Type", "Delete", "Space", "Close", "Shift", "?123", "Edit tools", "Enter"),
-            Layer.SYMBOLS to listOf("SYMBOLS", "Type", "Delete", "Space", "Close", "ABC", "Enter"),
-            Layer.MORE to listOf("MORE SYMBOLS", "Type", "Delete", "Space", "Close", "ABC", "Enter"),
-            Layer.NUMBERS to listOf("NUMBERS", "Type", "Delete", "Space", "Close", "?123", "Enter"),
-            Layer.EDIT to listOf("EDIT TOOLS", "Press", "Delete", "Select", "Letters", "\u2039 Field", "Field \u203A", "Enter"),
+            // since rc23 the other buttons stand on their keys
+            Layer.LETTERS to listOf("LETTERS", "Type", "Close"),
+            Layer.SYMBOLS to listOf("SYMBOLS", "Type", "Close"),
+            Layer.MORE to listOf("MORE SYMBOLS", "Type", "Close"),
+            Layer.NUMBERS to listOf("NUMBERS", "Type", "Space", "Close", "\u2039", "\u203A", "Edit tools"),
+            Layer.EDIT to listOf("EDIT TOOLS", "Press", "Letters", "?123"),
         )
         for ((layer, bar) in want) {
             kb.layer = layer; rule.waitForIdle()
-            val now = words().filter { it.boundsInRoot.top > 467 - 40 }.sortedBy { it.boundsInRoot.left }.flatMap { texts(it) }.filter { it !in listOf("A", "B", "X", "Y", "L1", "R1", "L3", "R3", "Select", "Start") || (it == "Select" && layer == Layer.EDIT) }
+            val now = words().filter { it.boundsInRoot.top > 467 - 40 }.sortedBy { it.boundsInRoot.left }.flatMap { texts(it) }.filter { it !in listOf("A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Select", "Start") }
             assertEquals("$layer", bar, now)
         }
         // key and word are read as one
@@ -1513,5 +1528,163 @@ class EmberTouchTest {
     @Test fun theKeyboardIsSolid() {
         for (name in listOf("KeyboardUi.kt", "firelight/ember/EmberFire.kt")) assertTrue(name, "fireGlass" !in java.io.File(main, "app/hearth/ember/$name").readText())
         assertTrue(sources().none { Regex("""fun KeyCap\(""").containsMatchIn(it.readText()) })
+    }
+
+    // ---- 0.3.0-rc23: the pages of the symbols, and every word of the settings
+
+    /** All sizes a keyboard has: [check] with its width, key size, letters and buttons. */
+    private fun everyKeyboard(kb: Kb, check: (String, Int) -> Unit) {
+        val size = androidx.compose.runtime.mutableStateOf(830 to 1f)
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, size.value.second)) {
+                Box(Modifier.width(size.value.first.dp).testTag("keyboard")) { KeyboardView(kb, onKey = { _, _ -> }, onHint = { }) }
+            }
+        }
+        for (shape in listOf(320, 360, 411, 480, 622, 830, 1280)) for (scale in listOf(1f, 1.3f)) for (keys in 0..2) for (swapped in listOf(false, true)) {
+            size.value = shape to scale
+            kb.narrow = shape < 640; kb.keySize = keys
+            kb.look = Look(palette(ThemeMode.DARK, 0), confirmRight = swapped, lettersSwapped = false)
+            check("$shape wide, letters $scale, keys $keys, swapped $swapped", shape)
+        }
+    }
+    private val entries = listOf("one  \u00B7  1 min", "two  \u00B7  2 min", "three  \u00B7  3 min")
+    /** Each layer with the focus on an ordinary key, and the edit tools with the clipboard, also on an entry of it. */
+    private fun Kb.everyLayer(check: (String) -> Unit) {
+        for ((l, c, on) in Layer.entries.map { Triple(it, null, false) } + Triple(Layer.EDIT, entries, false) + Triple(Layer.EDIT, entries, true)) {
+            layer = l; clips = c; row = 2; col = 2; clampFocus()
+            if (on) { row = if (clipRows > 0) 0 else 1; col = rows()[row].indexOfFirst { it.act is Act.Clip } }
+            rule.waitForIdle()
+            check("$l, clipboard $c, on an entry $on")
+        }
+    }
+    private fun badges() = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a badge") { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("badge ") == true }, useUnmergedTree = true)
+        .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag].removePrefix("badge ") to it.boundsInRoot }
+    /** The screen as it is drawn. */
+    private fun drawn(): android.graphics.Bitmap {
+        val view = (rule.onRoot().fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
+        return android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888).also { view.draw(android.graphics.Canvas(it)) }
+    }
+    private fun emoji() = EMOJI_GROUPS.map { (n, l) -> n to l.split(' ') }
+
+    /** Every button that does something is said once, on its key or in the bar, with its printed letter, and a badge keeps clear of the key's sign and edge. */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun everyButtonIsSaidOnce() {
+        val kb = Kb().apply { enter = EnterInfo("Search", Ic.Search, null); emojiGroups = emoji() }
+        val wrong = mutableListOf<String>()
+        everyKeyboard(kb) { size, width -> kb.everyLayer { at ->
+            val what = "$size, $at"
+            val picture = drawn()
+            val keys = mutableListOf<String>()
+            // the key with the focus has its ring inside
+            val sheet = rule.onNode(androidx.compose.ui.test.hasTestTag("keyboard")).fetchSemanticsNode().boundsInRoot
+            val rows = kb.rows()
+            val across = (minOf(sheet.width, 1000f) - 20f).let { if (kb.layer == Layer.NUMBERS) minOf(it, 560f) else it }
+            val part = across / rows[kb.row].sumOf { it.w.toDouble() }.toFloat()
+            val from = (sheet.width - across) / 2 + part * rows[kb.row].take(kb.col).sumOf { it.w.toDouble() }.toFloat()
+            val focus = androidx.compose.ui.geometry.Rect(from, 0f, from + part * rows[kb.row][kb.col].w, 2000f)
+            for ((name, place) in badges()) {
+                keys += name
+                // on a real key: the picture shows one even colour for 3 around the badge, neither the key's sign nor its edge
+                val seen = mutableSetOf<Int>()
+                for (d in 1..if (place.overlaps(focus)) 1 else 2) {
+                    val (l, t) = Math.floor(place.left.toDouble()).toInt() - d to Math.floor(place.top.toDouble()).toInt() - d
+                    val (r, b) = Math.ceil(place.right.toDouble()).toInt() - 1 + d to Math.ceil(place.bottom.toDouble()).toInt() - 1 + d
+                    for (x in l + 8..r - 8) { seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
+                    for (y in t + 8..b - 8) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
+                }
+                if (seen.size != 1) wrong += "$what: $name touches something, ${seen.size} colours around it at $place"
+            }
+            val hints = kb.says().map { it.pad to it.label }.filter { (pad, label) ->
+                rule.onAllNodes(androidx.compose.ui.test.hasText(kb.look.printed(pad), ignoreCase = false) and androidx.compose.ui.test.hasText(label)).fetchSemanticsNodes()
+                    .any { n -> n.layoutInfo.isPlaced && texts(n) == listOf(kb.look.printed(pad), label) && n.boundsInRoot.left >= 0 && n.boundsInRoot.right <= width }
+            }.map { kb.look.printed(it.first) }
+            for (said in kb.says()) {
+                val name = kb.look.printed(said.pad)
+                val times = keys.count { it == name } + hints.count { it == name }
+                // in the edit tools B says what Select does too
+                if (times != 1 && !(kb.layer == Layer.EDIT && said.pad == Pad.SELECT && times == 0)) wrong += "$what: $name ${said.label} is said $times times"
+            }
+            if (keys.size != keys.toSet().size) wrong += "$what: $keys"
+        } }
+        assertTrue("${wrong.size}\n" + wrong.take(60).joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** The badges come and go without moving a key: with the hints off, by touch, while the accents show, and on an entry of the clipboard. */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @Test fun theBadgesMoveNoKey() {
+        val kb = Kb().apply { emojiGroups = emoji() }
+        fun keys() = kb.rows().flatten().filter { it.description.length > 1 && it.act != null }.map { it.description }.distinct().mapNotNull { d ->
+            rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(d), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.let { d to it.boundsInRoot }
+        }.toMap()
+        fun height() = rule.onNode(androidx.compose.ui.test.hasTestTag("keyboard")).fetchSemanticsNode().size.height
+        everyKeyboard(kb) { what, _ ->
+            kb.showHints = true; kb.touch = false; kb.clips = null; kb.layer = Layer.LETTERS; kb.row = 1; kb.col = 2
+            rule.waitForIdle()
+            assertTrue(what, badges().isNotEmpty())
+            val (before, high) = keys() to height()
+            kb.accents = listOf("\u00E9", "\u00E8"); rule.waitForIdle()
+            assertEquals("$what: no badge with the accents open", 0, badges().size)
+            assertEquals(what, before, keys()); assertEquals(what, high, height())
+            kb.accents = null; kb.showHints = false; rule.waitForIdle()
+            assertEquals("$what: off with the button hints", 0, badges().size)
+            assertEquals(what, before, keys())
+            if (kb.narrow) { kb.showHints = true; kb.touch = true; rule.waitForIdle(); assertEquals("$what: gone with a finger", 0, badges().size); assertEquals(what, before, keys()) }
+            kb.showHints = true; kb.touch = false
+            for (l in listOf(Layer.SYMBOLS, Layer.MORE, Layer.EDIT)) { kb.layer = l; rule.waitForIdle(); assertEquals("$what $l: the keyboard keeps its height", high.toFloat(), height().toFloat(), 1f) /* the edit tools' thirds round */ }
+            kb.clips = entries; rule.waitForIdle()
+            val edit = height()
+            val tools = keys()
+            kb.row = if (kb.clipRows > 0) 0 else 1; kb.col = kb.rows()[kb.row].indexOfFirst { it.act is Act.Clip }; rule.waitForIdle()
+            assertEquals("$what: on an entry", edit, height()); assertEquals(what, tools, keys())
+            assertTrue("$what: X removes the entry now", kb.look.printed(Pad.X) !in badges().map { it.first })
+        }
+    }
+
+    /** A tap on a badge is a tap on its key, and TalkBack hears the key alone. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun aBadgeIsOnlyASign() {
+        val typed = mutableListOf<String>()
+        val kb = Kb()
+        rule.setContent { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KeyboardView(kb, onKey = { r, c -> typed += kb.rows()[r][c].description }, onHint = { typed += "hint $it" }) } }
+        rule.waitForIdle()
+        val all = badges()
+        assertEquals(listOf("L1", "R1", "L2", "R2", "X", "Y", "Select", "Start").sorted(), all.map { it.first }.sorted())
+        for ((name, place) in all) { rule.onRoot().performTouchInput { click(place.center) }; rule.waitForIdle() }
+        val want = mapOf("L1" to "Shift", "R1" to "?123", "L2" to "Cursor left", "R2" to "Cursor right", "X" to "Delete", "Y" to "Space", "Select" to "Edit tools", "Start" to "Enter")
+        assertEquals(all.map { want[it.first] }, typed)
+        for (name in listOf("Shift", "Space", "Delete", "Edit tools")) assertEquals(name, emptyList<String>(), texts(rule.onNode(androidx.compose.ui.test.hasContentDescription(name)).fetchSemanticsNode()))
+    }
+
+    /** Every row of every settings page, in every shape and with large letters: no text is cut, and no word is broken. */
+    @Test fun noTextInTheSettingsIsCut() {
+        val bad = mutableListOf<String>()
+        for (shape in shapes + "w360dp-h780dp-port-mdpi" + "w390dp-h844dp-port-mdpi" + "w480dp-h320dp-land-mdpi" + "w800dp-h1280dp-port-mdpi") for (scale in listOf(1f, 1.3f)) for (p in 0 until SettingsActivity.PAGES) {
+            RuntimeEnvironment.setQualifiers(shape)
+            RuntimeEnvironment.setFontScale(scale)
+            screen(on, page(p))
+            // an address has no spaces, so it goes on in the next line where it must; it is still whole
+            for (n in words()) if (cutOrBroken(n) && texts(n) != listOf(SettingsActivity.SOURCE_PAGE)) bad += "$shape $scale ${settingsCards[p].title}: ${texts(n)}"
+            close()
+        }
+        assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
+    }
+
+    /** "Select" in the edit tools can be read on a phone: its letters are as large as those of the tools beside it. */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @Test fun selectIsAsLargeAsTheOtherTools() {
+        val kb = Kb().apply { narrow = true; layer = Layer.EDIT; row = -1 }
+        val size = androidx.compose.runtime.mutableStateOf(360 to 1f)
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, size.value.second)) {
+                Box(Modifier.width(size.value.first.dp)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+            }
+        }
+        for (shape in listOf(320, 360, 411, 480)) for (scale in listOf(1f, 1.3f)) for (touch in listOf(true, false)) {
+            size.value = shape to scale; kb.touch = touch
+            rule.waitForIdle()
+            fun high(label: String): Int = words().filter { label in texts(it) }.minByOrNull { it.boundsInRoot.left }!!.size.height
+            assertTrue("$shape $scale $touch: Select ${high("Select")}, Copy ${high("Copy")}", high("Select") >= high("Copy") - 2)
+        }
     }
 }

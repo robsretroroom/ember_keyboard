@@ -6,19 +6,9 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-For the next test version, no extra version for these (Paul, 1 January). Build only on his "start":
+Build only on Paul's "start":
 
 - A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. It comes with the next kit, which makes it easier for every app: wait for that kit.
-- "Select" in the edit tools is very small on a phone with large letters, because its key is narrow. It is still whole.
-- **L1 on the symbols turns between the two pages** (Paul, 1 January; until now it presses Shift there without a hint). This replaces "L1 does nothing new there" under "Symbols" below.
-  - On the first page L1 opens "More symbols", on the second it goes back to the first. Pressed twice quickly, it turns twice; no lock. What Shift was set to on the letters stays as it was.
-  - The focus stays in its place: the same row, and the key nearest to where it was. Only the keys "More" and "?123" move it to the key that leads back, as now.
-  - Hints: "L1 More" on the first page, "L1 ?123" on the second, by finger too. Where the bar is full, they go in the usual order.
-  - The keys "More" and "?123" stay. R1 still goes to the letters. Nothing changes on the number pad, in the emoji and in the edit tools.
-  - The settings' text about the keys names L1 too: "Symbols with R1, more of them with L1".
-  - Tests: there and back from every key, twice quickly, held down (it turns once), and after Caps lock on the letters. Pictures of both pages with the new hint, in every shape, and with large letters.
-- **No text in the settings is cut** (Paul, 1 January). Where no text stands beside the rows, "Keys" shows all its lines, as "Private by design" does; today it ends after two, so on a phone held upright the end is probably cut (read from the code, not drawn).
-  - A test checks every row of every settings page, in every shape and with large letters. If it finds other cut texts, show them to Paul.
 
 Besides:
 
@@ -30,6 +20,7 @@ Besides:
 
 Ember has never been tried on a phone, or on any device held upright or with a 4:3 screen. He hasn't reported on any of this yet:
 
+- **G2, new in rc23:** the buttons on their keys, in every layer: easy to read, and not too much while typing. Card 2 of the tour. L1 on the symbols there and back. X on an entry of the clipboard.
 - **G2:** key popups of the top row over an app: the app stays still, and a tap just above the keyboard reaches it. Popups on the number pad and at key size "Large".
 - **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
 - **G2:** Match Hearth switched on in the first step with the real Hearth: 6 steps become 5. The letter of the confirm button coming from the real Hearth.
@@ -63,8 +54,13 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **The tour's cards:** where the hints show, only "Next" stands on the card; else Back, Skip tour and Next.
 - **Hints by touch:** a finger takes the focus away (Android), so "A Select" does what A did on the thing that had it when the finger came down (`ConfirmTap`). After a page change by touch nothing has the focus yet, and it does nothing, as A.
 - "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there, so nothing has the focus, and Start cancels. Then it asks for the letter, unless Hearth sends it.
-- **Symbols:** "More" took its room from the space bar alone, so every other key of the first page kept its place. L1 does nothing new there. The second page keeps the numbers on top; its third row is ten keys wide, so all the signs fit.
-- **Hints:** "Select Edit tools" stands on the letters, not in the edit tools; it is the first to go where the bar is full.
+- **Symbols:** "More" took its room from the space bar alone, so every other key of the first page kept its place. L1 turns the page, with the focus in its place, and pressed again it goes back to the very key; Shift stays as it was. The second page keeps the numbers on top; its third row is ten keys wide, so all the signs fit.
+- **The buttons on their keys** (Paul, 1 January, rc23; `Buttons.kt`): what a button does, where it is said and whether its badge fits is worked out there, from the room on the key. Each button is said once, on its key or in the bar. L2 and R2, and L3 and R3, go together. While accents are open there are none; on an entry of the clipboard X is in the bar.
+  - In the edit tools Select stands on "ABC"; where it has no room, B's "Letters" is enough. R1 works there too, so the bar names it. L3 and R3 also work on the other layers and are only named in the edit tools, as before.
+  - On a wide screen the hints always show (the guide), so the badges do too, also by touch.
+  - A narrow bar has one row where that is enough for every layer, else two (three at 320 with large letters), so no key moves when the layer changes. The number pad counts for itself.
+  - Tour card 2 shows the letters with them; where the keys get too low, the list with the handheld ("More buttons, less moving").
+- **Texts in the settings:** without "About this setting" beside them, rows show all their lines.
 - **The settings' cards:** each line has shorter ones (`shorterLines`), and the longest that fits on one line is taken.
 - **Messages** are Ember's own (`SettingsActivity.say`), never Android's.
 - "Show button hints" off always wins and hides the slim touch row too. The keyboard decides when it opens, so its height doesn't change while typing.
