@@ -113,8 +113,11 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
             ) {
                 val rows = kb.rows()
                 val h = kb.fitHeight ?: keyHeight(kb.keySize)
-                // the edit tools and the number pad have four rows; they share the height of the five letter rows so the keyboard never jumps
-                val editH = (h * 4) / 3
+                // the buttons on their keys; the bar says what has no key, or no room on it
+                val rooms = rememberRooms()
+                val across = minOf(this@BoxWithConstraints.maxWidth, 1000.dp) - 20.dp
+                val plan = if (kb.badges || kb.showHints && !kb.touch) rooms.plan(kb, kb.layer, kb.focused()?.act is Act.Clip, across, h) else null
+                val badges = if (kb.badges) plan?.badges.orEmpty() else emptyMap()
                 val pad = kb.layer == Layer.NUMBERS
                 val accents = kb.accents
                 val emoji = kb.layer == Layer.EMOJI
@@ -124,11 +127,8 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                     val shown = !emoji || r == rows.lastIndex || r in kb.emojiTop until kb.emojiTop + EMOJI_VISIBLE
                     // a group shorter than three rows keeps the keyboard's height
                     if (emoji && r == rows.lastIndex) repeat(maxOf(0, kb.emojiTop + EMOJI_VISIBLE - (rows.size - 1))) { Spacer(Modifier.height(h)) }
-                    val rowH = when {
-                        kb.layer == Layer.EDIT && kb.clipRows == 0 && r < 3 -> editH
-                        pad -> (h * 5) / 4
-                        else -> h
-                    }
+                    // the edit tools and the number pad have four rows; they share the height of the five letter rows so the keyboard never jumps
+                    val rowH = kb.rowHeight(kb.layer, r, h)
                     // the accents of the held letter take the place of the number row. Written as if/else: a jump out of
                     // this loop (return@forEachIndexed) makes Compose crash when the row appears or goes away.
                     if (r == 0 && accents != null) key("accents") {
@@ -138,9 +138,8 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                             }
                         }
                     } else if (shown) key(r) {
-                    // a number pad as wide as the letters would have keys far too wide to read at a glance
                     Row(
-                        (if (pad) Modifier.widthIn(max = 560.dp) else Modifier).fillMaxWidth().align(Alignment.CenterHorizontally)
+                        (if (pad) Modifier.widthIn(max = NUMBERS_WIDTH) else Modifier).fillMaxWidth().align(Alignment.CenterHorizontally)
                             // a finger scrolls the emoji up and down
                             .then(if (emoji && r < rows.lastIndex) Modifier.emojiDrag(kb, h) else Modifier),
                     ) {
@@ -152,12 +151,16 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                                 small = kb.narrow && kb.layer == Layer.EDIT, usual = kb.narrow,
                                 onHold = if (accentsOf(k.label) != null) ({ onHold(r, c) }) else null,
                                 popups = if (!emoji && k.hasPopup) kb else null,
+                                badge = badges[r to c],
                             ) { onKey(r, c) }
                         }
                     }
                     }
                 }
-                if (kb.showHints) { if (kb.touch) SlimRow(onHint) else HintBar(kb, narrow, this@BoxWithConstraints.maxWidth < 900.dp, onHint) }
+                if (kb.showHints) { if (kb.touch) SlimRow(onHint) else if (plan != null) {
+                    val bar = if (!narrow) emptyList() else rooms.lines(kb, plan.bar, across)
+                    HintBar(kb, plan.bar, bar, if (narrow) rooms.rows(kb, across, h) else 0, onHint)
+                } }
             }
         } }
     }
@@ -230,14 +233,14 @@ private fun Popups(kb: Kb) {
     }
 }
 
+/** The bar under the keys: what has no badge on a key ([says]; on a narrow screen in [lines], of which [rows] have their room the whole time). */
 @Composable
-private fun HintBar(kb: Kb, narrow: Boolean, /** A handheld: eight hints stand closer there. */ handheld: Boolean, onHint: (Pad) -> Unit) {
+private fun HintBar(kb: Kb, says: List<Said>, lines: List<List<Said>>, rows: Int, onHint: (Pad) -> Unit) {
     val fp = LocalFire.current
     val l = kb.look
-    val edit = kb.layer == Layer.EDIT
-    fun h(pad: Pad, label: String) = Triple(when (pad) { Pad.START -> "Start"; Pad.SELECT -> "Select"; else -> l.letter(pad) }, label, pad)
+    val narrow = rows > 0
     if (kb.accents != null) {
-        Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(if (narrow) 32.dp * rows + 6.dp else 38.dp).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             Hint("D-pad", "Choose", compact = true) { }
             Spacer(Modifier.size(6.dp))
             Hint(l.letter(Pad.CONFIRM), "Type", compact = true) { onHint(Pad.CONFIRM) }
@@ -246,34 +249,18 @@ private fun HintBar(kb: Kb, narrow: Boolean, /** A handheld: eight hints stand c
         }
         return
     }
-    val onClip = edit && kb.focused()?.act is Act.Clip
-    val face = if (onClip) listOf(h(Pad.CONFIRM, "Paste"), h(Pad.X, "Remove"), h(Pad.BACK, "Back"))
-    else if (edit) listOf(h(Pad.CONFIRM, "Press"), h(Pad.X, "Delete"), h(Pad.Y, "Select"), h(Pad.BACK, "Letters"))
-    else listOf(h(Pad.CONFIRM, "Type"), h(Pad.X, "Delete"), h(Pad.Y, "Space"), h(Pad.BACK, "Close"))
-    val shoulders = when {
-        edit -> emptyList()
-        kb.layer == Layer.NUMBERS -> listOf(h(Pad.R1, "?123"))
-        // Shift changes nothing on the symbols and the emoji, so L1 has no hint there
-        kb.layer != Layer.LETTERS -> listOf(h(Pad.R1, "ABC"))
-        else -> listOf(h(Pad.L1, "Shift"), h(Pad.R1, "?123"))
-    }
-    val start = h(Pad.START, kb.enter.label)
-    // Select opens the edit tools from the letters; in the tools it leads back as B does, and one hint is enough for that. It is the first to go where the bar is full
-    val tools = if (edit) listOf(h(Pad.L3, "‹ Field"), h(Pad.R3, "Field ›")) else if (kb.layer == Layer.LETTERS) listOf(h(Pad.SELECT, "Edit tools")) else emptyList()
-
     if (narrow) {
-        // an upright screen has no room for one long row, so the shoulder buttons get a row of their own
-        val cursor = if (kb.triggersCursor) listOf(h(Pad.L2, "‹"), h(Pad.R2, "›")) else emptyList()
-        Column(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 4.dp)) {
+        Column(Modifier.fillMaxWidth().height(32.dp * rows + 6.dp).padding(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 4.dp)) {
             Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                 SettingsGear(onHint)
                 Spacer(Modifier.size(8.dp))
-                Hints(face, Modifier.weight(1f), onHint)
+                Hints(lines.first(), l, Modifier.weight(1f), onHint)
             }
-            Hints(shoulders + cursor + tools + start, Modifier.fillMaxWidth().height(32.dp), onHint)
+            for (line in lines.drop(1)) Hints(line, l, Modifier.fillMaxWidth().height(32.dp), onHint)
         }
         return
     }
+    val edit = kb.layer == Layer.EDIT
     Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         FireMark(FireApp.Ember, fp, 24.dp, label = null)
         Spacer(Modifier.size(8.dp))
@@ -298,8 +285,7 @@ private fun HintBar(kb: Kb, narrow: Boolean, /** A handheld: eight hints stand c
         }
         // the gaps close first, then a hint goes that isn't needed most (the kit's row)
         Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) {
-            val close = handheld && kb.layer == Layer.LETTERS
-            FireHintRow((face + shoulders + tools + start).map { (key, label, pad) -> FireHint(key, label, pad.priority) { onHint(pad) } }, spacing = 14.dp, least = 4.dp) { Hint(it.key, it.label, tight = close, compact = true, onClick = it.onClick) }
+            FireHintRow(says.map { FireHint(l.printed(it.pad), it.label, it.pad.priority) { onHint(it.pad) } }, spacing = 14.dp, least = 4.dp) { Hint(it.key, it.label, tight = says.size > 6, compact = true, onClick = it.onClick) }
         }
     }
 }
@@ -340,21 +326,22 @@ private fun ClipKey(k: K, focused: Boolean, height: Dp, modifier: Modifier, onPa
     }
 }
 
+/** One row of a narrow bar: at its right end, closer together where they have to be. */
 @Composable
-private fun Hints(hints: List<Triple<String, String, Pad>>, modifier: Modifier, onHint: (Pad) -> Unit) {
-    androidx.compose.ui.layout.Layout({ hints.forEach { (key, label, pad) -> Hint(key, label, tight = true, compact = true) { onHint(pad) } } }, modifier) { parts, c ->
+private fun Hints(hints: List<Said>, look: Look, modifier: Modifier, onHint: (Pad) -> Unit) {
+    androidx.compose.ui.layout.Layout({ hints.forEach { Hint(look.printed(it.pad), it.label, tight = true, compact = true) { onHint(it.pad) } } }, modifier) { parts, c ->
         val all = parts.map { it.measure(androidx.compose.ui.unit.Constraints(maxHeight = c.maxHeight)) }
         val keep = all.indices.toMutableList()
         fun free() = c.maxWidth - keep.sumOf { all[it].width }
-        // spread over the row; where they don't fit, the one that is needed least goes, as in every bar
+        // where they don't fit, the one that is needed least goes, as in every bar
         while (keep.size > 1 && free() < 6.dp.roundToPx() * (keep.size - 1)) {
-            val least = keep.maxByOrNull { hints[it].third.priority } ?: break
-            if (hints[least].third.priority == 0) break
+            val least = keep.maxByOrNull { hints[it].pad.priority } ?: break
+            if (hints[least].pad.priority == 0) break
             keep.remove(least)
         }
         layout(c.maxWidth, c.maxHeight) {
-            var x = 0f
-            val gap = if (keep.size < 2) 0f else free().toFloat() / (keep.size - 1)
+            val gap = if (keep.size < 2) 0f else (free().toFloat() / (keep.size - 1)).coerceAtMost(14.dp.toPx())
+            var x = free() - gap * (keep.size - 1)
             keep.forEach { i -> all[i].place(x.roundToInt(), (c.maxHeight - all[i].height) / 2); x += all[i].width + gap }
         }
     }
@@ -369,7 +356,7 @@ private val Pad.priority: Int get() = app.hearth.ember.firelight.firePriority(wh
  * its icons. [focused] comes from Ember's own row and column, as before. [popups]: the key has a popup under a finger.
  */
 @Composable
-fun FireKeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, small: Boolean = false, endRoom: Dp = 0.dp, usual: Boolean = false, onHold: (() -> Unit)? = null, popups: Kb? = null, onClick: () -> Unit) {
+fun FireKeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier, small: Boolean = false, endRoom: Dp = 0.dp, usual: Boolean = false, onHold: (() -> Unit)? = null, popups: Kb? = null, badge: app.hearth.ember.firelight.ember.EmberBadge? = null, onClick: () -> Unit) {
     val fp = LocalFire.current
     var place by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     var press by remember { mutableStateOf<Press?>(null) }
@@ -395,8 +382,8 @@ fun FireKeyCap(k: K, focused: Boolean, height: Dp, modifier: Modifier = Modifier
         modifier.padding(3.dp).then(touch),
         height = height - 6.dp,
         // small: the label alone, on a key too narrow for both
-        icon = k.icon?.takeIf { !small || k.label.isEmpty() }?.let { ic -> { c -> EIcon(ic, c, 18.dp) } },
-        small = small, endRoom = endRoom, usual = usual, animate = LocalAnim.current,
+        icon = k.icon?.takeIf { !small || k.label.isEmpty() }?.let { ic -> { c -> EIcon(ic, c, KEY_ICON) } },
+        small = small, endRoom = endRoom, usual = usual, animate = LocalAnim.current, badge = badge,
         tail = if (timed) "\u00B7  " + k.label.substringAfterLast(CLIP_TIME) else null,
     )
 }

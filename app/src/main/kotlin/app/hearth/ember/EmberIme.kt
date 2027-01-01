@@ -456,7 +456,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.X -> perform(Act.Delete)
             Pad.Y -> perform(if (edit) Act.SelectToggle else Act.Space)
             Pad.BACK -> if (edit) perform(Act.Letters) else requestHideSelf(0)
-            Pad.L1 -> if (!edit && !emoji) perform(Act.Shift)
+            Pad.L1 -> when {
+                // the other page of symbols; Shift stays as it was on the letters
+                kb.layer == Layer.SYMBOLS || kb.layer == Layer.MORE -> { feedback(Act.MoreSymbols); kb.turnInPlace() }
+                !edit && !emoji -> perform(Act.Shift)
+            }
             Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS || kb.layer == Layer.MORE || emoji) Act.Letters else Act.Symbols)
             // in the emoji L2 and R2 switch groups
             Pad.L2 -> if (emoji) kb.emojiTab(kb.emojiGroup - 1) else if (prefs.triggersCursor) perform(Act.CursorLeft)

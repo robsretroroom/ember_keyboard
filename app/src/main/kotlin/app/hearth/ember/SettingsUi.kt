@@ -385,7 +385,8 @@ private fun SettingRow(
     ) {
         val focused = LocalItemFocused.current
         DeadRow(locked || !acts)
-        if (whole && desc != null) WholeWords(title, desc) { right(focused) }
+        // without "About this setting" beside the rows, a row is the only place where its text can be read: it shows all its lines
+        if ((whole || about == null) && !desc.isNullOrEmpty() && ember == null && !locked) WholeWords(title, desc) { right(focused) }
         else FireSettingRow(title, LocalFire.current, focused, sub = desc?.takeIf { it.isNotEmpty() }, ember = ember, animate = LocalAnim.current, locked = locked) { right(focused) }
     }
 }
@@ -425,7 +426,7 @@ private fun ReadRow(title: String, text: String, aboutText: String = text, end: 
 
 /** The kit's setting row, drawn here with every line of its words. */
 @Composable
-private fun WholeWords(title: String, text: String, right: @Composable RowScope.() -> Unit = {}) {
+private fun WholeWords(title: String, text: String, right: (@Composable RowScope.() -> Unit)? = null) {
         val fp = LocalFire.current
         val focused = LocalItemFocused.current
         val animate = LocalAnim.current
@@ -439,7 +440,8 @@ private fun WholeWords(title: String, text: String, right: @Composable RowScope.
                 BasicText(title, style = fireText(FireType.ROW, fireInk(focused, fp.onFocus, fp.text, animate), FontWeight.SemiBold))
                 BasicText(text, style = fireText(FireType.SMALL, fireInk(focused, fp.onFocusSub, fp.sub, animate)))
             }
-            right()
+            // as in the kit's row
+            if (right != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { right() }
         }
 }
 
@@ -729,7 +731,7 @@ private fun LookTab(a: SettingsActivity, first: FocusRequester) {
     Group("Key size")
     Choices(listOf("Small" to null, "Medium" to "The default", "Large" to null), pr.keySize) { pr.keySize = it; a.refresh() }
     Group("Keys")
-    ToggleRow("Show button hints", "The bar under the keys", pr.showHints) { pr.showHints = it; a.refresh() }
+    ToggleRow("Show button hints", "On the keys, and in the bar under them", pr.showHints) { pr.showHints = it; a.refresh() }
     ToggleRow("Key popups", "The letter under your finger, larger above its key", pr.keyPopups) { pr.keyPopups = it; a.refresh() }
     Group("Sound and feel")
     // the settings', setup's and tour's sounds (the kit's table); A on the switch plays Select either way
@@ -877,8 +879,9 @@ private fun TypingTab(a: SettingsActivity, first: FocusRequester) {
         },
     ) { pr.layout = LetterLayout.entries[it].name; a.refresh() }
     Group("Layout")
-    val keys = "Symbols with R1, more of them with More, emoji with \u263A on the symbols, edit tools with Select. Number fields get a number pad."
-    InfoRow("Keys", line("Symbols with R1, edit tools with Select", keys), about = keys)
+    val keys = "Symbols with R1, more of them with L1, emoji with \u263A on the symbols, edit tools with Select. Number fields get a number pad."
+    // where no text stands beside the rows, this one shows all its lines
+    if (LocalAbout.current != null) InfoRow("Keys", "Symbols with R1, edit tools with Select", about = keys) else ReadRow("Keys", keys)
     val accents = "Hold ${a.look.letter(Pad.CONFIRM)} on a letter, or touch and hold it, for ä, ö, ü, ß, é and more."
     InfoRow("Accents", line("Hold a letter for ä, ö, ü, ß, é and more", accents), about = accents)
     Group("Typing")
