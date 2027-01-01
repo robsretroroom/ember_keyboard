@@ -13,6 +13,7 @@ Build only on Paul's "start":
   - **13**, Ember's own (`Buttons.kt`): in the tour, on low keys, the badge stands beside the word, as drawn, where it has room. Where it has none, it goes away and the word stands in the middle of its key again; the word never gets smaller for a badge (Paul, 1 January). Check every key of the tour's small keyboard for this, not only "Select", in every shape and with large letters.
   - **19**, waits for kit 44: the shared settings take their second lines from the kit. "Vibration" keeps "On each key".
   - **22**, waits for kit 44: a preview of the theme in "Look and sound", in the panel beside the rows.
+- **Ember stays the chosen keyboard after "Clear all"** (suggested, Paul hasn't decided): its settings stay out of the recent apps (`android:excludeFromRecents` on `SettingsActivity`). The catch: no way back to them from there. Android can still show the app that was open last, so "Clear all" straight from Ember's settings has to be tried on the G2.
 - A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. Waits for kit 44 ("Also in kit 44" in `mockups/README.md`).
 
 Besides:
@@ -43,7 +44,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 ## Open faults and known limits
 
 - **"Clear all" in the G2's recent apps takes Ember's place as the default keyboard away** (Paul, 1 January; it stays switched on in the list, only not chosen). It fits a forced stop: Android 14's code then chooses another keyboard for good, and an app without root can't choose itself again. Not the restart, so `directBootAware` isn't needed for it.
-  - Open: does it also happen when Ember's settings aren't among the recent apps? If not, a possible fix, not decided: keep the settings out of that list (`excludeFromRecents`).
+  - It only happens when Ember's settings are among the recent apps (Paul tried it). The fix is suggested on the list for the next version.
 - In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
 - A PIN field that the app doesn't mark as one shows the key popups. Paul: fine.
 - Ember can't know what is held when it opens: it goes by Android's repeats and ignores a direction for 0.3 seconds. A very quick new press can be missed.
