@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0-rc23
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- The controller's buttons now stand on their keys: L1 on Shift, X on Delete, Y on the space bar and so on. The bar under the keys only names what has no key
+- On the symbols, L1 turns to the other page and back, and the focus stays in its place
+- The second card of the tour shows the real keyboard with its buttons
+
+More changes:
+
+- "Show button hints" turns the buttons on the keys off too.
+- On narrow screens the bar under the keys often needs only one row now.
+- "Select" in the edit tools is easier to read on a phone.
+- No text in the settings is cut off any more where it has no room beside it, as on a phone or a square screen.
+- This version uses kit 43 of the shared design: https://github.com/robsretroroom/firelight_kit/tree/e81ab4d. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc22
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
