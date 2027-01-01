@@ -8,6 +8,11 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 Build only on Paul's "start":
 
+- From the big check, decided by Paul on 1 January. The numbers are those of `mockups/README.md` in the kit's repo (branch `main`), with pictures. Where a picture and the guide differ, the guide counts; the words in the pictures are meant exactly.
+  - **2**, waits for kit 44: the kit darkens the accent on Light. Ember then takes out its own 22 % (`Theme.kt`), or it is done twice.
+  - **13**, Ember's own: in the tour, on low keys, the badge stands beside the word "Select" (`Buttons.kt`). Open: with large letters both don't fit beside each other on a key 70 wide (word 54, badge 14, 2 between). Claude suggests a slightly smaller word there; Paul decides.
+  - **19**, waits for kit 44: the shared settings take their second lines from the kit. "Vibration" keeps "On each key".
+  - **22**, waits for kit 44: a preview of the theme in "Look and sound", in the panel beside the rows.
 - A tap on a row that Hearth locks says "Hearth sets this", as the guide asks. It comes with the next kit, which makes it easier for every app: wait for that kit.
 
 Besides:
