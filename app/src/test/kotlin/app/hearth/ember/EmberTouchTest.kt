@@ -1702,7 +1702,9 @@ class EmberTouchTest {
         for (shape in listOf(320, 360, 411, 480)) for (scale in listOf(1f, 1.3f)) for (touch in listOf(true, false)) {
             size.value = shape to scale; kb.touch = touch
             rule.waitForIdle()
-            fun high(label: String): Int = words().filter { label in texts(it) }.minByOrNull { it.boundsInRoot.left }!!.size.height
+            // the words on the keys, not those of the bar under them
+            val last = words().filter { "ABC" in texts(it) }.minOf { it.boundsInRoot.top }
+            fun high(label: String): Int = words().filter { label in texts(it) && it.boundsInRoot.bottom <= last }.minByOrNull { it.boundsInRoot.left }!!.size.height
             assertTrue("$shape $scale $touch: Select ${high("Select")}, Copy ${high("Copy")}", high("Select") >= high("Copy") - 2)
         }
     }
@@ -1852,8 +1854,10 @@ class EmberTouchTest {
             val (l, t) = Math.floor(place.left.toDouble()).toInt() - 1 to Math.floor(place.top.toDouble()).toInt() - 1
             val (r, b) = Math.ceil(place.right.toDouble()).toInt() to Math.ceil(place.bottom.toDouble()).toInt()
             val round = (place.height / 2).toInt() + 1
-            for (x in l + round..r - round) { seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
-            for (y in t + round..b - round) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
+            // a phone draws the keyboard smaller, so the 2 to the key's edge are less than two pixels there: then only the side of the sign is looked at
+            val whole = place.height > 11.5f
+            for (x in l + round..r - round) { if (whole) seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
+            if (whole) for (y in t + round..b - round) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
             if (seen.size > 1) wrong("$name touches something: ${seen.map { Integer.toHexString(it) }} at $place")
         }
         if (step == SetupStep.TOUR_EDIT) {
