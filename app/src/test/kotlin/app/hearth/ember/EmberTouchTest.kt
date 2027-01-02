@@ -2149,19 +2149,20 @@ class EmberTouchTest {
                 val said = all.map { (state, go) -> go(); kb.clampFocus(); rule.waitForIdle(); looked++; heights["$name $state"] = high(); state to badges().map { it.first to it.second }.toSet() }
                 for ((state, b) in said) if (b != said.first().second) wrong += "$size, $layout, $name: ${said.first().first} ${said.first().second.map { it.first }}, $state ${b.map { it.first }}"
             }
-            kb.layer = Layer.LETTERS; kb.clips = null; kb.row = 2; kb.col = 2
+            kb.layer = Layer.LETTERS; kb.clips = emptyList(); kb.row = 2; kb.col = 2
             states("letters", ShiftState.entries.map { it.name to { kb.shift = it } })
             kb.shift = ShiftState.OFF
-            for (c in listOf(null, entries)) {
+            // the history is on: with its first entry nothing may move either
+            for (c in listOf(emptyList(), entries)) {
                 kb.layer = Layer.EDIT; kb.clips = c; kb.row = 2; kb.col = 2
-                states("edit tools ${c?.size}", listOf(false, true).map { "selecting $it" to { kb.selecting = it } })
+                states("edit tools ${c.size}", listOf(false, true).map { "selecting $it" to { kb.selecting = it } })
                 kb.selecting = false
+                kb.layer = Layer.LETTERS; states("letters with ${c.size}", listOf("" to {}))
             }
-            kb.clips = null
             for (l in listOf(Layer.SYMBOLS, Layer.MORE, Layer.EMOJI)) { kb.layer = l; kb.row = 2; kb.col = 2; states(l.name, listOf("" to {})) }
             if (heights.values.distinct().size > 1) wrong += "$size, $layout: $heights"
         } }
-        assertEquals(7 * 2 * 3 * 2 * 3 * 11, looked)
+        assertEquals(7 * 2 * 3 * 2 * 3 * 13, looked)
         assertTrue("${wrong.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
     }
 

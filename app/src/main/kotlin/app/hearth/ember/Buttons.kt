@@ -138,8 +138,8 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
         if (free != null && free < CLEAR.toPx()) null else EmberBadge(text, middle)
     }
 
-    /** Where everything is said on [layer] of a keyboard whose rows are [width] wide, with keys [h] high (and the 3 around them). */
-    fun plan(kb: Kb, layer: Layer, clip: Boolean, width: Dp, h: Dp): Plan {
+    /** Where everything is said on [layer] of a keyboard whose rows are [width] wide, with keys [h] high (and the 3 around them). [entries]: whether the clipboard's entries stand above the edit tools, which are lower then. */
+    fun plan(kb: Kb, layer: Layer, clip: Boolean, width: Dp, h: Dp, entries: Boolean = kb.clipRows > 0): Plan {
         val rows = kb.rowsOf(layer)
         val across = if (layer == Layer.NUMBERS) minOf(width, NUMBERS_WIDTH) else width
         val says = kb.says(layer, clip)
@@ -151,9 +151,10 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
             keys += said.pad
             val c = rows[r].indexOfFirst { it.act == said.act }
             val k = rows[r][c]
+            val high = if (layer == Layer.EDIT) (if (!entries && r - kb.clipRows < 3) (h * 4) / 3 else h) else kb.rowHeight(layer, r, h)
             val keyW = across * (k.w / rows[r].sumOf { it.w.toDouble() }.toFloat()) - 6.dp
             // one answer for every state of the key, so no button moves into the bar and back, and the keyboard keeps its height (Paul, 2 January)
-            val all = k.states().map { badge(kb.look.printed(said.pad), it, keyW, kb.rowHeight(layer, r, h) - 6.dp, small = kb.narrow && layer == Layer.EDIT, usual = kb.narrow) }
+            val all = k.states().map { badge(kb.look.printed(said.pad), it, keyW, high - 6.dp, small = kb.narrow && layer == Layer.EDIT, usual = kb.narrow) }
             if (null !in all) all.first()?.let { found[said.pad] = (r to c) to it }
         }
         // left and right belong together: both on their keys, or both in the bar
@@ -185,11 +186,13 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
         return lines
     }
 
-    /** How many rows a narrow bar has: as many as the fullest layer needs, so no key moves when a layer, an entry or the accents come. The number pad, which opens by itself, counts for itself. */
+    /** How many rows a narrow bar has: as many as the fullest layer needs, so no key moves when a layer, an entry of the clipboard (also the first one) or the accents come. The number pad, which opens by itself, counts for itself. */
     fun rows(kb: Kb, width: Dp, h: Dp): Int {
-        val bars = if (kb.layer == Layer.NUMBERS) listOf(Layer.NUMBERS to false)
-        else listOf(Layer.LETTERS, Layer.SYMBOLS, Layer.MORE, Layer.EMOJI, Layer.EDIT).map { it to false } + (Layer.EDIT to true)
-        return bars.maxOf { (layer, clip) -> lines(kb, plan(kb, layer, clip, width, h).bar, width).size }
+        fun of(layer: Layer, clip: Boolean = false, entries: Boolean = false) = lines(kb, plan(kb, layer, clip, width, h, entries).bar, width).size
+        if (kb.layer == Layer.NUMBERS) return of(Layer.NUMBERS)
+        val rows = listOf(Layer.LETTERS, Layer.SYMBOLS, Layer.MORE, Layer.EMOJI, Layer.EDIT).maxOf { of(it) }
+        // with the history off there are never any entries
+        return if (kb.clips == null) rows else maxOf(rows, of(Layer.EDIT, entries = true), of(Layer.EDIT, clip = true, entries = true))
     }
 }
 
