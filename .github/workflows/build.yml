@@ -155,14 +155,39 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.13-sdk34
 
+      # "[only EmberTouchTest]" in the commit's message runs only that class (or several, with spaces between), after a run that failed.
+      # The full run comes at the end, without it. The message goes through the environment and a strict pattern, never into a command.
+      - name: Which tests run
+        id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          MESSAGE=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.message)
+          ONLY=$(printf '%s' "$MESSAGE" | grep -oP '\[only \K[A-Za-z0-9_. ]+(?=\])' | head -1 || true)
+          echo "only=$ONLY" >> "$GITHUB_OUTPUT"
+          if [ -n "$ONLY" ]; then echo "::notice::Only $ONLY: this is not the full check"; else echo "The full check"; fi
+
+      - name: Only the named tests
+        if: steps.which.outputs.only != ''
+        env:
+          ONLY: ${{ steps.which.outputs.only }}
+        run: |
+          read -ra CLASSES <<< "$ONLY"
+          tools/run-tests.sh "${CLASSES[@]}"
+
       # The buttons and the D-pad while Ember opens, is open and is let go.
       - name: Test the controller
-        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberImeHeldTest" --tests "*.EmberTouchTest" --stacktrace
+        id: controller
+        if: steps.which.outputs.only == ''
+        run: tools/run-tests.sh EmberImeHeldTest EmberTouchTest
 
-      # Pictures of the Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas. A failed
-      # test fails the job; the pictures that were drawn are still put in the log and compared. A changed picture alone fails nothing.
+      # Pictures of the Firelight screens (FirelightShotsTest). A failed test fails the job; the pictures that were drawn are still compared. A changed
+      # picture alone fails nothing. They are drawn after a failure above too, so that one run shows everything that is wrong.
       - name: Draw the Firelight pictures
-        run: gradle -Pfirelight=true testDebugUnitTest --tests "*.FirelightShotsTest" --stacktrace
+        if: steps.which.outputs.only == '' && !cancelled() && (success() || steps.controller.outcome == 'failure')
+        run: tools/run-tests.sh FirelightShotsTest
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
@@ -176,14 +201,14 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.13-sdk34
 
-      - name: Firelight pictures in the log
-        if: always()
-        continue-on-error: true
-        run: for f in app/build/screens/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done; grep -h -A3 "<failure" app/build/test-results/*/*.xml 2>/dev/null | head -60 || true
-
-      # Every picture compared with its saved reference in docs/firelight-pictures: what changed, what is new, what is gone.
-      # A changed picture that was not meant to change means something else moved along. See firelight_kit/FIRELIGHT.md.
+      # Every picture compared with its saved reference in docs/firelight-pictures: what changed, what is new, what is gone. The changed and the new ones
+      # stand in the log, a FIREPIC line each. A changed picture that was not meant to change means something else moved along. See firelight_kit/FIRELIGHT.md.
       - name: Compare the Firelight pictures
         if: always()
         continue-on-error: true
-        run: python3 tools/firelight-pictures.py compare app/build/screens docs/firelight-pictures
+        env:
+          ONLY: ${{ steps.which.outputs.only }}
+        run: |
+          if [ ! -d app/build/screens ]; then echo "No pictures were drawn"; exit 0; fi
+          python3 -m pip install --break-system-packages --only-binary :all: pillow || true
+          python3 tools/firelight-pictures.py compare app/build/screens docs/firelight-pictures --show --noise 1 ${ONLY:+--part}

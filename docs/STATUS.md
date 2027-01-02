@@ -2,50 +2,34 @@
 
 Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc32**, version code 34, commit `9081872` on `release-0.3.0`, kit beta (`d27003c`, 45 in the code). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc32**, second build, version code 35, commit `b481ebd` on `release-0.3.0`, kit beta (`d27003c`, 45 in the code). It replaced the first one (code 34, `9081872`) on Paul's word; he deleted that himself, because a chat may not delete a release. Newest full release: 0.2.2.
 
 ## List for the next version
 
-Build only on Paul's "start". Nothing else is on it yet.
-
-- The full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
+Empty.
 
 ## Only Paul can try
 
-Ember has never been tried on a phone, or on any device held upright or with a 4:3 screen. He hasn't reported on any of this yet:
+Empty: Paul closed the whole list on 2 January, 0.3.0-rc32 included. What he notices he reports as a fault.
 
-- **G2, new in rc32:** Select, then B: back to the letters, and the keyboard stays. B, A or Start held while Ember's settings come to the front do nothing there. "What you copy shows here" in the edit tools. Android's own bars are dimmed too behind "About Ember" and the "Controller" list: no picture shows them.
-- **G2, new in rc31:** "Follow system": Android switches between light and dark while the keyboard is open over an app, and while it is closed; Android's start screen afterwards. The preview beside the theme rows. "Private by design" is whole, also with his letter size. On a row that Hearth sets a tap says so, and A does nothing. "Clear all" in the recent apps, also straight from Ember's settings: Ember stays the keyboard. The chime of a message ("Source code" without a browser).
-- **Phone or small screen, new in rc31:** the setup's row "Theme" and its list; card 3 of the tour: the buttons beside the words on the low keys.
-- **G2, new in rc24:** the left stick in "Try it" from the settings and in other apps, also pushed while the keyboard opens, and held diagonally: it stops when it is let go. The buttons on the keys at key size "Small".
-- **G2, new in rc23:** the buttons on their keys, in every layer: easy to read, and not too much while typing. Card 2 of the tour. L1 on the symbols there and back. X on an entry of the clipboard.
-- **G2:** key popups of the top row over an app: the app stays still, and a tap just above the keyboard reaches it. Popups on the number pad and at key size "Large".
-- **G2:** from a normal field straight into a password field and back: no jump or flicker, and no popups there.
-- **G2:** Match Hearth switched on in the first step with the real Hearth: 6 steps become 5. The letter of the confirm button coming from the real Hearth.
-- **G2:** the setup with the controller, "Try it yourself" while the keyboard opens and closes, the "Controller" list, the red icon.
-- **G2, new in rc22:** "More" on the symbols and "?123" back, with the controller and by finger; "Button layout" in the settings asks for the letter too, and Start cancels it; the messages (root refused, no browser); TalkBack on the keyboard's bar; "Remove animations" on the keys.
-- **Phone held sideways with a camera cut-out, new in rc22:** keyboard and settings stay clear of it.
-- **G2, since rc21:** the three cards of the tour; the frame of "Fix text with Select" is clear of the screen's edge.
-- **G2, new in rc20:** only the owner line at the top of Ember's licence.
-- **G2, since rc19:** the settings open on the last page's card, also from the Ember icon on the keyboard; the focus is back on the row after a window, the tour and "Try it", also after a finger; Android's back gesture; Start on every card of the tour.
-- **G2, since rc17:** the setup's large buttons with the controller and by touch, B in "Back"; "Try it yourself" while the keyboard opens. A finger on "A Select" in the settings: it does what A does on the row that had the focus. The windows' own hints.
-- **G2, since rc16:** "About Ember", "Source code" (opens the browser) and the licences: up and down in the list, L1 and R1 for the text, B back to the row. Whether the long text of the first row opens without a wait.
-- **Phone or 4:3:** the setup by touch, the logo at the top held upright, its buttons above Android's own bar and above the open keyboard, then a controller's first press. Typing fast with two fingers.
+Only what is new in a version comes here, in five short lines at most. It goes out again with the next version, unless he reports something.
 
 ## Open faults and known limits
 
-- **"Clear all" in the G2's recent apps took Ember's place as the default keyboard away** (Paul, 1 January), when Ember's settings were among them: a forced stop, after which Android chooses another keyboard for good. Since rc31 the settings stay out of the recent apps. Android can still show the app that was open last: Paul has to try that.
-- In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
+- **Testing** goes by the kit's "Testing without waiting" since 2 January (`CLAUDE.md`, Tests). Only on `firelight-kit` so far: the release branch gets it with the next merge.
+- **"Clear all" in the G2's recent apps took Ember's place as the default keyboard away** (Paul, 1 January), when Ember's settings were among them: a forced stop, after which Android chooses another keyboard for good. Since rc31 the settings stay out of the recent apps. Android can still show the app that was open last.
+- In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24.
 - A PIN field that the app doesn't mark as one shows the key popups. Paul: fine.
 - Ember can't know what is held when it opens: it goes by Android's repeats and ignores a direction for 0.3 seconds. A very quick new press can be missed.
 - "Hearth is on this device" is left out when Hearth answers too late. Paul knows; leave it unless he sees it.
+- Ember has never been tried on a phone, or on any device held upright or with a 4:3 screen: only the tests' pictures show those.
 - On 480 x 320 the focused row of the "Controller" list touches the soft edge a little.
 
 ## Decisions that stand neither in the guide nor in the code's comments
 
 - The final version is 0.3.0 "Firelight". Ember stays on Android 8. Accents are saved by position: new ones only at the end.
 - **Sounds:** Android's media volume. "Follow Hearth's Sound volume" only with Hearth installed, off at first. "Key click sound" off, "Interface sounds" on. One press, one sound; ways back play Back, "Skip" plays Select, "Skip tour" Back.
-- **Key popups:** the lighter brown with the thin accent edge; for keys that type one letter, digit or symbol, not emoji, ".com" or accents; never in password and PIN fields. On at first. The clear strip above the keys is there only when popups are.
+- **Key popups:** the lighter brown with the thin accent edge; for keys that type one letter, digit or symbol, not emoji, ".com" or accents; never in password and PIN fields. On at first. The clear strip above the keys is there only when popups are; the app behind stays still, and a tap on the strip reaches it.
 - **Setup:** Welcome (confirm button by a press, then Hearth), Turn on (can't be skipped), Your keys, Look, Tour and try, Done. "Look" is left out while Match Hearth is on and Hearth is there. "Next" on the first step brings the confirm question later; "I only use touch" goes on to the letter layout, which starts with the device's language on new installs only. "Run the setup again" asks nothing first and keeps the settings.
 - **Without button hints** (narrow, no controller) the setup keeps its words; the one exception is "Tap here, then type", without tasks, "Skip" until something is typed. The tasks come back with a controller, and what was typed counts.
 - "Skip" in "Try it yourself" is glass, not in the accent colour (Paul, 31 December). From the settings "Back" stands there alone.
@@ -55,9 +39,11 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there, so nothing has the focus, and Start cancels. Then it asks for the letter, unless Hearth sends it.
 - **Symbols:** "More" took its room from the space bar alone, so every other key of the first page kept its place. L1 turns the page, with the focus in its place, and pressed again it goes back to the very key; Shift stays as it was. The second page keeps the numbers on top; its third row is ten keys wide, so all the signs fit.
 - **The buttons on their keys** (Paul, 1 January, rc23; `Buttons.kt`): what a button does, where it is said and whether its badge fits is worked out there, from the room on the key. Each button is said once, on its key or in the bar. L2 and R2, and L3 and R3, go together. While accents are open there are none; on an entry of the clipboard X is in the bar.
-  - Low keys (under 45.5 with the 3 around them: the size "Small", and some of the tour's) have a smaller badge, or their signs stand on the lower edge (Paul, 1 January, rc24).
-  - The tour's lowest keys (under 37.5) have the badge beside the word, where it has room; else it goes and the word stands in the middle. The word never gets smaller (Paul, 1 January, rc31).
-  - On card 3 of the tour "Y" goes where less than 5 is between it and "Select" (`SELECT_CLEAR`). The 5 counts only there: everywhere else the badges stay as they are (Paul, 2 January).
+  - Every sign stands in the middle of its key, with or without a badge; comma and point by their ink. One badge: 12 high, letters of 9, 2 from the key's edge, also where the focus ring runs over its corner (Paul, 2 January, rc33; replaces the two sizes, the signs on the lower edge, the badge beside the word and the 5 at "Select").
+  - With less than 2 free between what is drawn of the sign and the badge, the badge goes and the bar says that button. One answer for every state of a key (Shift off, on, caps lock): no badge in one state, none in any (Paul, 2 January, rc33).
+  - **The keyboard never changes its height while typing:** every layer is exactly as high as the letters, at every key size, also when the first entry of the clipboard history comes. Only the number pad, which opens by itself, counts for itself (Paul, 2 January, rc33; `Kb.rowPixels`, `Rooms.rows`, test `theKeyboardKeepsItsHeightAndItsButtonsTheirPlace`).
+  - Card 2 of the tour keeps the keyboard when only "Select" has no badge, as card 3 is about it. The list comes when another button has none even with the shortest text (Paul, 2 January, rc33).
+  - Key size Small on narrow screens has one more row in the bar: Paul leaves it so (2 January).
   - In the edit tools Select stands on "ABC"; where it has no room, B's "Letters" is enough. R1 works there too, so the bar names it. L3 and R3 also work on the other layers and are only named in the edit tools, as before.
   - On a wide screen the hints always show (the guide), so the badges do too, also by touch.
   - A narrow bar has one row where that is enough for every layer, else two (three at 320 with large letters), so no key moves when the layer changes. The number pad counts for itself.
@@ -76,7 +62,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - On 4:3 and square screens option cards stand one under the other as soon as a word would be cut (rc15, Claude's way to meet "no word is cut").
 - "Latest debug build" (25 December, a Firelight build) stays; the full release replaces it.
 
-- **Licences:** the kit leaves out lines made only of dashes or equals signs and joins the others; a test checks that no word is lost. The texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
+- **Licences:** the kit leaves out lines made only of dashes or equals signs and joins the others; a test checks that no word is lost. The texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window. At the top of Ember's own licence stands only the owner line.
 
 - **An empty clipboard history** says "What you copy shows here" in the middle row: a key without an action but with a label (`CLIPS_EMPTY`). From 640 wide.
 - **A, B and Start** count in the settings only when they went down there (`beganHere`); a cancelled press does nothing.

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0-rc33
+
+Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
+
+This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
+
+- Every letter and sign stands in the middle of its key, also on keys that show a controller button
+- The controller buttons on the keys are smaller and sit in the corner. Where one has no room, the bar at the bottom names it
+- The keyboard keeps its height while you type: with Shift, symbols, emoji and the edit tools, at every key size
+
+More changes:
+
+- A comma and a point stand in the middle of their keys too.
+- A button is always said in the same place, whether Shift is off, on or locked.
+- The emoji are a little lower with small keys and a little higher with large ones, so the keyboard no longer jumps when they open.
+- On narrow screens with small keys, the bar at the bottom can have one more row.
+- In the tour, the keyboard with the buttons stays as long as only "Select" has no room on its key.
+- This version uses kit gamma of the shared design: https://github.com/robsretroroom/firelight_kit/tree/a0cf8f7. GitHub's source ZIP of this release does not contain it.
+
 ## 0.3.0-rc32
 
 Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.

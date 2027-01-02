@@ -1134,10 +1134,9 @@ class EmberTouchTest {
         // the second card: the real letters with every button that has room on its key
         if (step == SetupStep.TOUR_SHORTCUTS && all.none { "More buttons, less moving" in texts(it) }) {
             if (all.none { "Buttons on the keys" in texts(it) }) wrong("the title is missing")
-            val must = listOf("L1", "R1", "X", "Y", "Start")
+            // every button but "Select", which the next card is about: as soon as another one has no room, the list stands there
             val there = badges().map { it.first }
-            if (!there.containsAll(must)) wrong("only $there")
-            if (width >= 800 && there.size != 8) wrong("only $there")
+            if (there.toSet() - "Select" != setOf("L1", "R1", "L2", "R2", "X", "Y", "Start")) wrong("only $there")
             return@everyTourCard
         }
         val list = all.filter { n -> texts(n).any { it in names } }
@@ -1605,17 +1604,14 @@ class EmberTouchTest {
             val focus = androidx.compose.ui.geometry.Rect(from, 0f, from + part * rows[kb.row][kb.col].w, 2000f)
             for ((name, place) in badges()) {
                 keys += name
-                // on a real key: the picture shows one even colour for 3 around the badge, neither the key's sign nor its edge
+                // on a real key: the picture shows one even colour around the badge, neither the key's sign nor its edge
                 val seen = mutableSetOf<Int>()
-                // a small badge stands 1 from that ring at the top and the sides: there only its lower edge is looked at, where the sign is
+                // the badge is 2 from the key's edge, where that ring is: there only its left and its lower edge are looked at, where the sign is (Paul, 2 January)
                 val ring = place.overlaps(focus)
-                val beside = !ring || kb.keySize > 0
-                for (d in 1..if (ring) 1 else 2) {
-                    val (l, t) = Math.floor(place.left.toDouble()).toInt() - d to Math.floor(place.top.toDouble()).toInt() - d
-                    val (r, b) = Math.ceil(place.right.toDouble()).toInt() - 1 + d to Math.ceil(place.bottom.toDouble()).toInt() - 1 + d
-                    for (x in l + 7..r - 7) { if (beside) seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
-                    if (beside) for (y in t + 7..b - 7) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
-                }
+                val (l, t) = Math.floor(place.left.toDouble()).toInt() - 1 to Math.floor(place.top.toDouble()).toInt() - 1
+                val (r, b) = Math.ceil(place.right.toDouble()).toInt() to Math.ceil(place.bottom.toDouble()).toInt()
+                for (x in l + 7..r - 7) { if (!ring) seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
+                for (y in t + 7..b - 7) { if (!ring || l > focus.left + 3) seen += picture.getPixel(l, y); if (!ring) seen += picture.getPixel(r, y) }
                 if (seen.size != 1) wrong += "$what: $name touches something, ${seen.size} colours around it at $place"
             }
             val hints = kb.says().map { it.pad to it.label }.filter { (pad, label) ->
@@ -1706,7 +1702,10 @@ class EmberTouchTest {
         for (shape in listOf(320, 360, 411, 480)) for (scale in listOf(1f, 1.3f)) for (touch in listOf(true, false)) {
             size.value = shape to scale; kb.touch = touch
             rule.waitForIdle()
-            fun high(label: String): Int = words().filter { label in texts(it) }.minByOrNull { it.boundsInRoot.left }!!.size.height
+            // the words on the keys, not those of the bar under them
+            val last = words().filter { "ABC" in texts(it) }.minOf { it.boundsInRoot.top }
+            // the largest: "Select" is also the small badge over "ABC"
+            fun high(label: String): Int = words().filter { label in texts(it) && it.boundsInRoot.bottom <= last }.maxOf { it.size.height }
             assertTrue("$shape $scale $touch: Select ${high("Select")}, Copy ${high("Copy")}", high("Select") >= high("Copy") - 2)
         }
     }
@@ -1856,8 +1855,10 @@ class EmberTouchTest {
             val (l, t) = Math.floor(place.left.toDouble()).toInt() - 1 to Math.floor(place.top.toDouble()).toInt() - 1
             val (r, b) = Math.ceil(place.right.toDouble()).toInt() to Math.ceil(place.bottom.toDouble()).toInt()
             val round = (place.height / 2).toInt() + 1
-            for (x in l + round..r - round) { seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
-            for (y in t + round..b - round) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
+            // a phone draws the keyboard smaller, so the 2 to the key's edge are less than two pixels there: then only the side of the sign is looked at
+            val whole = place.height > 11.5f
+            for (x in l + round..r - round) { if (whole) seen += picture.getPixel(x, t); seen += picture.getPixel(x, b) }
+            if (whole) for (y in t + round..b - round) { seen += picture.getPixel(l, y); seen += picture.getPixel(r, y) }
             if (seen.size > 1) wrong("$name touches something: ${seen.map { Integer.toHexString(it) }} at $place")
         }
         if (step == SetupStep.TOUR_EDIT) {
@@ -2105,5 +2106,91 @@ class EmberTouchTest {
             }
         } finally { RuntimeEnvironment.setFontScale(1f) }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    // ---- 0.3.0-rc33: every sign in the middle of its key
+
+    /** With and without the buttons on the keys the picture is the same, but for the badges themselves: on every layer, key size and width, with normal and large letters. */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun noSignMovesForABadge() {
+        val kb = Kb().apply { enter = EnterInfo("Search", Ic.Search, null); emojiGroups = emoji(); showHints = false }
+        val wrong = mutableListOf<String>()
+        everyKeyboard(kb) { size, _ -> if (kb.look.confirmRight) return@everyKeyboard; kb.everyLayer { at ->
+            kb.badgesAlways = true; rule.waitForIdle()
+            val with = drawn()
+            val places = badges().map { it.second.inflate(1f) }
+            kb.badgesAlways = false; rule.waitForIdle()
+            val without = drawn()
+            if (badges().isNotEmpty()) wrong += "$size, $at: still a badge"
+            val (w, h) = with.width to with.height
+            val one = IntArray(w * h).also { with.getPixels(it, 0, w, 0, 0, w, h) }
+            val two = IntArray(w * h).also { without.getPixels(it, 0, w, 0, 0, w, h) }
+            val moved = one.indices.firstOrNull { i -> one[i] != two[i] && places.none { it.contains(androidx.compose.ui.geometry.Offset(i % w + 0.5f, i / w + 0.5f)) } }
+            if (moved != null) wrong += "$size, $at: another picture at ${moved % w}, ${moved / w}"
+        } }
+        assertTrue("${wrong.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
+    }
+
+    /**
+     * The keyboard never changes its height while somebody types, and a button never moves between its key and the bar: with Shift off, on and as
+     * caps lock, with "Select" on and off, and on every layer but the number pad, in every size and with all letter layouts.
+     */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @Test fun theKeyboardKeepsItsHeightAndItsButtonsTheirPlace() {
+        val kb = Kb().apply { enter = EnterInfo("Search", Ic.Search, null); emojiGroups = emoji() }
+        val wrong = mutableListOf<String>()
+        var looked = 0
+        fun high() = rule.onNode(androidx.compose.ui.test.hasTestTag("keyboard")).fetchSemanticsNode().boundsInRoot.height
+        everyKeyboard(kb) { size, _ -> for (layout in LetterLayout.entries) {
+            kb.layout = layout; kb.shift = ShiftState.OFF; kb.selecting = false
+            val heights = mutableMapOf<String, Float>()
+            fun states(name: String, all: List<Pair<String, () -> Unit>>) {
+                val said = all.map { (state, go) -> go(); kb.clampFocus(); rule.waitForIdle(); looked++; heights["$name $state"] = high(); state to badges().map { it.first to it.second }.toSet() }
+                for ((state, b) in said) if (b != said.first().second) wrong += "$size, $layout, $name: ${said.first().first} ${said.first().second.map { it.first }}, $state ${b.map { it.first }}"
+            }
+            kb.layer = Layer.LETTERS; kb.clips = emptyList(); kb.row = 2; kb.col = 2
+            states("letters", ShiftState.entries.map { it.name to { kb.shift = it } })
+            kb.shift = ShiftState.OFF
+            // the history is on: with its first entry nothing may move either
+            for (c in listOf(emptyList(), entries)) {
+                kb.layer = Layer.EDIT; kb.clips = c; kb.row = 2; kb.col = 2
+                states("edit tools ${c.size}", listOf(false, true).map { "selecting $it" to { kb.selecting = it } })
+                kb.selecting = false
+                kb.layer = Layer.LETTERS; states("letters with ${c.size}", listOf("" to {}))
+            }
+            for (l in listOf(Layer.SYMBOLS, Layer.MORE, Layer.EMOJI)) { kb.layer = l; kb.row = 2; kb.col = 2; states(l.name, listOf("" to {})) }
+            if (heights.values.distinct().size > 1) wrong += "$size, $layout: $heights"
+        } }
+        assertEquals(7 * 2 * 3 * 2 * 3 * 13, looked)
+        assertTrue("${wrong.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** A comma and a point stand in the middle of their keys by what is drawn of them. */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun commaAndPointStandInTheMiddle() {
+        val kb = Kb().apply { enter = EnterInfo("Search", Ic.Search, null); showHints = false }
+        val wrong = mutableListOf<String>()
+        fun node(label: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(label), useUnmergedTree = true).fetchSemanticsNodes().singleOrNull { texts(it) == listOf(label) }?.boundsInRoot
+        everyKeyboard(kb) { size, _ -> if (kb.look.confirmRight) return@everyKeyboard
+            for ((layer, mates) in listOf(Layer.LETTERS to ("?123" to "?123"), Layer.SYMBOLS to ("ABC" to "ABC"), Layer.MORE to ("ABC" to "ABC"), Layer.NUMBERS to ("5" to "0"))) {
+                kb.layer = layer; kb.row = 1; kb.col = 1; kb.clampFocus(); rule.waitForIdle()
+                val picture = drawn()
+                for ((sign, mate) in listOf("," to mates.first, "." to mates.second)) {
+                    val at = node(sign) ?: continue
+                    val middle = node(mate)?.center?.y ?: continue
+                    val (l, r) = at.left.toInt() - 2 to at.right.toInt() + 2
+                    val ground = picture.getPixel(l, middle.toInt())
+                    fun far(a: Int) = listOf(0, 8, 16).maxOf { Math.abs((a shr it and 255) - (ground shr it and 255)) }
+                    val rows = (middle.toInt() - 14..middle.toInt() + 14).filter { y -> (l..r).any { far(picture.getPixel(it, y)) > 60 } }
+                    if (rows.isEmpty()) wrong += "$size $layer: no $sign" else {
+                        val ink = (rows.first() + rows.last() + 1) / 2f
+                        if (Math.abs(ink - middle) > 1.1f) wrong += "$size $layer: $sign at $ink, the middle is $middle"
+                    }
+                }
+            }
+        }
+        assertTrue("${wrong.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
     }
 }

@@ -57,6 +57,7 @@ import app.hearth.ember.firelight.fireFocusFill
 import app.hearth.ember.firelight.fireInk
 import app.hearth.ember.firelight.fireSolid
 import app.hearth.ember.firelight.fireText
+import kotlin.math.roundToInt
 
 // Ember's own Firelight parts: the keyboard, drawn exactly as the canvas "Firelight — all four apps" shows it. Not shared
 // with the other apps. Ember is always solid (nothing see-through under the keys). The keyboard only draws: Ember passes
@@ -118,25 +119,21 @@ val EmberEditTools: List<List<EmberKey>> = run {
 
 /**
  * A controller's button on its key: the kit's quiet badge (FireHintKey with dim), smaller. Only a sign: it takes no touches, and TalkBack reads the
- * key as before. [middle]: at the top in the middle, where the key is narrow, else in the corner. [down]: how far the key's own sign makes room for it.
- * [beside]: on a low key, as the tour's: right after the sign, on its line, both together in the middle of the key.
+ * key as before. [middle]: at the top in the middle, where the key is narrow, else in the corner. The key's own sign never moves for it: it stands in
+ * the middle with and without a badge (Paul, 2 January, mockup 30 B).
  */
-data class EmberBadge(val text: String, val middle: Boolean, val down: Dp, val size: EmberBadgeSize = EmberBadgeSize.Usual, val beside: Boolean = false) {
+data class EmberBadge(val text: String, val middle: Boolean) {
+    /** Its height, its letters, the air at each side of them, and how far it is from the key's top and right. */
     companion object {
-        /** Between a sign and the badge [beside] it. */
-        val BESIDE = 4.dp
+        val HEIGHT = 12.dp
+        const val LETTERS = 9f
+        val AIR = 4.dp
+        val EDGE = 2.dp
     }
 }
 
-/**
- * A badge's measures: its [height], its [letters], the [air] at each side of them, the [edge] to the key's top and right, the least [gap] to the key's
- * own sign, and where the [middle] of that sign is, from the top of the key. Low keys (the key size "Small") have the smaller one, or their signs would
- * stand on the lower edge.
- */
-enum class EmberBadgeSize(val height: Dp, val letters: Float, val air: Dp, val edge: Dp, val gap: Dp, val middle: Dp) {
-    Usual(16.dp, 11f, 5.dp, 4.dp, 3.dp, 30.5.dp),
-    Low(14.dp, 10f, 4.dp, 3.dp, 2.dp, 25.5.dp),
-}
+/** How far above the middle of its line the ink of a comma or a point would have to be drawn, in parts of the letters' size: alone on a key they stand in the middle by their ink. */
+private fun lift(label: String) = when (label) { "," -> 0.35f; "." -> 0.29f; else -> 0f }
 
 /** [text], the kit's style, as the word on a key that isn't a letter has it. */
 internal fun emberKeyStyle(text: TextStyle, kind: EmberKeyKind, weight: Float, small: Boolean, focused: Boolean): TextStyle =
@@ -152,9 +149,9 @@ private fun BadgeSign(badge: EmberBadge, enter: Boolean, focused: Boolean, pal: 
     Box(
         // never read out; the name is for the tests
         modifier.clearAndSetSemantics { testTag = "badge ${badge.text}" }
-            .height(badge.size.height).widthIn(min = badge.size.height).background(veil, RoundedCornerShape(50)).padding(horizontal = badge.size.air),
+            .height(EmberBadge.HEIGHT).widthIn(min = EmberBadge.HEIGHT).background(veil, RoundedCornerShape(50)).padding(horizontal = EmberBadge.AIR),
         contentAlignment = Alignment.Center,
-    ) { BasicText(badge.text, style = fireText((badge.size.letters / LocalDensity.current.fontScale).sp, ink, FontWeight.Bold), maxLines = 1, softWrap = false) }
+    ) { BasicText(badge.text, style = fireText((EmberBadge.LETTERS / LocalDensity.current.fontScale).sp, ink, FontWeight.Bold), maxLines = 1, softWrap = false) }
 }
 
 /** One key. Dense focus: cream with the ring inside. */
@@ -205,32 +202,33 @@ fun FireEmberKey(
             .then(if (key.spoken != null) Modifier.semantics { contentDescription = key.spoken } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(EmberBadge.BESIDE), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.offset(y = badge?.down ?: 0.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                icon?.invoke(fg)
-                if (endRoom > 0.dp) BasicText(
-                    key.label, Modifier.fillMaxWidth().padding(start = 10.dp, end = endRoom),
-                    style = fireText(12.5f.sp, fg, FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-                else if (tail != null) {
-                    val style = fireText(15.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium)
-                    BasicText(key.label, Modifier.weight(1f, fill = false).padding(start = 10.dp), style = style, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    BasicText(tail, Modifier.padding(end = 10.dp), style = style, maxLines = 1)
-                }
-                else if (small && key.label.isNotEmpty()) KeyWord(
-                    key.label, emberKeyStyle(fireText(15.sp, fg), key.kind, key.weight, true, focused),
-                    lines = 2, usual = usual,
-                )
-                else if (key.label.isNotEmpty()) {
-                    if (letter && key.label.length <= 2) BasicText(key.label, style = fireText(19.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
-                    else KeyWord(key.label, emberKeyStyle(fireText(15.sp, fg), key.kind, key.weight, false, focused), lines = 1, usual = usual)
-                }
+        // a comma or a point in the middle by its ink, as large as it is drawn below
+        val scale = LocalDensity.current.fontScale
+        val size = if (letter) 19f else if (usual && scale > 1f) 15f / scale else 15f
+        val up = if (lift(key.label) == 0f) Modifier else Modifier.offset { androidx.compose.ui.unit.IntOffset(0, -(size.sp.toPx() * lift(key.label)).roundToInt()) }
+        Row(up, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon?.invoke(fg)
+            if (endRoom > 0.dp) BasicText(
+                key.label, Modifier.fillMaxWidth().padding(start = 10.dp, end = endRoom),
+                style = fireText(12.5f.sp, fg, FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            else if (tail != null) {
+                val style = fireText(15.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium)
+                BasicText(key.label, Modifier.weight(1f, fill = false).padding(start = 10.dp), style = style, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                BasicText(tail, Modifier.padding(end = 10.dp), style = style, maxLines = 1)
             }
-            if (badge?.beside == true) BadgeSign(badge, key.kind == EmberKeyKind.Enter, focused, pal, animate)
+            else if (small && key.label.isNotEmpty()) KeyWord(
+                key.label, emberKeyStyle(fireText(15.sp, fg), key.kind, key.weight, true, focused),
+                lines = 2, usual = usual,
+            )
+            else if (key.label.isNotEmpty()) {
+                if (letter && key.label.length <= 2) BasicText(key.label, style = fireText(19.sp, fg, if (focused) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
+                else KeyWord(key.label, emberKeyStyle(fireText(15.sp, fg), key.kind, key.weight, false, focused), lines = 1, usual = usual)
+            }
         }
-        if (badge?.beside == false) BadgeSign(
+        if (badge != null) BadgeSign(
             badge, key.kind == EmberKeyKind.Enter, focused, pal, animate,
-            Modifier.align(if (badge.middle) Alignment.TopCenter else Alignment.TopEnd).padding(top = badge.size.edge, end = if (badge.middle) 0.dp else badge.size.edge),
+            Modifier.align(if (badge.middle) Alignment.TopCenter else Alignment.TopEnd).padding(top = EmberBadge.EDGE, end = if (badge.middle) 0.dp else EmberBadge.EDGE),
         )
     }
 }
