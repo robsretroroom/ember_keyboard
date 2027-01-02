@@ -397,8 +397,8 @@ class EmberImeHeldTest {
             assertEquals("the next press closes it, once", 1, closes { press(b, held) })
         }
         // from an entry of the clipboard: to the tools, to the letters, away
-        kb.clips = listOf("one  \u00B7  2 min"); kb.layer = Layer.EDIT; kb.row = 1
-        kb.col = kb.rows()[1].indexOfFirst { it.act is Act.Clip }
+        kb.clips = listOf("one  \u00B7  2 min"); kb.layer = Layer.EDIT; kb.row = 0
+        kb.col = kb.rows()[0].indexOfFirst { it.act is Act.Clip }
         assertEquals(0, closes { press(b) }); assertEquals(Layer.EDIT, kb.layer); assertTrue(kb.focused()?.act !is Act.Clip)
         assertEquals(0, closes { press(b) }); assertEquals(Layer.LETTERS, kb.layer)
         assertEquals(1, closes { press(b) })
