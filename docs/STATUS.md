@@ -1,15 +1,19 @@
 # Status
 
-Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
+Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 **Newest test version: 0.3.0-rc31**, version code 33, commit `973ae14` on `release-0.3.0`, kit alpha (`283e6b6`, 44 in the code). Newest full release: 0.2.2.
 
 ## List for the next version
 
-Build only on Paul's "start":
+Build only on Paul's "start". It becomes **0.3.0-rc32**, version code 34, with **kit beta** (`e69be9c`, 45 in the code), as `rounds/rc32.md` says on `main` of the kit's repo: read "For every app" and "Ember" there again before building, it can still change.
+
+- **From the kit:** the settings' cards get higher with large letters, so nothing on them is cut; Ember's own shorter lines stay. Test the first page with the largest letters in every shape: each card whole, and scrolled into view whole, also the last one. On 4:3 and square the small logo of the setup's first step goes where the step needs the room.
+- **Card 3 of the tour,** the key "Select" on the G2 with large letters: the badge "Y" all but touches the word (`tour_edit_g2_large_controller`). Where less than 2 is between them it goes, and the word stands in the middle.
+- **Quicker tests, only if they are still slow:** `testing/FreshFrames.kt` of the kit's repo beside `QuickClock.kt`, in every test class that opens screens.
 
 - **The edit tools with an empty clipboard history** (Paul, 1 January, with a screenshot of the G2): with "Clipboard history" on and nothing copied, the right quarter is blank and looks broken. Keep the space, so no key ever moves, and put a quiet line there, such as "What you copy shows here". It takes no focus and no touch, and goes with the first entry. Add pictures of the empty history in every wide shape, in "Small" and with large letters: there are none yet. On a narrow screen nothing is kept free, so nothing changes there.
-- Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). Ember has no menus to change.
+- Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
 
 ## Only Paul can try
 
@@ -79,7 +83,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Decided against
 
-- For Ember: updates, "What changed", backup, an "Animations" switch (it follows Android), a row "Learn the confirm button", a splash, a quick menu.
+- For Ember: updates, "What changed", backup, an "Animations" switch (it follows Android), a row "Learn the confirm button", a splash, a quick menu, a page after a crash (2 January, in the guide: a keyboard comes back by itself, and its details must never hold what was typed).
 - Android's backup: a restored one made Ember skip the setup after a new install.
 - Cards instead of rows for the Hearth step; small accent circles with a ring; the darker popup (look 2).
 - Sample words on the tour's third page where they have no room, as on the G2.
