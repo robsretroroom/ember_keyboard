@@ -1134,11 +1134,13 @@ class EmberTouchTest {
         // the second card: the real letters with every button that has room on its key
         if (step == SetupStep.TOUR_SHORTCUTS && all.none { "More buttons, less moving" in texts(it) }) {
             if (all.none { "Buttons on the keys" in texts(it) }) wrong("the title is missing")
-            // every button: as soon as one has no room, the list stands there
+            // every button but "Select", which the next card is about: as soon as another one has no room, the list stands there
             val there = badges().map { it.first }
-            if (there.toSet() != setOf("L1", "R1", "L2", "R2", "X", "Y", "Select", "Start")) wrong("only $there")
+            if (there.toSet() - "Select" != setOf("L1", "R1", "L2", "R2", "X", "Y", "Start")) wrong("only $there")
+            println("TOUR2 ${width}x${a.resources.displayMetrics.heightPixels} ${a.resources.configuration.fontScale} ${a.hintsShown}: the keyboard, Select ${"Select" in there}, ${all.flatMap { texts(it) }.filter { "instead" in it }}")
             return@everyTourCard
         }
+        if (step == SetupStep.TOUR_SHORTCUTS) println("TOUR2 ${width}x${a.resources.displayMetrics.heightPixels} ${a.resources.configuration.fontScale} ${a.hintsShown}: the list")
         val list = all.filter { n -> texts(n).any { it in names } }
         val labels = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("tour labels"), useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
         if (labels != null) {
@@ -2129,6 +2131,42 @@ class EmberTouchTest {
             val moved = one.indices.firstOrNull { i -> one[i] != two[i] && places.none { it.contains(androidx.compose.ui.geometry.Offset(i % w + 0.5f, i / w + 0.5f)) } }
             if (moved != null) wrong += "$size, $at: another picture at ${moved % w}, ${moved / w}"
         } }
+        assertTrue("${wrong.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
+    }
+
+    /**
+     * The keyboard never changes its height while somebody types, and a button never moves between its key and the bar: with Shift off, on and as
+     * caps lock, with "Select" on and off, and on every layer but the number pad, in every size and with all letter layouts.
+     */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @Test fun theKeyboardKeepsItsHeightAndItsButtonsTheirPlace() {
+        val kb = Kb().apply { enter = EnterInfo("Search", Ic.Search, null); emojiGroups = emoji() }
+        val wrong = mutableListOf<String>()
+        var looked = 0
+        fun high() = rule.onNode(androidx.compose.ui.test.hasTestTag("keyboard")).fetchSemanticsNode().boundsInRoot.height
+        everyKeyboard(kb) { size, _ -> for (layout in LetterLayout.entries) {
+            kb.layout = layout; kb.shift = ShiftState.OFF; kb.selecting = false
+            val heights = mutableMapOf<String, Float>()
+            fun states(name: String, all: List<Pair<String, () -> Unit>>) {
+                val said = all.map { (state, go) -> go(); kb.clampFocus(); rule.waitForIdle(); looked++; heights["$name $state"] = high(); state to badges().map { it.first to it.second }.toSet() }
+                for ((state, b) in said) if (b != said.first().second) wrong += "$size, $layout, $name: ${said.first().first} ${said.first().second.map { it.first }}, $state ${b.map { it.first }}"
+            }
+            kb.layer = Layer.LETTERS; kb.clips = null; kb.row = 2; kb.col = 2
+            states("letters", ShiftState.entries.map { it.name to { kb.shift = it } })
+            kb.shift = ShiftState.OFF
+            for (c in listOf(null, entries)) {
+                kb.layer = Layer.EDIT; kb.clips = c; kb.row = 2; kb.col = 2
+                states("edit tools ${c?.size}", listOf(false, true).map { "selecting $it" to { kb.selecting = it } })
+                kb.selecting = false
+            }
+            kb.clips = null
+            for (l in listOf(Layer.SYMBOLS, Layer.MORE, Layer.EMOJI)) { kb.layer = l; kb.row = 2; kb.col = 2; states(l.name, listOf("" to {})) }
+            // the entries of the clipboard have a row of their own on a narrow screen: those tools count for themselves
+            val typing = heights.filterKeys { "edit tools 3" !in it }
+            if (typing.values.distinct().size > 1) wrong += "$size, $layout: $typing"
+            if (heights.filterKeys { "edit tools 3" in it }.values.distinct().size > 1) wrong += "$size, $layout: $heights"
+        } }
+        println("HEIGHTS looked at $looked keyboards")
         assertTrue("${wrong.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
     }
 

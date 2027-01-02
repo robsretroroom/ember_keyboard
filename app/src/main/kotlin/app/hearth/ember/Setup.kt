@@ -883,7 +883,7 @@ private fun ButtonsTour(a: SettingsActivity, wide: Boolean, side: Dp) {
 /**
  * A tour card with the real keyboard, its buttons on their keys: the whole keyboard is lit, the card stands above it. On a short screen the keys
  * are at most [highest] high; where they get too low, the card takes the next of its [texts]. [instead]: what stands there when a button has no room
- * on its key even with the shortest text: this keyboard has no bar to name it in (Paul, 2 January).
+ * on its key even with the shortest text: this keyboard has no bar to name it in. Only "Select" may be missing, as the next card is about it (Paul, 2 January).
  */
 @Composable
 private fun KeysTour(
@@ -933,7 +933,7 @@ private fun KeysTour(
         val high = maxHeight
         fun keyRoom(card: Int) = ((high - with(density) { card.toDp() } - FireSpec.EDGE * 3) / small - 21.dp) / 5
         val most = if (roomy) keyHeight(kb.keySize) else highest
-        fun missing(h: Dp) = !rooms.plan(kb, kb.layer, false, minOf(across, 1000.dp) - 20.dp, h.coerceIn(24.dp, most)).all
+        fun missing(h: Dp) = h < 24.dp || (rooms.plan(kb, kb.layer, false, minOf(across, 1000.dp) - 20.dp, minOf(h, most)).without - Pad.SELECT).isNotEmpty()
         var less by remember(maxWidth, maxHeight, density.fontScale) { mutableIntStateOf(0) }
         if (instead != null && less > texts.lastIndex) {
             instead()

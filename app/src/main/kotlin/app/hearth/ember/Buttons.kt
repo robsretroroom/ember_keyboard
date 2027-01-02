@@ -72,8 +72,15 @@ fun Kb.rowHeight(layer: Layer, row: Int, h: Dp): Dp = when {
 /** A number pad as wide as the letters would have keys far too wide to read at a glance. */
 val NUMBERS_WIDTH = 560.dp
 
-/** The badges that stand on the keys, by row and column, and what the bar says instead for the buttons without one. [all]: every button that has a key has its badge there. */
-class Plan(val badges: Map<Pair<Int, Int>, EmberBadge>, val bar: List<Said>, val all: Boolean)
+/** The key as it looks in each of its states: Shift off, on and as caps lock, "Select" off and on. Every other key always looks the same. */
+private fun K.states(): List<K> = when (act) {
+    Act.Shift -> listOf(copy(icon = Ic.Shift, style = KStyle.Mod), copy(icon = Ic.ShiftOn, style = KStyle.On), copy(icon = Ic.CapsLock, style = KStyle.On))
+    Act.SelectToggle -> listOf(copy(style = KStyle.Mod), copy(style = KStyle.On))
+    else -> listOf(this)
+}
+
+/** The badges that stand on the keys, by row and column, and what the bar says instead for the buttons without one. [without]: the buttons whose key has no room for their badge. */
+class Plan(val badges: Map<Pair<Int, Int>, EmberBadge>, val bar: List<Said>, val without: Set<Pad>)
 
 /** At least this much is free between what is drawn of a key's own sign and its badge; with less the two would touch, and the bar says the button (Paul, 2 January). */
 private val CLEAR = 2.dp
@@ -121,22 +128,24 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
         val across = if (layer == Layer.NUMBERS) minOf(width, NUMBERS_WIDTH) else width
         val says = kb.says(layer, clip)
         val found = mutableMapOf<Pad, Pair<Pair<Int, Int>, EmberBadge>>()
-        var keys = 0
+        val keys = mutableSetOf<Pad>()
         for (said in says) {
             val r = if (said.act == null) -1 else rows.indexOfFirst { row -> row.any { it.act == said.act } }
             if (r < 0) continue
-            keys++
+            keys += said.pad
             val c = rows[r].indexOfFirst { it.act == said.act }
             val k = rows[r][c]
             val keyW = across * (k.w / rows[r].sumOf { it.w.toDouble() }.toFloat()) - 6.dp
-            badge(kb.look.printed(said.pad), k, keyW, kb.rowHeight(layer, r, h) - 6.dp, small = kb.narrow && layer == Layer.EDIT, usual = kb.narrow)?.let { found[said.pad] = (r to c) to it }
+            // one answer for every state of the key, so no button moves into the bar and back, and the keyboard keeps its height (Paul, 2 January)
+            val all = k.states().map { badge(kb.look.printed(said.pad), it, keyW, kb.rowHeight(layer, r, h) - 6.dp, small = kb.narrow && layer == Layer.EDIT, usual = kb.narrow) }
+            if (null !in all) all.first()?.let { found[said.pad] = (r to c) to it }
         }
         // left and right belong together: both on their keys, or both in the bar
         for ((a, b) in listOf(Pad.L2 to Pad.R2, Pad.L3 to Pad.R3)) if (a !in found || b !in found) { found -= a; found -= b }
         // one hint is enough for two buttons that do the same: in the edit tools B says it
         val bar = says.filter { it.pad !in found && !(layer == Layer.EDIT && it.pad == Pad.SELECT) }
         val badges = found.values.toMap()
-        return Plan(badges, bar, all = badges.size == keys)
+        return Plan(badges, bar, without = keys - found.keys)
     }
 
     private fun hintWidth(kb: Kb, said: Said): Dp =
