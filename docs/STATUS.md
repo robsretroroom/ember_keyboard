@@ -6,21 +6,7 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-**0.3.0-rc33 with kit gamma** (`a0cf8f7`, 46 in the code). Build only on Paul's "start". The round is `rounds/rc33.md` on the kit's `main` ("For every app" and "Ember"), the picture `mockups/30-ember-centred-keys.jpg`, B: read both again at the start.
-
-**Where it stands (2 January):** built on `firelight-kit` (`4154761`), not released, references not updated yet. Paul agreed to the points below. Stopped before the release, waiting for his answer on three things: (1) card 2 of the tour shows the list on the G2 with normal letters; proposal: the keyboard without the sentence (a third text, `null`, as on card 3); (2) 411 wide with large letters: caps lock moves L1 to the bar, and the keyboard gets a row higher; proposal: the taller caps lock sign always decides for L1; (3) key size Small on narrow screens: the bar has one more row; proposal: leave it. Then one full run before the release.
-
-- **Every letter and sign stands in the middle of its key,** with and without a badge, on every layer, key size and theme: `EmberBadge.down` goes. Comma and point in the middle by their ink, also without badges.
-- **One badge:** 12 high, letters of 9, 2 from the key's edge. It replaces the two sizes, and the signs on the lower edge of low keys (rc24).
-- **Where the badge would touch the sign** it goes, and the bar says that button. "Touch" here: less than 2 free between what is drawn of both.
-- **Test:** every sign at the same place with and without badges. From the kit nothing else; the keyboard stays solid.
-- **To settle with Paul before the start** (the proposal stands first):
-  1. The tour's lowest keys have the badge beside the word, both together in the middle (rc31), so the word isn't. Proposed: the word in the middle there too, and the badge only where it has room.
-  2. "Select" in the tour keeps its "Y" only from 5 (rc32). Proposed: the same rule as everywhere, so the 5 goes.
-  3. The tour's keyboard has no bar to name a button without a badge. Proposed: card 2 shows its list as soon as one badge has no room.
-  4. At 2 from the edge the focus ring (2 wide, inside the key) runs over the badge's outer corner on the focused key. Proposed: leave it at 2; the test that wants 1 free there allows it on that key only.
-
-- The full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
+Empty.
 
 ## Only Paul can try
 
@@ -53,9 +39,11 @@ Only what is new in a version comes here, in five short lines at most. It goes o
 - "Button layout" opened from the settings has no hint until the button was pressed: A and B are the answers there, so nothing has the focus, and Start cancels. Then it asks for the letter, unless Hearth sends it.
 - **Symbols:** "More" took its room from the space bar alone, so every other key of the first page kept its place. L1 turns the page, with the focus in its place, and pressed again it goes back to the very key; Shift stays as it was. The second page keeps the numbers on top; its third row is ten keys wide, so all the signs fit.
 - **The buttons on their keys** (Paul, 1 January, rc23; `Buttons.kt`): what a button does, where it is said and whether its badge fits is worked out there, from the room on the key. Each button is said once, on its key or in the bar. L2 and R2, and L3 and R3, go together. While accents are open there are none; on an entry of the clipboard X is in the bar.
-  - Low keys (under 45.5 with the 3 around them: the size "Small", and some of the tour's) have a smaller badge, or their signs stand on the lower edge (Paul, 1 January, rc24).
-  - The tour's lowest keys (under 37.5) have the badge beside the word, where it has room; else it goes and the word stands in the middle. The word never gets smaller (Paul, 1 January, rc31).
-  - On card 3 of the tour "Y" goes where less than 5 is between it and "Select" (`SELECT_CLEAR`). The 5 counts only there: everywhere else the badges stay as they are (Paul, 2 January).
+  - Every sign stands in the middle of its key, with or without a badge; comma and point by their ink. One badge: 12 high, letters of 9, 2 from the key's edge, also where the focus ring runs over its corner (Paul, 2 January, rc33; replaces the two sizes, the signs on the lower edge, the badge beside the word and the 5 at "Select").
+  - With less than 2 free between what is drawn of the sign and the badge, the badge goes and the bar says that button. One answer for every state of a key (Shift off, on, caps lock): no badge in one state, none in any (Paul, 2 January, rc33).
+  - **The keyboard never changes its height while typing:** every layer is exactly as high as the letters, at every key size, also when the first entry of the clipboard history comes. Only the number pad, which opens by itself, counts for itself (Paul, 2 January, rc33; `Kb.rowPixels`, `Rooms.rows`, test `theKeyboardKeepsItsHeightAndItsButtonsTheirPlace`).
+  - Card 2 of the tour keeps the keyboard when only "Select" has no badge, as card 3 is about it. The list comes when another button has none even with the shortest text (Paul, 2 January, rc33).
+  - Key size Small on narrow screens has one more row in the bar: Paul leaves it so (2 January).
   - In the edit tools Select stands on "ABC"; where it has no room, B's "Letters" is enough. R1 works there too, so the bar names it. L3 and R3 also work on the other layers and are only named in the edit tools, as before.
   - On a wide screen the hints always show (the guide), so the badges do too, also by touch.
   - A narrow bar has one row where that is enough for every layer, else two (three at 320 with large letters), so no key moves when the layer changes. The number pad counts for itself.
