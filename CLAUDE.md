@@ -31,10 +31,11 @@ missing or unclear, stop and tell Paul, so he can ask the guide chat. Its `CLAUD
 
 ## Tests
 
-- **On GitHub:** a push to `firelight-kit` runs them, in the job "pictures" of pull request #1 (about 10 minutes), and releases nothing. No run at all: the pull request conflicts with `main` (`gh api …/pulls/1`, `mergeable_state`); merge `main` into `firelight-kit`.
+- **The rules:** "Testing without waiting" in `FIRELIGHT.md` on the kit's `main`. After a run that failed, find everything that is wrong, put it right in one go, and push with `[only EmberTouchTest]` in the message (several classes with spaces between). The full run comes once, at the end. A green `[only …]` run is never enough for a release.
+- **On GitHub:** a push to `firelight-kit` runs them, in the job "pictures" of pull request #1 (about 8 minutes), and releases nothing. `FIRETESTS` lines say how many ran. No run at all: the pull request conflicts with `main` (`gh api …/pulls/1`, `mergeable_state`); merge `main` into `firelight-kit`.
 - **Here:** JDK 17 or newer, Gradle 8.10.2 (there is no wrapper), Android SDK 35 with `ANDROID_HOME`, all outside the repo: `gradle -Pfirelight=true testDebugUnitTest --tests "*.EmberTouchTest" --max-workers=1`. Pictures land in `app/build/screens`, pixel for pixel as GitHub's. If Maven answers 429, wait and try again, 15 minutes at most, then use GitHub.
 - **Android's SDK:** Paul accepts Google's licence for it. Every chat for this app may download the SDK into its own workspace, outside the repo, without asking again. If Google's servers can't be reached, don't look for a way around it: GitHub builds.
-- **Pictures:** `python3 -I tools/firelight-pictures.py decode <log of the job "pictures"> <folder> ember`; `FIRECHANGE` lines name every change. After looking at them: `… update <folder> docs/firelight-pictures`.
+- **Pictures:** `python3 -I tools/firelight-pictures.py decode <log of the job "pictures"> <folder> ember`; `FIRECHANGE` lines name every change. Only the changed and the new ones are in the log. The tool is the kit's: change nothing in it. After looking at them: `… update <folder> docs/firelight-pictures`.
 - `gh api` with REST works; GraphQL (`gh pr`, `gh release download`) doesn't: download assets by their id. Never "Run workflow" on `firelight-kit`: it replaces "Latest debug build".
 
 ## A test version, step by step
