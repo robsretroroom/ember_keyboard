@@ -368,10 +368,13 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             if ((event.flags and KeyEvent.FLAG_FALLBACK) != 0) heldBefore.oldRepeat()
             return true
         }
+        if (event.repeatCount == 0) echoes -= keyCode
+        // a press that Android made from a movement Ember has seen: it has moved for it already, or the push was the app's
+        if (isDirection(mapPad(keyCode)) && event.repeatCount == 0 && (event.flags and KeyEvent.FLAG_FALLBACK) != 0 && event.eventTime <= movedAt) { echoes += keyCode; return true }
         taken[keyCode] = event.downTime
         // every press of B starts anew: what an earlier one did no longer counts
         if (p == Pad.BACK && event.repeatCount == 0) backIsDone = false
-        val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
+        val direction = isDirection(p)
         if (direction) {
             // Ember repeats the move itself, so holding can speed it up; Android's own repeats are left out
             if (event.repeatCount == 0) {
@@ -409,10 +412,13 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         return true
     }
 
+    private fun isDirection(p: Pad?) = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
+
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (echoes.remove(keyCode)) return true
         val down = taken[keyCode]
         val p = mapPad(keyCode)
-        val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
+        val direction = isDirection(p)
         // Android makes D-pad presses from a stick that the app was given (FALLBACK); their release has a downTime of its own
         if (down != null && (down == event.downTime || direction && (event.flags and KeyEvent.FLAG_FALLBACK) != 0)) {
             taken.remove(keyCode)
@@ -600,10 +606,31 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             (event.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
         if (!joystick || event.action != MotionEvent.ACTION_MOVE) return super.onGenericMotionEvent(event)
 
-        val hx = event.getAxisValue(MotionEvent.AXIS_HAT_X)
-        val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        val sx = if (prefs.stickMoves) event.getAxisValue(MotionEvent.AXIS_X) else 0f
-        val sy = if (prefs.stickMoves) event.getAxisValue(MotionEvent.AXIS_Y) else 0f
+        // Android bundles quick movements into one event: each moment in it counts, in its order. Looking only at the last one, a push that was let go
+        // within the event would seem never to have been there
+        var mine = false
+        for (i in 0 until event.historySize) if (moment(event.getHistoricalEventTime(i)) { event.getHistoricalAxisValue(it, i) } == Moment.Pushed) mine = true
+        val last = moment(event.eventTime) { event.getAxisValue(it) }
+        movedAt = event.eventTime
+        // The app gets the news that everything is at rest, but not with a push of Ember's inside: Android reads that too, makes a D-pad press of it,
+        // and the focus would move a second time
+        return mine || last != Moment.Rest
+    }
+
+    /** When the last movement came that Ember has seen. */
+    private var movedAt = Long.MIN_VALUE
+    /** D-pad presses that Android made from a push Ember had already seen; their release goes nowhere either. */
+    private val echoes = HashSet<Int>()
+
+    /** What a moment of the sticks was: everything at rest, a little tilt, a push of Ember's (from here on Android makes a D-pad press of it), or a push from before Ember opened ([HeldBefore]). */
+    private enum class Moment { Rest, Tilted, Pushed, Old }
+
+    /** One moment of the sticks, hats and triggers, at [time], with [axis] telling where each one is. */
+    private fun moment(time: Long, axis: (Int) -> Float): Moment {
+        val hx = axis(MotionEvent.AXIS_HAT_X)
+        val hy = axis(MotionEvent.AXIS_HAT_Y)
+        val sx = if (prefs.stickMoves) axis(MotionEvent.AXIS_X) else 0f
+        val sy = if (prefs.stickMoves) axis(MotionEvent.AXIS_Y) else 0f
         val hat = abs(hx) > 0.5f || abs(hy) > 0.5f
         val dir: Pad? = when {
             abs(hx) > 0.5f || abs(hy) > 0.5f -> if (abs(hx) > abs(hy)) (if (hx < 0) Pad.LEFT else Pad.RIGHT) else (if (hy < 0) Pad.UP else Pad.DOWN)
@@ -611,14 +638,14 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             stickHeld && held != null && (abs(sx) > 0.35f || abs(sy) > 0.35f) -> held
             else -> null
         }
-        val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
-        val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
+        val lt = maxOf(axis(MotionEvent.AXIS_LTRIGGER), axis(MotionEvent.AXIS_BRAKE))
+        val rt = maxOf(axis(MotionEvent.AXIS_RTRIGGER), axis(MotionEvent.AXIS_GAS))
         val resting = HeldBefore.atRest(
-            hx, hy, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
-            event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ), lt, rt,
+            hx, hy, axis(MotionEvent.AXIS_X), axis(MotionEvent.AXIS_Y),
+            axis(MotionEvent.AXIS_Z), axis(MotionEvent.AXIS_RZ), lt, rt,
         )
         val released = !hat && abs(sx) <= 0.35f && abs(sy) <= 0.35f && lt < 0.3f && rt < 0.3f
-        if (heldBefore.ignores(dir != null || lt > 0.6f || rt > 0.6f, released, SystemClock.uptimeMillis())) return true
+        if (heldBefore.ignores(dir != null || lt > 0.6f || rt > 0.6f, released, time)) return Moment.Old
 
         val t = if (hat) 1f else maxOf(abs(sx), abs(sy)).coerceAtMost(1f)
         if (dir != null) { if (dir == held) tilt = t else startHold(dir, t); stickHeld = true; madeUp = false }
@@ -628,7 +655,11 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             if (lt > 0.6f && !ltDown) { ltDown = true; perform(Act.CursorLeft) } else if (lt < 0.3f) ltDown = false
             if (rt > 0.6f && !rtDown) { rtDown = true; perform(Act.CursorRight) } else if (rt < 0.3f) rtDown = false
         }
-        return !resting
+        return when {
+            resting -> Moment.Rest
+            maxOf(abs(hx), abs(hy), abs(axis(MotionEvent.AXIS_X)), abs(axis(MotionEvent.AXIS_Y))) >= 0.5f -> Moment.Pushed
+            else -> Moment.Tilted
+        }
     }
 
     // ---------------------------------------------------------------- typing

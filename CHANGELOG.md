@@ -6,12 +6,14 @@ Firelight: Hearth, Cauldron, Ember and Wildfire get a new, warmer look.
 
 This is a test version. It installs over Ember 0.2.2 or an earlier 0.3.0 test version and keeps your settings.
 
+- One push of the left stick moves one key: in "Try it" it could jump two
 - B in the edit tools goes back to the letters and no longer closes the keyboard as well
 - A button pressed in another app and let go in Ember does nothing in Ember's settings
-- With an empty clipboard history, the edit tools say "What you copy shows here" in place of a blank corner
 
 More changes:
 
+- This is the second build of 0.3.0-rc32 (version code 35). It replaces the first one, which did not have the correction for the stick.
+- With an empty clipboard history, the edit tools say "What you copy shows here" in place of a blank corner.
 - Behind "About Ember" and the "Controller" list the whole screen is dimmed, the bar at the bottom too.
 - The cards on the first page of the settings get higher with large letters, so nothing on them is cut, and the last one stands clear of the bar.
 - On small 4:3 and square screens the logo on the first step of the setup makes room for the words.

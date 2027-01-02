@@ -2,15 +2,13 @@
 
 Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc31**, version code 33, commit `973ae14` on `release-0.3.0`, kit alpha (`283e6b6`, 44 in the code). Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc32**, version code 34, commit `9081872` on `release-0.3.0`, kit beta (`d27003c`, 45 in the code). Newest full release: 0.2.2.
 
 ## List for the next version
 
-**0.3.0-rc32 with kit beta (`d27003c`, 45 in the code) is built and tested on `firelight-kit` (`20a8718`), not released.** It waits for one answer of Paul's (the round asks for this stop):
+Build only on Paul's "start". Nothing else is on it yet.
 
-- **Badges nearer than 5 to their word.** "Y" is gone from "Select" in the tour. The same rule everywhere would also take "Start" from the Enter key and "R1" from "?123" and "ABC", "L1" from "More" and others: with large letters, at the key size "Small", and on card 2 of the tour. Proposed: the 5 only for "Select" in the tour (`SELECT_CLEAR` in `Buttons.kt`), as it is built.
-- After his answer: version 0.3.0-rc32, code 34, as `CLAUDE.md` says.
-- Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
+- The full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
 
 ## Only Paul can try
 
@@ -59,6 +57,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - **The buttons on their keys** (Paul, 1 January, rc23; `Buttons.kt`): what a button does, where it is said and whether its badge fits is worked out there, from the room on the key. Each button is said once, on its key or in the bar. L2 and R2, and L3 and R3, go together. While accents are open there are none; on an entry of the clipboard X is in the bar.
   - Low keys (under 45.5 with the 3 around them: the size "Small", and some of the tour's) have a smaller badge, or their signs stand on the lower edge (Paul, 1 January, rc24).
   - The tour's lowest keys (under 37.5) have the badge beside the word, where it has room; else it goes and the word stands in the middle. The word never gets smaller (Paul, 1 January, rc31).
+  - On card 3 of the tour "Y" goes where less than 5 is between it and "Select" (`SELECT_CLEAR`). The 5 counts only there: everywhere else the badges stay as they are (Paul, 2 January).
   - In the edit tools Select stands on "ABC"; where it has no room, B's "Letters" is enough. R1 works there too, so the bar names it. L3 and R3 also work on the other layers and are only named in the edit tools, as before.
   - On a wide screen the hints always show (the guide), so the badges do too, also by touch.
   - A narrow bar has one row where that is enough for every layer, else two (three at 320 with large letters), so no key moves when the layer changes. The number pad counts for itself.
@@ -103,6 +102,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - Android's touch mode in a test: `setInTouchMode` alone doesn't reach an open window; tell its `ViewTreeObserver` too (`afterAFingerTheFocusComesBackWithTheFirstButton`). `lastPage` lives for the whole run: set it to 0 first.
 - In a `FireHint` name `onClick` when it isn't the lambda at the end: the fourth place is `onFirst` since kit 42.
 - `delay()` in a test runs in real time: what ends by itself after a while uses the view's `postDelayed`. After a change of state a picture needs `rule.waitForIdle()`.
+- **Android bundles quick movements into one event** and reads every moment in it. So does Ember (`moment`), or one push counts twice: as movement, and as a D-pad press that Android makes of the same push (`echoes`). `Android` in `EmberImeHeldTest` does what Android does: with the old code 40 pushes were 48 moves.
 - **The stick** reaches Ember as movement, or, when the app got it first, as D-pad presses that Android makes (`FLAG_FALLBACK`). Their release has a `downTime` of its own: never compare it with the press. The stick keeps its direction until the other axis is 1.3 times as strong.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
 - GitHub's computer has a real `su` that waits for a password: a test of "Use root instead" sets `SettingsActivity.su`. The guide's rounds are in `rounds/` of the kit's repo.
