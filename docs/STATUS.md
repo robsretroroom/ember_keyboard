@@ -6,10 +6,12 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Build only on Paul's "start". It becomes **0.3.0-rc32**, version code 34, with **kit beta** (`e69be9c`, 45 in the code), as `rounds/rc32.md` says on `main` of the kit's repo: read "For every app" and "Ember" there again before building, it can still change.
+Build only on Paul's "start". It becomes **0.3.0-rc32**, version code 34, with **kit beta** (`19a7400`, 45 in the code), as `rounds/rc32.md` says on `main` of the kit's repo: read "For every app" and "Ember" there again before building, it can still change. Ember doesn't get "See-through menus".
 
+- **The dimmed layer covers the bar too** (Paul, 2 January), behind "About Ember" and the "Controller" list (`AboutEmber`, `ChoiceList`). The bar is drawn inside the settings' page, under the layer: draw the window's hints again above it, and leave the page's out. Without hints (the setup, narrow screens) the layer covers everything already.
+- **B counts only when its press began in Ember** (Paul, 2 January). The settings, the setup and their windows act when B is let go, without asking where it went down (`dispatchKeyEvent`, `pickKey`, `aboutKey`, `licencesKey`); the keyboard asks already (`taken`). Nothing asks whether Android cancelled the press. Forget the press when Ember goes to the back. Tests: down here and up elsewhere, up here without a down.
 - **From the kit:** the settings' cards get higher with large letters, so nothing on them is cut; Ember's own shorter lines stay. Test the first page with the largest letters in every shape: each card whole, and scrolled into view whole, also the last one. On 4:3 and square the small logo of the setup's first step goes where the step needs the room.
-- **Card 3 of the tour,** the key "Select" on the G2 with large letters: the badge "Y" all but touches the word (`tour_edit_g2_large_controller`). Where less than 2 is between them it goes, and the word stands in the middle.
+- **Card 3 of the tour,** the key "Select" on the G2 with large letters: the badge "Y" all but touches the word (`tour_edit_g2_large_controller`). Where less than 2 is between them it goes, and the word stands in the middle. To settle with Paul: 4 are between them in that picture, and `Rooms.badge` never allows less than 2, so this rule changes nothing.
 - **Quicker tests, only if they are still slow:** `testing/FreshFrames.kt` of the kit's repo beside `QuickClock.kt`, in every test class that opens screens.
 
 - **The edit tools with an empty clipboard history** (Paul, 1 January, with a screenshot of the G2): with "Clipboard history" on and nothing copied, the right quarter is blank and looks broken. Keep the space, so no key ever moves, and put a quiet line there, such as "What you copy shows here". It takes no focus and no touch, and goes with the first entry. Add pictures of the empty history in every wide shape, in "Small" and with large letters: there are none yet. On a narrow screen nothing is kept free, so nothing changes there.
@@ -38,6 +40,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Open faults and known limits
 
+- **B in the edit tools seems to close the keyboard too** (found in the code on 2 January, not tried): pressed, it goes back to the letters; let go, `onKeyUp` finds the letters and closes the keyboard. No test covers it. Proposed for rc32, waits for Paul.
 - **"Clear all" in the G2's recent apps took Ember's place as the default keyboard away** (Paul, 1 January), when Ember's settings were among them: a forced stop, after which Android chooses another keyboard for good. Since rc31 the settings stay out of the recent apps. Android can still show the app that was open last: Paul has to try that.
 - In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
 - A PIN field that the app doesn't mark as one shows the key popups. Paul: fine.
