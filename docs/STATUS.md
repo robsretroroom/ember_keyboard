@@ -6,10 +6,8 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Build only on Paul's "start":
+Build only on Paul's "start". Nothing else is on it yet.
 
-- **Major: in "Try it" the focus jumps two keys for one push** (Paul, 2 January, rc32 on the G2; not seen in another app). Likely cause, found in the code and in Android 13's source, not reproduced: Ember takes the push as movement and moves once. Android bundles quick movements into one event, and `onGenericMotionEvent` looks only at the newest: at rest, so it gives the event to the app. Android (`SyntheticJoystickHandler.update`) also reads the older ones inside, makes a D-pad press of them, and Ember moves again when the stick is let go. In "Try it" the keyboard and the page share one thread, so more is bundled than in another app.
-  - To do: an event at rest that still holds a push Ember took stays with Ember; a press that Android made (`FLAG_FALLBACK`) of a push Ember already took is ignored. What was held before Ember opened stays the app's. Tests with bundled events (`MotionEvent.addBatch`), both for the stick and the D-pad as a hat.
 - The full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
 
 ## Only Paul can try
@@ -104,6 +102,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - Android's touch mode in a test: `setInTouchMode` alone doesn't reach an open window; tell its `ViewTreeObserver` too (`afterAFingerTheFocusComesBackWithTheFirstButton`). `lastPage` lives for the whole run: set it to 0 first.
 - In a `FireHint` name `onClick` when it isn't the lambda at the end: the fourth place is `onFirst` since kit 42.
 - `delay()` in a test runs in real time: what ends by itself after a while uses the view's `postDelayed`. After a change of state a picture needs `rule.waitForIdle()`.
+- **Android bundles quick movements into one event** and reads every moment in it. So does Ember (`moment`), or one push counts twice: as movement, and as a D-pad press that Android makes of the same push (`echoes`). `Android` in `EmberImeHeldTest` does what Android does: with the old code 40 pushes were 48 moves.
 - **The stick** reaches Ember as movement, or, when the app got it first, as D-pad presses that Android makes (`FLAG_FALLBACK`). Their release has a `downTime` of its own: never compare it with the press. The stick keeps its direction until the other axis is 1.3 times as strong.
 - The kit lifts the focused key: what is drawn on a key needs `zIndex`. In `Prefs`, `init` runs before the saved properties exist.
 - GitHub's computer has a real `su` that waits for a password: a test of "Use root instead" sets `SettingsActivity.su`. The guide's rounds are in `rounds/` of the kit's repo.

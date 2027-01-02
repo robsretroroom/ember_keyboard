@@ -505,13 +505,15 @@ class EmberImeHeldTest {
 
     /** What was held before Ember opened belongs to the app: it hears the release, and Ember doesn't move. */
     @Test fun aBundledReleaseOfAnOldPushReachesTheApp() {
+        for (tilt in listOf(0.55f, 0.4f, 0.3f, 0.1f)) {
         ime.onWindowShown()
         val android = Android()
-        assertEquals(0, steps {
+        assertEquals("$tilt", 0, steps {
             android.event(listOf(At(x = 1f))); during(); pass(400); android.event(listOf(At(x = 1f))); during(); pass(50)
-            assertFalse("the app hears it", android.event(listOf(At(x = 1f), At(x = 0.4f), zero))); during(); pass(2000)
+            assertFalse("the app hears it", android.event(listOf(At(x = 1f), At(x = tilt), zero))); during(); pass(2000)
         })
         assertEquals("the next push is Ember's", 1, steps { android.event(listOf(At(x = 1f))); during(); pass(50); android.event(listOf(zero)); pass(1000) })
+        }
     }
 
     @Test fun withTheStickOffABundledPushMovesNothing() {
