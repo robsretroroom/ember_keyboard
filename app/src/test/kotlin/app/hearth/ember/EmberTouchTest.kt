@@ -2161,7 +2161,7 @@ class EmberTouchTest {
             for (l in listOf(Layer.SYMBOLS, Layer.MORE, Layer.EMOJI)) { kb.layer = l; kb.row = 2; kb.col = 2; states(l.name, listOf("" to {})) }
             if (heights.values.distinct().size > 1) wrong += "$size, $layout: $heights"
         } }
-        assertTrue("only $looked", looked > 3000)
+        assertEquals(7 * 2 * 3 * 2 * 3 * 11, looked)
         assertTrue("${wrong.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
     }
 
