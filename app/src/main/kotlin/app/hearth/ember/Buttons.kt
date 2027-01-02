@@ -62,11 +62,27 @@ fun Kb.says(layer: Layer = this.layer, clip: Boolean = focused()?.act is Act.Cli
 /** The letters printed on a button, as the badges and the bar show them. */
 fun Look.printed(pad: Pad): String = when (pad) { Pad.START -> "Start"; Pad.SELECT -> "Select"; else -> letter(pad) }
 
-/** A key's height on [layer], with the 3 around it: the edit tools and the number pad have four rows, which share the height of the five letter rows. */
+/** A key's height on [layer], with the 3 around it: the edit tools and the number pad have four rows, which share the height of the five letter rows, and so do the emoji's under their tabs. */
 fun Kb.rowHeight(layer: Layer, row: Int, h: Dp): Dp = when {
     layer == Layer.EDIT && clipRows == 0 && row < 3 -> (h * 4) / 3
     layer == Layer.NUMBERS -> (h * 5) / 4
+    layer == Layer.EMOJI -> (h * 5 - EMOJI_TABS) / 4
     else -> h
+}
+
+/** The emoji's groups over their keys, with the 6 under them. */
+val EMOJI_TABS = 52.dp
+
+/** [Kb.rowHeight] in whole pixels, so that the rows of every layer are together exactly as high as the five letter rows. [shown]: which of the rows in view it is. */
+fun Kb.rowPixels(layer: Layer, row: Int, shown: Int, h: Dp, dense: Density): Int = with(dense) {
+    val key = h.roundToPx()
+    fun part(whole: Int, of: Int) = whole * (shown + 1) / of - whole * shown / of
+    when {
+        layer == Layer.EDIT && clipRows == 0 && row < 3 -> part(key * 4, 3)
+        layer == Layer.NUMBERS -> part(key * 5, 4)
+        layer == Layer.EMOJI -> part(key * 5 - EMOJI_TABS.roundToPx(), 4)
+        else -> key
+    }
 }
 
 /** A number pad as wide as the letters would have keys far too wide to read at a glance. */

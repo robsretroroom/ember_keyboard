@@ -122,14 +122,16 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                 val pad = kb.layer == Layer.NUMBERS
                 val accents = kb.accents
                 val emoji = kb.layer == Layer.EMOJI
+                val dense = androidx.compose.ui.platform.LocalDensity.current
                 if (emoji) EmojiTabs(kb, keys = !kb.touch)
                 rows.forEachIndexed { r, keys ->
                     // the emoji show three rows of the group and the bottom row; the rest scroll with the focus
                     val shown = !emoji || r == rows.lastIndex || r in kb.emojiTop until kb.emojiTop + EMOJI_VISIBLE
                     // a group shorter than three rows keeps the keyboard's height
-                    if (emoji && r == rows.lastIndex) repeat(maxOf(0, kb.emojiTop + EMOJI_VISIBLE - (rows.size - 1))) { Spacer(Modifier.height(h)) }
-                    // the edit tools and the number pad have four rows; they share the height of the five letter rows so the keyboard never jumps
-                    val rowH = kb.rowHeight(kb.layer, r, h)
+                    if (emoji && r == rows.lastIndex) for (gone in maxOf(0, rows.size - 1 - kb.emojiTop) until EMOJI_VISIBLE) Spacer(Modifier.height(with(dense) { kb.rowPixels(kb.layer, r, gone, h, dense).toDp() }))
+                    // the edit tools and the number pad have four rows; they share the height of the five letter rows, as the emoji do with their tabs, so the keyboard never jumps
+                    val at = if (!emoji) r else if (r == rows.lastIndex) EMOJI_VISIBLE else r - kb.emojiTop
+                    val rowH = with(dense) { kb.rowPixels(kb.layer, r, at, h, dense).toDp() }
                     // the accents of the held letter take the place of the number row. Written as if/else: a jump out of
                     // this loop (return@forEachIndexed) makes Compose crash when the row appears or goes away.
                     if (r == 0 && accents != null) key("accents") {
@@ -142,7 +144,7 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                     Row(
                         (if (pad) Modifier.widthIn(max = NUMBERS_WIDTH) else Modifier).fillMaxWidth().align(Alignment.CenterHorizontally)
                             // a finger scrolls the emoji up and down
-                            .then(if (emoji && r < rows.lastIndex) Modifier.emojiDrag(kb, h) else Modifier),
+                            .then(if (emoji && r < rows.lastIndex) Modifier.emojiDrag(kb, kb.rowHeight(Layer.EMOJI, 0, h)) else Modifier),
                     ) {
                         keys.forEachIndexed { c, k ->
                             if (k.act == null && k.label.isNotEmpty()) QuietLine(k.label, rowH, Modifier.weight(k.w))
@@ -413,7 +415,7 @@ private fun EmojiTabs(kb: Kb, keys: Boolean) {
             if (animate) scroll.animateScrollTo(to) else scroll.scrollTo(to)
         }
     }
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().height(EMOJI_TABS).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (keys) FireHintKey("L2", fp, dim = true, onTap = { kb.emojiTab(kb.emojiGroup - 1) }, size = FireSpec.HINT_KEY_COMPACT)
         Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).emberSideFade(scroll).horizontalScroll(scroll)) {
             // solid, as everything in the keyboard: the kit draws its tabs on the palette's glass

@@ -1137,10 +1137,8 @@ class EmberTouchTest {
             // every button but "Select", which the next card is about: as soon as another one has no room, the list stands there
             val there = badges().map { it.first }
             if (there.toSet() - "Select" != setOf("L1", "R1", "L2", "R2", "X", "Y", "Start")) wrong("only $there")
-            println("TOUR2 ${width}x${a.resources.displayMetrics.heightPixels} ${a.resources.configuration.fontScale} ${a.hintsShown}: the keyboard, Select ${"Select" in there}, ${all.flatMap { texts(it) }.filter { "instead" in it }}")
             return@everyTourCard
         }
-        if (step == SetupStep.TOUR_SHORTCUTS) println("TOUR2 ${width}x${a.resources.displayMetrics.heightPixels} ${a.resources.configuration.fontScale} ${a.hintsShown}: the list")
         val list = all.filter { n -> texts(n).any { it in names } }
         val labels = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("tour labels"), useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
         if (labels != null) {
@@ -2161,12 +2159,9 @@ class EmberTouchTest {
             }
             kb.clips = null
             for (l in listOf(Layer.SYMBOLS, Layer.MORE, Layer.EMOJI)) { kb.layer = l; kb.row = 2; kb.col = 2; states(l.name, listOf("" to {})) }
-            // the entries of the clipboard have a row of their own on a narrow screen: those tools count for themselves
-            val typing = heights.filterKeys { "edit tools 3" !in it }
-            if (typing.values.distinct().size > 1) wrong += "$size, $layout: $typing"
-            if (heights.filterKeys { "edit tools 3" in it }.values.distinct().size > 1) wrong += "$size, $layout: $heights"
+            if (heights.values.distinct().size > 1) wrong += "$size, $layout: $heights"
         } }
-        println("HEIGHTS looked at $looked keyboards")
+        assertTrue("only $looked", looked > 3000)
         assertTrue("${wrong.size}\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
     }
 
