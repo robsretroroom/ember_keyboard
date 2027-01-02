@@ -4,6 +4,8 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 **Newest test version: 0.3.0-rc32**, version code 34, commit `9081872` on `release-0.3.0`, kit beta (`d27003c`, 45 in the code). Newest full release: 0.2.2.
 
+**The second build of 0.3.0-rc32** (version code 35, commit `b481ebd` on `release-0.3.0`, one push of the stick is one move) is to replace the first one (Paul, 2 January). It is built and tested, but not released: a chat may not delete a release. Paul deletes the release and the tag `v0.3.0-rc32` on GitHub, then the same build is run again and publishes it. Or it gets a new number, on his word.
+
 ## List for the next version
 
 Build only on Paul's "start". Nothing else is on it yet.
