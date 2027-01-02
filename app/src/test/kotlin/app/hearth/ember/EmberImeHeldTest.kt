@@ -231,14 +231,19 @@ class EmberImeHeldTest {
         assertEquals("L1 from there", 4, kb.row)
     }
 
-    /** Every button that says what a key does, does what that key does: the same words sent to the app, and the same layer, Shift and selection after it. */
-    @Test fun everyButtonDoesWhatItsKeyDoes() {
-        val sent = mutableListOf<String>()
+    /** A text field for Ember to type into; what it is told goes into [sent]. Without one the keys do nothing. */
+    private fun connect(sent: MutableList<String>) {
         val connection = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(android.view.inputmethod.InputConnection::class.java)) { _, method, args ->
             if (!method.name.startsWith("get")) sent += method.name + args.orEmpty().map { a -> if (a is KeyEvent) "${a.action} ${a.keyCode} ${a.metaState}" else "$a" }
             when (method.returnType) { Boolean::class.javaPrimitiveType -> true; Int::class.javaPrimitiveType -> 0; else -> null }
         }
         InputMethodService::class.java.getDeclaredField("mInputConnection").apply { isAccessible = true }.set(ime, connection)
+    }
+
+    /** Every button that says what a key does, does what that key does: the same words sent to the app, and the same layer, Shift and selection after it. */
+    @Test fun everyButtonDoesWhatItsKeyDoes() {
+        val sent = mutableListOf<String>()
+        connect(sent)
         var compared = 0
         for (layer in Layer.entries) for (shift in listOf(ShiftState.OFF, ShiftState.LOCK)) for (said in Kb().says(layer, false)) {
             val act = said.act ?: continue
@@ -384,6 +389,7 @@ class EmberImeHeldTest {
     private fun closes(what: () -> Unit): Int { var n = 0; ime.hidden = { n++ }; try { what() } finally { ime.hidden = null }; return n }
 
     @Test fun bInTheEditToolsOnlyGoesBackToTheLetters() {
+        connect(mutableListOf())
         for (held in listOf(0, 5)) {
             kb.layer = Layer.EDIT; kb.row = 1; kb.col = 4
             assertEquals("the keyboard stays", 0, closes { press(b, held) })
