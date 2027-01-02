@@ -36,6 +36,7 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Open faults and known limits
 
+- **Testing** goes by the kit's "Testing without waiting" since 2 January (`CLAUDE.md`, Tests). Only on `firelight-kit` so far: the release branch gets it with the next merge.
 - **"Clear all" in the G2's recent apps took Ember's place as the default keyboard away** (Paul, 1 January), when Ember's settings were among them: a forced stop, after which Android chooses another keyboard for good. Since rc31 the settings stay out of the recent apps. Android can still show the app that was open last: Paul has to try that.
 - In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
 - A PIN field that the app doesn't mark as one shows the key popups. Paul: fine.
