@@ -422,4 +422,101 @@ class EmberImeHeldTest {
             assertEquals("$layer, a real press", 1, closes { press(b) })
         }
     }
+
+    // ---- 0.3.0-rc32, the second build: one push of the stick is one move, however Android bundles its movements
+
+    /** One moment of the stick or of the D-pad as a hat. */
+    private data class At(val x: Float = 0f, val y: Float = 0f, val hatX: Float = 0f, val hatY: Float = 0f)
+    private val zero = At()
+
+    /** What Android does with a movement, from its own source (ViewRootImpl, SyntheticJoystickHandler): the keyboard first; what it leaves alone becomes D-pad presses, read from every moment inside. */
+    private inner class Android {
+        private val states = mutableMapOf<Int, Int>()
+        private fun send(action: Int, axis: Int, state: Int, time: Long) {
+            val x = axis == MotionEvent.AXIS_X || axis == MotionEvent.AXIS_HAT_X
+            val code = if (x) (if (state < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) else if (state < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+            val e = KeyEvent(time, time, action, code, 0, 0, 1, 0, KeyEvent.FLAG_FALLBACK, InputDevice.SOURCE_JOYSTICK)
+            if (action == KeyEvent.ACTION_DOWN) ime.onKeyDown(code, e) else ime.onKeyUp(code, e)
+        }
+        /** The moments of one event, 8 milliseconds apart, the last one now. True: Ember kept it. */
+        fun event(moments: List<At>): Boolean {
+            val end = now()
+            val times = moments.indices.map { end - (moments.lastIndex - it) * 8L }
+            fun coords(a: At) = arrayOf(MotionEvent.PointerCoords().apply { setAxisValue(MotionEvent.AXIS_X, a.x); setAxisValue(MotionEvent.AXIS_Y, a.y); setAxisValue(MotionEvent.AXIS_HAT_X, a.hatX); setAxisValue(MotionEvent.AXIS_HAT_Y, a.hatY) })
+            val e = MotionEvent.obtain(times[0], times[0], MotionEvent.ACTION_MOVE, 1, arrayOf(MotionEvent.PointerProperties().apply { id = 0 }), coords(moments[0]), 0, 0, 1f, 1f, 1, 0, InputDevice.SOURCE_JOYSTICK, 0)
+            for (i in 1..moments.lastIndex) e.addBatch(times[i], coords(moments[i]), 0)
+            assertEquals("bundled", moments.size - 1, e.historySize)
+            val kept = ime.onGenericMotionEvent(e)
+            if (kept) { for ((axis, state) in states) if (state != 0) send(KeyEvent.ACTION_UP, axis, state, end); states.clear() }
+            else for ((i, m) in moments.withIndex()) for ((axis, v) in listOf(MotionEvent.AXIS_X to m.x, MotionEvent.AXIS_Y to m.y, MotionEvent.AXIS_HAT_X to m.hatX, MotionEvent.AXIS_HAT_Y to m.hatY)) {
+                val old = states[axis] ?: 0
+                val new = if (v >= 0.5f) 1 else if (v <= -0.5f) -1 else 0
+                if (old == new) continue
+                if (old != 0) send(KeyEvent.ACTION_UP, axis, old, times[i])
+                if (new != 0) send(KeyEvent.ACTION_DOWN, axis, new, times[i])
+                states[axis] = new
+            }
+            return kept
+        }
+    }
+    /** How often the focus moves during [what]. */
+    private fun steps(what: () -> Unit): Int { val seen = mutableListOf(place()); val end = { if (place() != seen.last()) seen += place() }; during = end; try { what(); end() } finally { during = {} }; return seen.size - 1 }
+    private var during = {}
+
+    @Test fun aBundledReleaseMovesNothing() {
+        pass(1000)
+        for (push in listOf(At(x = 1f), At(x = -1f), At(y = 1f), At(hatX = 1f), At(hatY = 1f))) {
+            val android = Android()
+            kb.focusLetter("g")
+            fun part(f: Float) = At(push.x * f, push.y * f, push.hatX, push.hatY)
+            assertEquals("$push: the push moves once", 1, steps { android.event(listOf(zero)); pass(16); during(); android.event(listOf(push)); during() })
+            pass(60); android.event(listOf(push)); pass(40)
+            assertEquals("$push: let go, all in one event", 0, steps { android.event(listOf(push, part(0.8f), part(0.4f), zero)); during(); pass(2000) })
+        }
+    }
+
+    /** Pushed and let go within one event: that is one move too. */
+    @Test fun aBundledFlickMovesOnce() {
+        pass(1000)
+        for (push in listOf(At(x = 1f), At(x = -1f), At(y = 1f), At(hatX = 1f), At(hatY = 1f))) {
+            kb.focusLetter("g")
+            assertEquals("$push", 1, steps { Android().event(listOf(zero, push, push, zero)); during(); pass(2000) })
+        }
+    }
+
+    /** Forty pushes there and back, bundled at random: forty moves. */
+    @Test fun everyPushIsOneMoveHoweverItIsBundled() {
+        pass(1000)
+        val chance = java.util.Random(7)
+        for (most in 1..8) {
+            val android = Android()
+            kb.focusLetter("g")
+            val n = steps {
+                repeat(40) { i ->
+                    val s = if (i % 2 == 0) 1f else -1f
+                    val way = listOf(0f, 0.3f, 0.7f, 1f, 1f, 1f, 1f, 1f, 0.9f, 0.55f, 0.3f, 0.1f, 0f).map { At(x = it * s) }.toMutableList()
+                    while (way.isNotEmpty()) { val part = way.take(1 + chance.nextInt(most)); repeat(part.size) { way.removeAt(0) }; pass(8L * part.size); android.event(part); during() }
+                    pass(200); during()
+                }
+            }
+            assertEquals("up to $most in one event", 40, n)
+        }
+    }
+
+    /** What was held before Ember opened belongs to the app: it hears the release, and Ember doesn't move. */
+    @Test fun aBundledReleaseOfAnOldPushReachesTheApp() {
+        ime.onWindowShown()
+        val android = Android()
+        assertEquals(0, steps {
+            android.event(listOf(At(x = 1f))); during(); pass(400); android.event(listOf(At(x = 1f))); during(); pass(50)
+            assertFalse("the app hears it", android.event(listOf(At(x = 1f), At(x = 0.4f), zero))); during(); pass(2000)
+        })
+        assertEquals("the next push is Ember's", 1, steps { android.event(listOf(At(x = 1f))); during(); pass(50); android.event(listOf(zero)); pass(1000) })
+    }
+
+    @Test fun withTheStickOffABundledPushMovesNothing() {
+        val prefs = Prefs(ime)
+        prefs.stickMoves = false
+        try { pass(1000); assertEquals(0, steps { val a = Android(); a.event(listOf(At(x = 1f))); during(); pass(50); a.event(listOf(At(x = 1f), zero)); during(); pass(1000) }) } finally { prefs.stickMoves = true }
+    }
 }
