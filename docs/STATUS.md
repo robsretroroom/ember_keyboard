@@ -8,6 +8,8 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 **0.3.0-rc33 with kit gamma** (`a0cf8f7`, 46 in the code). Build only on Paul's "start". The round is `rounds/rc33.md` on the kit's `main` ("For every app" and "Ember"), the picture `mockups/30-ember-centred-keys.jpg`, B: read both again at the start.
 
+**Where it stands (2 January):** built on `firelight-kit` (`4154761`), not released, references not updated yet. Paul agreed to the points below. Stopped before the release, waiting for his answer on three things: (1) card 2 of the tour shows the list on the G2 with normal letters; proposal: the keyboard without the sentence (a third text, `null`, as on card 3); (2) 411 wide with large letters: caps lock moves L1 to the bar, and the keyboard gets a row higher; proposal: the taller caps lock sign always decides for L1; (3) key size Small on narrow screens: the bar has one more row; proposal: leave it. Then one full run before the release.
+
 - **Every letter and sign stands in the middle of its key,** with and without a badge, on every layer, key size and theme: `EmberBadge.down` goes. Comma and point in the middle by their ink, also without badges.
 - **One badge:** 12 high, letters of 9, 2 from the key's edge. It replaces the two sizes, and the signs on the lower edge of low keys (rc24).
 - **Where the badge would touch the sign** it goes, and the bar says that button. "Touch" here: less than 2 free between what is drawn of both.
