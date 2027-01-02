@@ -6,8 +6,10 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Build only on Paul's "start". Nothing else is on it yet.
+Build only on Paul's "start":
 
+- **Major: in "Try it" the focus jumps two keys for one push** (Paul, 2 January, rc32 on the G2; not seen in another app). Likely cause, found in the code and in Android 13's source, not reproduced: Ember takes the push as movement and moves once. Android bundles quick movements into one event, and `onGenericMotionEvent` looks only at the newest: at rest, so it gives the event to the app. Android (`SyntheticJoystickHandler.update`) also reads the older ones inside, makes a D-pad press of them, and Ember moves again when the stick is let go. In "Try it" the keyboard and the page share one thread, so more is bundled than in another app.
+  - To do: an event at rest that still holds a push Ember took stays with Ember; a press that Android made (`FLAG_FALLBACK`) of a push Ember already took is ignored. What was held before Ember opened stays the app's. Tests with bundled events (`MotionEvent.addBatch`), both for the stick and the D-pad as a hat.
 - The full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
 
 ## Only Paul can try
