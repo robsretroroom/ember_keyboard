@@ -2,7 +2,7 @@
 
 Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc32**, second build, version code 35, commit `b481ebd` on `release-0.3.0`, kit beta (`d27003c`, 45 in the code). It replaced the first one (code 34, `9081872`) on Paul's word; he deleted that himself, because a chat may not delete a release. Newest full release: 0.2.2.
+**Newest test version: 0.3.0-rc33**, version code 36, commit `7063232` on `release-0.3.0`, kit gamma (`a0cf8f7`, 46 in the code). Before it: 0.3.0-rc32, code 35. Newest full release: 0.2.2.
 
 ## List for the next version
 
@@ -10,9 +10,11 @@ Empty.
 
 ## Only Paul can try
 
-Empty: Paul closed the whole list on 2 January, 0.3.0-rc32 included. What he notices he reports as a fault.
+New in 0.3.0-rc33; goes out with the next version unless he reports something.
 
-Only what is new in a version comes here, in five short lines at most. It goes out again with the next version, unless he reports something.
+- The small badges (letters of 9) can be read on the G2 from the usual distance.
+- Comma and point look right in the middle of their keys.
+- Nothing jumps with caps lock, symbols, emoji and the edit tools.
 
 ## Open faults and known limits
 
