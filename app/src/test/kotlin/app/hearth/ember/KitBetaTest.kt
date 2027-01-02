@@ -47,6 +47,8 @@ private val ACCENTS = listOf("Amber" to 0xFFFFB454, "Mint" to 0xFF7CE0C3, "Blue"
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = WIDE, application = android.app.Application::class)
 class KitBetaTest {
+    @get:Rule(order = -2) val fresh = FreshFrames()
+    @get:Rule(order = -1) val quick = QuickClock()
     @get:Rule(order = 0)
     val register = object : org.junit.rules.TestWatcher() {
         override fun starting(description: org.junit.runner.Description) {

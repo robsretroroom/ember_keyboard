@@ -40,6 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-port-mdpi")
 class EmberTouchTest {
     @get:org.junit.Rule(order = -1) val quick = QuickClock()
+    @get:org.junit.Rule(order = -2) val fresh = FreshFrames()
 
     @get:Rule(order = 0)
     val register = object : org.junit.rules.TestWatcher() {

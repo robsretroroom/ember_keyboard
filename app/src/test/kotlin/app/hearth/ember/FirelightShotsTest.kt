@@ -35,6 +35,7 @@ import app.hearth.ember.firelight.ember.*
 @Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
 class FirelightShotsTest {
     @get:org.junit.Rule(order = -1) val quick = QuickClock()
+    @get:org.junit.Rule(order = -2) val fresh = FreshFrames()
 
     @get:Rule(order = 0)
     val register =
