@@ -369,6 +369,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             return true
         }
         taken[keyCode] = event.downTime
+        // every press of B starts anew: what an earlier one did no longer counts
+        if (p == Pad.BACK && event.repeatCount == 0) backIsDone = false
         val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
         if (direction) {
             // Ember repeats the move itself, so holding can speed it up; Android's own repeats are left out
@@ -381,7 +383,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         }
         if (kb.accents != null && p == Pad.BACK) {
             // closes the accents only; the release must not close the keyboard as well
-            if (event.repeatCount == 0) { kb.accents = null; backClosedAccents = true }
+            if (event.repeatCount == 0) { kb.accents = null; backIsDone = true }
             return true
         }
         if (p == Pad.CONFIRM && kb.accents == null) {
@@ -400,7 +402,9 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 ((p == Pad.L2 || p == Pad.R2) && prefs.triggersCursor)
             if (!repeats) return true
         }
-        // B closes the keyboard when it is let go, so the whole press stays with Ember
+        // B closes the keyboard when it is let go, so the whole press stays with Ember. In the edit tools it goes back to the letters (or from an
+        // entry to the tools) at once, and then the release must not close the keyboard as well
+        if (p == Pad.BACK && kb.layer == Layer.EDIT) backIsDone = true
         if (p != Pad.BACK || kb.layer == Layer.EDIT) pad(p)
         return true
     }
@@ -421,8 +425,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 kb.focused()?.act?.let(::perform)
                 return true
             }
-            if (p == Pad.BACK && backClosedAccents) { backClosedAccents = false; return true }
-            if (p == Pad.BACK && kb.layer != Layer.EDIT && isInputViewShown) requestHideSelf(0)
+            // a press that Android cancels closes nothing
+            if (p == Pad.BACK && !backIsDone && !event.isCanceled && kb.layer != Layer.EDIT && isInputViewShown) hide()
             return true
         }
         return super.onKeyUp(keyCode, event)
@@ -430,8 +434,13 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     // ---------------------------------------------------------------- accents
 
+    /** For the tests: told each time Ember closes its keyboard. */
+    internal var hidden: (() -> Unit)? = null
+    private fun hide() { hidden?.invoke(); requestHideSelf(0) }
+
     private var heldKey: Int? = null
-    private var backClosedAccents = false
+    /** The press of B that is going on has done its work already, when it went down: it closed the accents, or left the edit tools. */
+    private var backIsDone = false
     private val openHeld = Runnable {
         heldKey = null
         openAccents()
@@ -481,7 +490,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.CONFIRM -> kb.focused()?.act?.let(::perform)
             Pad.X -> perform(Act.Delete)
             Pad.Y -> perform(if (edit) Act.SelectToggle else Act.Space)
-            Pad.BACK -> if (edit) perform(Act.Letters) else requestHideSelf(0)
+            Pad.BACK -> if (edit) perform(Act.Letters) else hide()
             Pad.L1 -> when {
                 // the other page of symbols; Shift stays as it was on the letters
                 kb.layer == Layer.SYMBOLS || kb.layer == Layer.MORE -> { feedback(Act.MoreSymbols); kb.turnInPlace() }
@@ -496,7 +505,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.SELECT -> perform(Act.EditTools)
             Pad.START -> perform(Act.Enter)
             Pad.SETTINGS -> perform(Act.Settings)
-            Pad.CLOSE -> requestHideSelf(0)
+            Pad.CLOSE -> hide()
         }
     }
 
@@ -644,7 +653,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     fun perform(a: Act) {
         if (a == Act.Settings) {
-            requestHideSelf(0)
+            hide()
             startActivity(android.content.Intent(this, SettingsActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }

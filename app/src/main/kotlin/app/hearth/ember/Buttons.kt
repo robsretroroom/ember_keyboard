@@ -80,6 +80,9 @@ val LOW_KEYS = 45.5.dp
 /** On keys lower than this (without the 3 around them; only the tour has them, the size "Small" is 38) a badge above the sign would push it onto the edge. */
 private val BESIDE_KEYS = 37.5.dp
 
+/** At least this much is free between "Select" in the tour and the badge above it (Paul, 2 January). */
+private val SELECT_CLEAR = 5.dp
+
 /** Measures keys and hints for [Plan]; one for a keyboard. */
 class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** The kit's text, for its font. */ private val style: TextStyle) {
     private fun width(text: String, size: Float, weight: FontWeight, grows: Boolean): Dp = with(dense) {
@@ -87,7 +90,7 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
     }
 
     /** What [k] shows, measured from the middle of a key [room] wide: half its width, and where its ink begins and ends. */
-    private class Sign(val half: Dp, val top: Dp, val bottom: Dp)
+    private class Sign(val half: Dp, val top: Dp, val bottom: Dp, /** The word, if it has one. */ val word: androidx.compose.ui.text.TextLayoutResult? = null)
 
     private fun sign(k: K, room: Dp, small: Boolean, usual: Boolean): Sign? {
         val icon = k.icon?.takeIf { !small || k.label.isEmpty() }
@@ -102,12 +105,32 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
             val middle = word.size.height / 2f
             val top = (word.firstBaseline - size * 0.75f - middle).toDp()
             val bottom = (word.lastBaseline + (if (k.label.any { it in "gjpqy," }) size * 0.21f else 0f) - middle).toDp()
-            Sign((beside + word.size.width.toDp()) / 2, minOf(top, drawn?.top ?: top), maxOf(bottom, drawn?.bottom ?: bottom))
+            Sign((beside + word.size.width.toDp()) / 2, minOf(top, drawn?.top ?: top), maxOf(bottom, drawn?.bottom ?: bottom), word)
+        }
+    }
+
+    /** How far the letters of the word on a key [width] wide and [height] high are from [badge], [wide] across, above them: what is really drawn of each letter counts. */
+    private fun between(sign: Sign, badge: EmberBadge, wide: Dp, width: Dp, height: Dp): Dp {
+        val word = sign.word ?: return Dp.Infinity
+        return with(dense) {
+            val size = word.layoutInput.style.fontSize.toPx()
+            val end = if (badge.middle) (width + wide) / 2 else width - badge.size.edge
+            val (left, right) = (end - wide).toPx() to end.toPx()
+            val under = (badge.size.edge + badge.size.height).toPx()
+            val x = (width / 2 + sign.half).toPx() - word.size.width
+            val y = (height / 2 + badge.down).toPx() - word.size.height / 2f
+            word.layoutInput.text.text.indices.filter { word.layoutInput.text.text[it] != ' ' }.minOfOrNull { i ->
+                val box = word.getBoundingBox(i)
+                val high = when (word.layoutInput.text.text[i]) { in "bdfhkl" -> 0.74f; in "acegmnopqrsuvwxyz" -> 0.54f; 't' -> 0.66f; else -> 0.72f }
+                val down = y + word.getLineBaseline(word.getLineForOffset(i)) - size * high - under
+                val aside = maxOf(0f, left - (x + box.right - size * 0.05f), x + box.left + size * 0.05f - right)
+                if (down <= 0f) aside else kotlin.math.hypot(aside, down)
+            }?.toDp() ?: Dp.Infinity
         }
     }
 
     /** The badge [text] on [k], a key [width] wide and [height] high without the 3 around it; null where it has no room. */
-    private fun badge(text: String, k: K, width: Dp, height: Dp, size: EmberBadgeSize, small: Boolean, usual: Boolean): EmberBadge? {
+    private fun badge(text: String, k: K, width: Dp, height: Dp, size: EmberBadgeSize, small: Boolean, usual: Boolean, clear: Dp): EmberBadge? {
         val wide = maxOf(size.height, width(text, size.letters, FontWeight.Bold, false) + size.air * 2)
         // clear of the ring that the focus draws inside a key
         if (wide + 7.dp > width || size.edge * 2 + size.height > height) return null
@@ -115,14 +138,16 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
         val sign = sign(k, width, small, usual) ?: return EmberBadge(text, middle, 0.dp, size)
         // the tour's low keys: beside the sign, with 4 free at each side of both. The sign never gets smaller for it: without that room there is no badge
         if (height < BESIDE_KEYS) return if (sign.half * 2 + EmberBadge.BESIDE + wide + 8.dp <= width) EmberBadge(text, middle, 0.dp, size, beside = true) else null
+        // nearer to the word than [clear] the badge goes, and the word stands in the middle
+        fun clear(b: EmberBadge) = b.takeIf { clear == 0.dp || between(sign, it, wide, width, height) >= clear }
         val under = size.edge + size.height + size.gap
         // the sign's middle at its usual place, lower where it needs more, and its ink never nearer than 3 to the lower edge
         val most = height / 2 - 3.dp - sign.bottom
         val down = minOf(maxOf(size.middle - height / 2, under - height / 2 - sign.top, 0.dp), most)
-        if (down >= 0.dp && height / 2 + sign.top + down >= under - 0.1.dp) return EmberBadge(text, middle, down, size)
+        if (down >= 0.dp && height / 2 + sign.top + down >= under - 0.1.dp) return clear(EmberBadge(text, middle, down, size))
         // on a wide key the badge stands beside the sign, which keeps a little more air under it
         val beside = !middle && width / 2 - sign.half - size.edge - wide >= size.gap
-        return if (beside) EmberBadge(text, middle, minOf(size.middle - height / 2, most - 2.dp).coerceAtLeast(0.dp), size) else null
+        return if (beside) clear(EmberBadge(text, middle, minOf(size.middle - height / 2, most - 2.dp).coerceAtLeast(0.dp), size)) else null
     }
 
     /** Where everything is said on [layer] of a keyboard whose rows are [width] wide, with keys [h] high (and the 3 around them). */
@@ -139,7 +164,7 @@ class Rooms(private val measurer: TextMeasurer, private val dense: Density, /** 
             val c = rows[r].indexOfFirst { it.act == said.act }
             val k = rows[r][c]
             val keyW = across * (k.w / rows[r].sumOf { it.w.toDouble() }.toFloat()) - 6.dp
-            badge(kb.look.printed(said.pad), k, keyW, kb.rowHeight(layer, r, h) - 6.dp, size, small = kb.narrow && layer == Layer.EDIT, usual = kb.narrow)?.let { found[said.pad] = (r to c) to it }
+            badge(kb.look.printed(said.pad), k, keyW, kb.rowHeight(layer, r, h) - 6.dp, size, small = kb.narrow && layer == Layer.EDIT, usual = kb.narrow, clear = if (kb.badgesAlways && k.act == Act.SelectToggle) SELECT_CLEAR else 0.dp)?.let { found[said.pad] = (r to c) to it }
         }
         // left and right belong together: both on their keys, or both in the bar
         for ((a, b) in listOf(Pad.L2 to Pad.R2, Pad.L3 to Pad.R3)) if (a !in found || b !in found) { found -= a; found -= b }

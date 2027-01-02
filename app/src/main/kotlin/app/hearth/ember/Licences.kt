@@ -146,8 +146,8 @@ fun AboutEmber(a: SettingsActivity) {
     BackHandler { a.about = false }
     ScrollByButtons(a, scroll)
     Box(Modifier.fillMaxSize()) {
-        // the dimmed layer keeps touches away from the settings behind it; it ends above the bar, which holds the window's hints ([windowHints])
-        FireScrim(fp, Modifier.padding(bottom = if (LocalHintsShown.current) FireSpec.BAR else 0.dp).pointerInput(Unit) { detectTapGestures { } })
+        // the dimmed layer keeps touches away from the settings behind it; with hints it covers the whole screen (EmberApp), and they stand bright on it
+        if (!LocalHintsShown.current) FireScrim(fp, Modifier.pointerInput(Unit) { detectTapGestures { } })
         FireAboutDialog(
             FireApp.Ember, BuildConfig.VERSION_NAME, "A controller-first keyboard for Android handhelds.", fp,
             Modifier.align(Alignment.Center).padding(top = FireSpec.EDGE, bottom = (if (LocalHintsShown.current) FireSpec.BAR else 0.dp) + FireSpec.EDGE),
@@ -155,5 +155,6 @@ fun AboutEmber(a: SettingsActivity) {
         ) {
             FireButton("Close", fp, true, Modifier.semantics(mergeDescendants = true) { }, style = FireButtonStyle.Quiet, animate = LocalAnim.current, onTap = { a.tapSound(FireSound.Back); a.about = false })
         }
+        WindowBar(a)
     }
 }

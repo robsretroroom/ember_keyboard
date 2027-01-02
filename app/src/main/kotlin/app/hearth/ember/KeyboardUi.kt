@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -144,7 +145,8 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
                             .then(if (emoji && r < rows.lastIndex) Modifier.emojiDrag(kb, h) else Modifier),
                     ) {
                         keys.forEachIndexed { c, k ->
-                            if (k.act == null) Spacer(Modifier.weight(k.w))
+                            if (k.act == null && k.label.isNotEmpty()) QuietLine(k.label, rowH, Modifier.weight(k.w))
+                            else if (k.act == null) Spacer(Modifier.weight(k.w))
                             else if (k.act is Act.Clip && kb.clipRows > 0) ClipKey(k, r == kb.row && c == kb.col, rowH, Modifier.weight(k.w), { onKey(r, c) }) { onRemoveClip(k.act.index) }
                             else FireKeyCap(
                                 k, accents == null && r == kb.row && c == kb.col, rowH, Modifier.weight(k.w),
@@ -165,6 +167,14 @@ fun KeyboardView(kb: Kb, onKey: (Int, Int) -> Unit, onHint: (Pad) -> Unit, onHol
         } }
     }
 }
+}
+
+/** Words in an empty place between the keys ([CLIPS_EMPTY]). More than one line reaches into the rows above and below, which are empty there too. */
+@Composable
+private fun QuietLine(text: String, height: Dp, modifier: Modifier) {
+    Box(modifier.height(height).wrapContentHeight(unbounded = true).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        BasicText(text, style = fireText(app.hearth.ember.firelight.FireType.SMALL, LocalFire.current.sub).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center))
+    }
 }
 
 /** A popup's height above a key [key] high: 14 more than the key, never under 60, so it is larger than the key at every key size. */

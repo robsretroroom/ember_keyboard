@@ -47,7 +47,7 @@ enum class KStyle { Normal, Mod, On, Accent }
 
 enum class Ic { Shift, ShiftOn, CapsLock, Delete, Left, Right, Up, Down, Enter, Search, Next, Check, Edit, Copy, Cut, Paste, Undo, Redo, Lock, Settings }
 
-/** One key. A key without an action is an empty gap of its width. */
+/** One key. A key without an action is an empty gap of its width; its label, if it has one, is a quiet line there, which takes no focus and no touch. */
 data class K(
     val label: String,
     val act: Act?,
@@ -67,6 +67,9 @@ enum class ShiftState { OFF, AUTO, ONCE, LOCK }
 data class EnterInfo(val label: String, val icon: Ic, val action: Int?)
 
 private fun gap(w: Float) = K("", null, w)
+
+/** What stands beside the edit tools as long as the clipboard history is empty. */
+const val CLIPS_EMPTY = "What you copy shows here"
 
 /** The letters with accented variants, the German ones first. Hold a letter to choose one. */
 private val variants = mapOf(
@@ -306,7 +309,8 @@ class Kb {
         fun clip(i: Int): List<K> = when {
             c == null -> emptyList()
             i < c.size -> listOf(gap(0.3f), K(c[i], Act.Clip(i), 3.4f, null, KStyle.Normal, "Paste: ${c[i]}"))
-            else -> listOf(gap(0.3f), gap(3.4f))
+            // nothing copied yet: the room stays free, so no key ever moves, and the middle row says what it is for
+            else -> listOf(gap(0.3f), if (c.isEmpty() && i == 1) K(CLIPS_EMPTY, null, 3.4f) else gap(3.4f))
         }
         return top + listOf(
             listOf(gap(side), K("", Act.CursorUp, middle, Ic.Up, KStyle.Mod, "Cursor up"), gap(side), gap(air),

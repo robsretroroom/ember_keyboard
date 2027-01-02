@@ -24,6 +24,7 @@ import java.time.Duration
 @Config(sdk = [34])
 class EmberImeHeldTest {
     @get:org.junit.Rule(order = -1) val quick = QuickClock()
+    @get:org.junit.Rule(order = -2) val fresh = FreshFrames()
 
     private lateinit var ime: EmberIme
     private lateinit var kb: Kb
@@ -230,14 +231,19 @@ class EmberImeHeldTest {
         assertEquals("L1 from there", 4, kb.row)
     }
 
-    /** Every button that says what a key does, does what that key does: the same words sent to the app, and the same layer, Shift and selection after it. */
-    @Test fun everyButtonDoesWhatItsKeyDoes() {
-        val sent = mutableListOf<String>()
+    /** A text field for Ember to type into; what it is told goes into [sent]. Without one the keys do nothing. */
+    private fun connect(sent: MutableList<String>) {
         val connection = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(android.view.inputmethod.InputConnection::class.java)) { _, method, args ->
             if (!method.name.startsWith("get")) sent += method.name + args.orEmpty().map { a -> if (a is KeyEvent) "${a.action} ${a.keyCode} ${a.metaState}" else "$a" }
             when (method.returnType) { Boolean::class.javaPrimitiveType -> true; Int::class.javaPrimitiveType -> 0; else -> null }
         }
         InputMethodService::class.java.getDeclaredField("mInputConnection").apply { isAccessible = true }.set(ime, connection)
+    }
+
+    /** Every button that says what a key does, does what that key does: the same words sent to the app, and the same layer, Shift and selection after it. */
+    @Test fun everyButtonDoesWhatItsKeyDoes() {
+        val sent = mutableListOf<String>()
+        connect(sent)
         var compared = 0
         for (layer in Layer.entries) for (shift in listOf(ShiftState.OFF, ShiftState.LOCK)) for (said in Kb().says(layer, false)) {
             val act = said.act ?: continue
@@ -374,5 +380,46 @@ class EmberImeHeldTest {
                 assertEquals(Layer.LETTERS, kb.layer)
             }
         } finally { prefs.themeIndex = 1; prefs.matchHearth = false; prefs.hearthLook = "" }
+    }
+
+    // ---- 0.3.0-rc32: one press of B does one thing
+
+    private val b = KeyEvent.KEYCODE_BUTTON_B
+    /** How often Ember closes its keyboard during [what]. */
+    private fun closes(what: () -> Unit): Int { var n = 0; ime.hidden = { n++ }; try { what() } finally { ime.hidden = null }; return n }
+
+    @Test fun bInTheEditToolsOnlyGoesBackToTheLetters() {
+        connect(mutableListOf())
+        for (held in listOf(0, 5)) {
+            kb.layer = Layer.EDIT; kb.row = 1; kb.col = 4
+            assertEquals("the keyboard stays", 0, closes { press(b, held) })
+            assertEquals(Layer.LETTERS, kb.layer)
+            assertEquals("the next press closes it, once", 1, closes { press(b, held) })
+        }
+        // from an entry of the clipboard: to the tools, to the letters, away
+        kb.clips = listOf("one  \u00B7  2 min"); kb.layer = Layer.EDIT; kb.row = 0
+        kb.col = kb.rows()[0].indexOfFirst { it.act is Act.Clip }
+        assertEquals(0, closes { press(b) }); assertEquals(Layer.EDIT, kb.layer); assertTrue(kb.focused()?.act !is Act.Clip)
+        assertEquals(0, closes { press(b) }); assertEquals(Layer.LETTERS, kb.layer)
+        assertEquals(1, closes { press(b) })
+    }
+
+    @Test fun bClosesTheAccentsFirst() {
+        kb.layer = Layer.LETTERS; kb.accents = listOf("\u00E4", "\u00E0")
+        assertEquals(0, closes { press(b) }); assertEquals(null, kb.accents)
+        assertEquals(1, closes { press(b) })
+    }
+
+    /** Down elsewhere and up here, or cancelled by Android: nothing closes, and the next press counts as always. */
+    @Test fun bFromAnotherAppOrCancelledClosesNothing() {
+        for (layer in listOf(Layer.LETTERS, Layer.SYMBOLS, Layer.EMOJI, Layer.NUMBERS, Layer.EDIT)) {
+            kb.layer = layer; kb.row = 0; kb.col = 1
+            val at = SystemClock.uptimeMillis()
+            assertEquals("$layer", 0, closes { assertFalse("the app gets what it began", key(KeyEvent.ACTION_UP, b, at - 500)) })
+            assertEquals(layer, kb.layer)
+            if (layer == Layer.EDIT) continue
+            assertEquals("$layer, cancelled", 0, closes { key(KeyEvent.ACTION_DOWN, b, at); key(KeyEvent.ACTION_UP, b, at, flags = KeyEvent.FLAG_CANCELED) })
+            assertEquals("$layer, a real press", 1, closes { press(b) })
+        }
     }
 }

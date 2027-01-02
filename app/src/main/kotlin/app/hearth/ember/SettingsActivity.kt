@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
@@ -267,6 +268,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        pressedHere.clear()
         HearthTheme.hide(this, this)
         super.onPause()
     }
@@ -346,11 +348,12 @@ class SettingsActivity : ComponentActivity() {
         FireSounds.play(s)
     }
 
-    /** The bars of the screen in the colours of the theme, with icons that can be read on them. */
+    /** The bars of the screen in the colours of the theme, with icons that can be read on them; under a window's dimmed layer as dark as the rest ([dim]). */
     @Suppress("DEPRECATION")
-    fun colorBars(pal: Pal) {
-        window.statusBarColor = pal.bg.toArgb()
-        window.navigationBarColor = pal.bg.toArgb()
+    fun colorBars(pal: Pal, dim: androidx.compose.ui.graphics.Color?) {
+        val bar = (dim?.compositeOver(pal.bg) ?: pal.bg).toArgb()
+        window.statusBarColor = bar
+        window.navigationBarColor = bar
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !pal.dark
             isAppearanceLightNavigationBars = !pal.dark
@@ -531,11 +534,25 @@ class SettingsActivity : ComponentActivity() {
 
     private var confirmDown = 0
 
+    /** A, B and Start, while they are down and went down in Ember. Forgotten when Ember goes to the back. */
+    private val pressedHere = HashSet<Int>()
+
+    /**
+     * Whether [event] belongs to a press that began in Ember. They all act when they are let go, so one that went down in another app, and is let go
+     * here, must do nothing; nor does one that Android cancels.
+     */
+    private fun beganHere(event: KeyEvent): Boolean = when {
+        event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> { pressedHere += event.keyCode; true }
+        event.action == KeyEvent.ACTION_UP -> pressedHere.remove(event.keyCode) && !event.isCanceled
+        else -> event.keyCode in pressedHere
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         byTouch = false
         val hintsBefore = hintsShown
         FireController.onKey(event)
         val code = event.keyCode
+        if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_START) && !beganHere(event)) return true
         val right = look.confirmRight
         val confirm = if (right) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         val back = if (right) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
