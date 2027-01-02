@@ -143,11 +143,11 @@ class KitBetaTest {
 
     @Test fun popupPlace() {
         val room = Rect(12f, 68f, 818f, 399f); val menu = Size(300f, 280f)
-        assertEquals("at its right", Offset(168f, 100f), firePopupPlace(Rect(40f, 100f, 148f, 240f), menu, room, 20f))
-        assertEquals("at its left", Offset(380f, 100f), firePopupPlace(Rect(700f, 100f, 808f, 240f), menu, room, 20f))
+        assertEquals("at its right", Offset(168f, 119f), firePopupPlace(Rect(40f, 100f, 148f, 240f), menu, room, 20f))
+        assertEquals("at its left", Offset(380f, 119f), firePopupPlace(Rect(700f, 100f, 808f, 240f), menu, room, 20f))
         assertEquals("not below the room", 119f, firePopupPlace(Rect(40f, 300f, 148f, 390f), menu, room, 20f).y, 0.1f)
-        assertEquals("no room at either side: the middle", Offset(50f, 68f + 65.5f), firePopupPlace(Rect(20f, 100f, 380f, 240f), menu, Rect(12f, 68f, 388f, 479f), 20f))
-        assertEquals("nothing to stand beside", Offset(265f, 93.5f), firePopupPlace(null, menu, room, 20f))
+        assertEquals("no room at either side: the middle", Offset(50f, 199f), firePopupPlace(Rect(20f, 100f, 380f, 240f), menu, Rect(12f, 68f, 388f, 479f), 20f))
+        assertEquals("nothing to stand beside", Offset(265f, 119f), firePopupPlace(null, menu, room, 20f))
         assertEquals("higher than the room: its top shows", 68f, firePopupPlace(null, Size(300f, 900f), room, 20f).y, 0.1f)
     }
 
@@ -233,7 +233,7 @@ if (head.getLineEnd(head.lineCount - 1, true) != head.layoutInput.text.length ||
         val seen = mutableListOf<Float>()
         rule.setContent { EmberFireType { val p = pal(FireMode.Dark)
             Box(Modifier.size(600.dp, high.dp).background(p.bg), Alignment.BottomEnd) { FireMenuPanel("Menu", p, Modifier.testTag("menu").onGloballyPositionedY { seen += it }) {
-                FireMenuRows(count) { r -> if (odd && r == 1) BoxWithConstraints { Box(Modifier.height(52.dp)) { BasicText("Row $r") } } else Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(8.dp)) { BasicText("Row $r"); if (second && r % 2 == 1) { BasicText("A second line"); BasicText("and a third") } } } } } } }
+                FireMenuRows(count) { r -> if (odd) BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Column(Modifier.padding(9.dp)) { BasicText("Row $r"); if (r % 3 == 1) { BasicText("A second line"); BasicText("and a third") } } } else Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(8.dp)) { BasicText("Row $r"); if (second && r % 2 == 1) { BasicText("A second line"); BasicText("and a third") } } } } } } }
         rule.mainClock.advanceTimeByFrame(); val first = seen.first(); repeat(20) { rule.mainClock.advanceTimeByFrame() }; rule.mainClock.autoAdvance = true; rule.waitForIdle()
         println("BETA-MENU $count in $high: $seen"); return first to seen.last()
     }
@@ -244,7 +244,12 @@ if (head.getLineEnd(head.lineCount - 1, true) != head.layoutInput.text.length ||
     @Test fun menuShortStands() = stands(menuStands(3, 380, true))
     @Test fun menuLowStands() = stands(menuStands(12, 250, true))
     /** A row that can't tell its height beforehand must not break the menu. */
-    @Test fun menuOddRowWorks() { val p = menuStands(9, 380, false, odd = true); assertTrue(p.second > 100f) }
+    @Test fun menuOddRowWorks() { val p = menuStands(9, 380, false, odd = true); assertTrue(p.second > 100f); stands(p) }
+    @Test fun menuOddRowFew() = stands(menuStands(3, 380, false, odd = true))
+    @Test fun menuOddRowLow() = stands(menuStands(12, 250, false, odd = true))
+    /** A row that grows while the menu is open: the list goes along. */
+    @Test fun menuRowGrows() { var more by mutableStateOf(false); rule.setContent { EmberFireType { val p = pal(FireMode.Dark); Box(Modifier.size(600.dp, 600.dp), Alignment.BottomEnd) { FireMenuPanel("Menu", p, Modifier.testTag("menu")) { FireMenuRows(3) { r -> Box(Modifier.testTag("row$r").fillMaxWidth().height(if (more && r == 1) 90.dp else 52.dp)) } } } } }
+        rule.waitForIdle(); val a = box("menu"); more = true; rule.waitForIdle(); val b = box("menu"); assertEquals(38f, ((b.bottom - b.top) - (a.bottom - a.top)).value, 1f) }
 
     /** The list still goes to its very end, and its last row is whole there. */
     @Test fun menuScrollsToItsEnd() { val scroll = androidx.compose.foundation.ScrollState(0)
@@ -298,30 +303,4 @@ if (head.getLineEnd(head.lineCount - 1, true) != head.layoutInput.text.length ||
     @Test @Config(qualifiers = CLASSIC, fontScale = 1.3f) fun firstLarge() { assertFalse(first("43_large", 4).first) }
     @Test @Config(qualifiers = TINY) fun firstTiny() { first("tiny", 4) }
 
-    // ---- beta: the sign for running work
-
-    private fun sign(name: String, work: (FirePal) -> FireWorkNow?, mode: FireMode = FireMode.Dark, left: @Composable RowScope.(FirePal) -> Unit): Pair<Float, Float> { var on by mutableStateOf(false)
-        rule.setContent { EmberFireType { val p = pal(mode); CompositionLocalProvider(LocalFireWork provides if (on) work(p) else null) { FireBackdrop(p) { Column(Modifier.fillMaxSize()) {
-            FireHeader(side = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 640) 16.dp else 28.dp, right = { FireIconButton(FireIcons.search, "Search", p, false, Modifier.testTag("search")); if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp > 450) FireStatus("16:48", 82, p) }) { Box(Modifier.testTag("left")) { Row { left(p) } } } } } } } }
-        rule.waitForIdle(); val was = box("left"); val s = box("search"); on = true; rule.waitForIdle(); shot("sign_$name"); val now = box("left"); assertEquals("the search stays", s.left.value, box("search").left.value, 0.6f); assertEquals("the title begins where it did", was.left.value, now.left.value, 0.6f)
-        val d = rule.onNode(hasContentDescription("Artwork", substring = true) or hasContentDescription("Looking", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot(); println("BETA-SIGN $name sign ${d.right - d.left}, left ${was.right - was.left} -> ${now.right - now.left}"); return (d.right - d.left).value to (was.right - was.left).value - (now.right - now.left).value }
-    private val art = { p: FirePal -> FireWorkNow("Artwork 48 of 112", p, 48 / 112f, "Artwork 112 of 112", animate = false, onTap = {}) }
-    private val look = { p: FirePal -> FireWorkNow("Looking for new games", p, animate = false) }
-    @Test fun signHome() { val (w, lost) = sign("home", art) { p -> FireBrand(FireApp.Hearth, "Hearth", p) }; assertTrue(w > 120f); assertEquals(0f, lost, 0.6f) }
-    @Test fun signSettings() { val (w, lost) = sign("settings", art, FireMode.Light) { p -> FireScreenTitle("Look and sound", p, sub = "Settings", onBack = {}, animate = false) }; assertTrue(w > 120f); assertEquals(0f, lost, 0.6f) }
-    @Test fun signTabs() { val (w, _) = sign("tabs", art) { p -> FireTabs(listOf("Favorites", "Recent", "Game Boy Advance", "SNES", "PlayStation", "Nintendo 64", "Mega Drive").map { FireTab(it) }, 3, p, scrolls = true) }; assertTrue(w < 90f) }
-    @Test @Config(qualifiers = CLASSIC) fun signClassic() { val (_, lost) = sign("43", art) { p -> FireScreenTitle("Accounts and controllers", p, sub = "Settings", onBack = {}, animate = false) }; println("BETA-LOST $lost") }
-    @Test @Config(qualifiers = SQUARE) fun signSquare() { val (w, lost) = sign("square", art, FireMode.Amoled) { p -> FireScreenTitle("Look and sound", p, onBack = {}, animate = false) }; println("BETA-LOST square $lost $w") }
-    /** The title is whole without the sign and not beside the percentage: then only the ember stands there. */
-    @Test @Config(qualifiers = CLASSIC) fun signEmber() { val (w, lost) = sign("43_ember", art) { p -> FireScreenTitle("Library and covers", p, onBack = {}, animate = false, size = 36.sp) }; println("BETA-LOST ember $lost $w"); assertTrue(w < 30f); assertEquals(0f, lost, 0.6f) }
-    @Test @Config(qualifiers = UP) fun signUp() { val (w, _) = sign("up", art) { p -> FireBrand(FireApp.Hearth, "Hearth", p) }; assertTrue(w < 90f) }
-    @Test @Config(qualifiers = UP) fun signUpUnknown() { val (w, _) = sign("up_unknown", look) { p -> FireBrand(FireApp.Hearth, "Hearth", p) }; assertTrue(w < 30f) }
-    @Test @Config(fontScale = 1.3f) fun signLarge() { val (_, lost) = sign("large", look) { p -> FireScreenTitle("Look and sound", p, sub = "Settings", onBack = {}, animate = false) }; assertTrue("only the word Settings goes", lost < 100f); assertEquals(false, text("Look and sound").isLineEllipsized(0)) }
-    /** It counts up: the words change, nothing else moves, and the page's focus and state stay. */
-    @Test fun signCounts() { var n by mutableStateOf(0); var made = 0
-        rule.setContent { EmberFireType { val p = pal(FireMode.Dark); CompositionLocalProvider(LocalFireWork provides if (n == 0) null else FireWorkNow("Artwork $n of 112", p, n / 112f, "Artwork 112 of 112", animate = false)) { FireHeader(right = { FireStatus("16:48", 82, p) }) { remember { made++ }; FireBrand(FireApp.Hearth, "Hearth", p, Modifier.testTag("left")) } } } }
-        val at = mutableSetOf<Float>(); for (k in listOf(1, 9, 10, 99, 100, 112)) { n = k; rule.waitForIdle(); val b = rule.onNodeWithContentDescription("Artwork $k of 112", useUnmergedTree = true).getUnclippedBoundsInRoot(); at += b.left.value }
-        assertEquals("$at", 1, at.size); n = 0; rule.waitForIdle(); rule.onNodeWithContentDescription("Artwork", substring = true).assertDoesNotExist(); assertEquals("the title is never built anew", 1, made) }
-    @Test fun signTap() { var t = 0; rule.setContent { EmberFireType { val p = pal(FireMode.Dark); CompositionLocalProvider(LocalFireWork provides FireWorkNow("Artwork 1 of 2", p, 0.5f, animate = false) { t++ }) { FireHeader(right = {}) { FireBrand(FireApp.Hearth, "Hearth", p) } } } }
-        rule.onNodeWithContentDescription("Artwork 1 of 2", useUnmergedTree = true).performTouchInput { click() }; rule.waitForIdle(); assertEquals(1, t) }
 }

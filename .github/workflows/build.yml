@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [kit-beta-test]
+    branches: [kit-gamma-test]
   pull_request:
 
 permissions:
