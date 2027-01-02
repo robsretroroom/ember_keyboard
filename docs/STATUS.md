@@ -6,21 +6,17 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Build only on Paul's "start". It becomes **0.3.0-rc32**, version code 34, with **kit beta** (`19a7400`, 45 in the code), as `rounds/rc32.md` says on `main` of the kit's repo: read "For every app" and "Ember" there again before building, it can still change. Ember doesn't get "See-through menus".
+**0.3.0-rc32 with kit beta (`d27003c`, 45 in the code) is built and tested on `firelight-kit` (`20a8718`), not released.** It waits for one answer of Paul's (the round asks for this stop):
 
-- **The dimmed layer covers the bar too** (Paul, 2 January), behind "About Ember" and the "Controller" list (`AboutEmber`, `ChoiceList`). The bar is drawn inside the settings' page, under the layer: draw the window's hints again above it, and leave the page's out. Without hints (the setup, narrow screens) the layer covers everything already.
-- **B counts only when its press began in Ember** (Paul, 2 January). The settings, the setup and their windows act when B is let go, without asking where it went down (`dispatchKeyEvent`, `pickKey`, `aboutKey`, `licencesKey`); the keyboard asks already (`taken`). Nothing asks whether Android cancelled the press. Forget the press when Ember goes to the back. Tests: down here and up elsewhere, up here without a down.
-- **From the kit:** the settings' cards get higher with large letters, so nothing on them is cut; Ember's own shorter lines stay. Test the first page with the largest letters in every shape: each card whole, and scrolled into view whole, also the last one. On 4:3 and square the small logo of the setup's first step goes where the step needs the room.
-- **Card 3 of the tour,** the key "Select" on the G2 with large letters: the badge "Y" all but touches the word (`tour_edit_g2_large_controller`). Where less than 2 is between them it goes, and the word stands in the middle. To settle with Paul: 4 are between them in that picture, and `Rooms.badge` never allows less than 2, so this rule changes nothing.
-- **Quicker tests, only if they are still slow:** `testing/FreshFrames.kt` of the kit's repo beside `QuickClock.kt`, in every test class that opens screens.
-
-- **The edit tools with an empty clipboard history** (Paul, 1 January, with a screenshot of the G2): with "Clipboard history" on and nothing copied, the right quarter is blank and looks broken. Keep the space, so no key ever moves, and put a quiet line there, such as "What you copy shows here". It takes no focus and no touch, and goes with the first entry. Add pictures of the empty history in every wide shape, in "Small" and with large letters: there are none yet. On a narrow screen nothing is kept free, so nothing changes there.
+- **Badges nearer than 5 to their word.** "Y" is gone from "Select" in the tour. The same rule everywhere would also take "Start" from the Enter key and "R1" from "?123" and "ABC", "L1" from "More" and others: with large letters, at the key size "Small", and on card 2 of the tour. Proposed: the 5 only for "Select" in the tour (`SELECT_CLEAR` in `Buttons.kt`), as it is built.
+- After his answer: version 0.3.0-rc32, code 34, as `CLAUDE.md` says.
 - Then the full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
 
 ## Only Paul can try
 
 Ember has never been tried on a phone, or on any device held upright or with a 4:3 screen. He hasn't reported on any of this yet:
 
+- **G2, new in rc32:** Select, then B: back to the letters, and the keyboard stays. B, A or Start held while Ember's settings come to the front do nothing there. "What you copy shows here" in the edit tools. Android's own bars are dimmed too behind "About Ember" and the "Controller" list: no picture shows them.
 - **G2, new in rc31:** "Follow system": Android switches between light and dark while the keyboard is open over an app, and while it is closed; Android's start screen afterwards. The preview beside the theme rows. "Private by design" is whole, also with his letter size. On a row that Hearth sets a tap says so, and A does nothing. "Clear all" in the recent apps, also straight from Ember's settings: Ember stays the keyboard. The chime of a message ("Source code" without a browser).
 - **Phone or small screen, new in rc31:** the setup's row "Theme" and its list; card 3 of the tour: the buttons beside the words on the low keys.
 - **G2, new in rc24:** the left stick in "Try it" from the settings and in other apps, also pushed while the keyboard opens, and held diagonally: it stops when it is let go. The buttons on the keys at key size "Small".
@@ -40,7 +36,6 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 
 ## Open faults and known limits
 
-- **B in the edit tools seems to close the keyboard too** (found in the code on 2 January, not tried): pressed, it goes back to the letters; let go, `onKeyUp` finds the letters and closes the keyboard. No test covers it. Proposed for rc32, waits for Paul.
 - **"Clear all" in the G2's recent apps took Ember's place as the default keyboard away** (Paul, 1 January), when Ember's settings were among them: a forced stop, after which Android chooses another keyboard for good. Since rc31 the settings stay out of the recent apps. Android can still show the app that was open last: Paul has to try that.
 - In rc23 and older the left stick can move on by itself after it is let go; corrected in rc24, Paul has to try it.
 - A PIN field that the app doesn't mark as one shows the key popups. Paul: fine.
@@ -83,6 +78,9 @@ Ember has never been tried on a phone, or on any device held upright or with a 4
 - "Latest debug build" (25 December, a Firelight build) stays; the full release replaces it.
 
 - **Licences:** the kit leaves out lines made only of dashes or equals signs and joins the others; a test checks that no word is lost. The texts come from `LICENSE` and `NOTICE.md`; a new part goes into `NOTICE.md` and `emberLicences` (a test compares them). The settings stay behind the page unseen, so the focus is on its row again afterwards. Start does nothing there, as in the old window.
+
+- **An empty clipboard history** says "What you copy shows here" in the middle row: a key without an action but with a label (`CLIPS_EMPTY`). From 640 wide.
+- **A, B and Start** count in the settings only when they went down there (`beganHere`); a cancelled press does nothing.
 
 ## Decided against
 
