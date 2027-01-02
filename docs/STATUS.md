@@ -6,7 +6,17 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Build only on Paul's "start". Nothing else is on it yet.
+**0.3.0-rc33 with kit gamma** (`a0cf8f7`, 46 in the code). Build only on Paul's "start". The round is `rounds/rc33.md` on the kit's `main` ("For every app" and "Ember"), the picture `mockups/30-ember-centred-keys.jpg`, B: read both again at the start.
+
+- **Every letter and sign stands in the middle of its key,** with and without a badge, on every layer, key size and theme: `EmberBadge.down` goes. Comma and point in the middle by their ink, also without badges.
+- **One badge:** 12 high, letters of 9, 2 from the key's edge. It replaces the two sizes, and the signs on the lower edge of low keys (rc24).
+- **Where the badge would touch the sign** it goes, and the bar says that button. "Touch" here: less than 2 free between what is drawn of both.
+- **Test:** every sign at the same place with and without badges. From the kit nothing else; the keyboard stays solid.
+- **To settle with Paul before the start** (the proposal stands first):
+  1. The tour's lowest keys have the badge beside the word, both together in the middle (rc31), so the word isn't. Proposed: the word in the middle there too, and the badge only where it has room.
+  2. "Select" in the tour keeps its "Y" only from 5 (rc32). Proposed: the same rule as everywhere, so the 5 goes.
+  3. The tour's keyboard has no bar to name a button without a badge. Proposed: card 2 shows its list as soon as one badge has no room.
+  4. At 2 from the edge the focus ring (2 wide, inside the key) runs over the badge's outer corner on the focused key. Proposed: leave it at 2; the test that wants 1 free there allows it on that key only.
 
 - The full 0.3.0, if everything is right, on his word (his plan of 31 December). The guide chat checks the whole app once before it.
 
