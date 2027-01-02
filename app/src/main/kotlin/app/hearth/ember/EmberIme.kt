@@ -1,8 +1,16 @@
 package app.hearth.ember
 
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
+import androidx.compose.ui.unit.dp
+import app.hearth.ember.firelight.FireController
+import app.hearth.ember.firelight.FireSound
+import app.hearth.ember.firelight.FireSpec
+import app.hearth.ember.firelight.fireControllerInUse
+import app.hearth.ember.firelight.fireShowsHints
+import app.hearth.ember.firelight.FireSounds
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -59,14 +67,127 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         savedState.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = Prefs(this)
+        lastConfig = Configuration(resources.configuration)
+        FireSounds.init(this, FireSound.Key)
+        FireController.start(this)
         HearthTheme.addListener(hearthChanged)
+        (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).addPrimaryClipChangedListener(clipListener)
+        // which emoji this device can draw: asked once, away from the screen's thread (an older Android draws fewer)
+        Thread {
+            val paint = android.graphics.Paint()
+            val groups = EMOJI_GROUPS.map { (name, list) -> name to list.split(' ').filter { it.isNotEmpty() && paint.hasGlyph(it) } }.filter { it.second.isNotEmpty() }
+            handler.post { drawable = groups; refreshEmoji() }
+        }.start()
     }
 
-    private val hearthChanged: () -> Unit = { kb.look = resolveLook(prefs) }
+    // ---------------------------------------------------------------- clipboard history
+
+    /**
+     * What was copied lately, newest first, with when: only in this process's memory, never written anywhere, gone
+     * when the keyboard restarts, and each entry for an hour at most. Only while the switch is on, never while Ember is
+     * in a password field, and never what an app marks as sensitive (a copied password, from Android 13 on).
+     */
+    private val copied = mutableListOf<Pair<String, Long>>()
+
+    private val clipListener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
+        if (!prefs.clipHistory || kb.password) return@OnPrimaryClipChangedListener
+        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val clip = try { cm.primaryClip } catch (_: Exception) { null } ?: return@OnPrimaryClipChangedListener
+        if (clip.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return@OnPrimaryClipChangedListener
+        val text = clip.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.takeIf { it.isNotBlank() } ?: return@OnPrimaryClipChangedListener
+        copied.removeAll { it.first == text }
+        copied.add(0, text to SystemClock.elapsedRealtime())
+        while (copied.size > CLIPS) copied.removeAt(copied.lastIndex)
+        updateClips()
+    }
+
+    /** Drops what is older than an hour (or all of it, with the switch off) and shows the rest beside the edit tools. */
+    private fun updateClips() {
+        val now = SystemClock.elapsedRealtime()
+        if (!prefs.clipHistory) copied.clear()
+        copied.removeAll { now - it.second > CLIP_KEPT_MS }
+        val rowsBefore = kb.clipRows
+        kb.clips = if (!prefs.clipHistory) null else copied.map { (text, at) ->
+            val min = ((now - at) / 60_000).toInt()
+            text.replace('\n', ' ').trim().let { if (it.length > 40) it.take(40).trim() + "\u2026" else it } + "  \u00B7  " + if (min < 1) "now" else "$min min"
+        }
+        // on a narrow screen the entries' row above the tools comes or goes: the focus stays on its key
+        if (kb.layer == Layer.EDIT) kb.row = (kb.row + kb.clipRows - rowsBefore).coerceAtLeast(0)
+        kb.clampFocus()
+    }
+
+    /** Takes one entry out of the history. One that has just run out of its hour is gone already. */
+    private fun removeClip(i: Int) {
+        if (i in copied.indices) copied.removeAt(i)
+        updateClips()
+    }
+
+    /** A key was tapped. While a letter's accents show, a tap on that letter only closes them. */
+    internal fun tapKey(r: Int, c: Int) {
+        val close = kb.accents != null && r == kb.row && c == kb.col
+        kb.accents = null
+        if (close) return
+        kb.row = r
+        kb.col = c
+        kb.focused()?.act?.let(::perform)
+    }
+
+    private fun pasteClip(i: Int) {
+        val text = copied.getOrNull(i)?.first ?: return
+        currentInputConnection?.commitText(text, 1)
+        updateAutoCaps()
+    }
+
+    /** The emoji groups with what this device can draw; Recent is put before them each time the panel opens. */
+    private var drawable: List<Pair<String, List<String>>> = emptyList()
+
+    private fun refreshEmoji() {
+        val recent = prefs.recentEmoji.split(' ').filter { it.isNotEmpty() }
+        val before = kb.emojiGroups.getOrNull(kb.emojiGroup)?.first
+        kb.emojiGroups = (if (recent.isEmpty()) emptyList() else listOf("Recent" to recent)) + drawable
+        kb.emojiGroup = kb.emojiGroups.indexOfFirst { it.first == before }.coerceAtLeast(0)
+    }
+
+    /** Opens the emoji, on Recent when there are any, at the top. */
+    private fun openEmoji() {
+        refreshEmoji()
+        kb.layer = Layer.EMOJI
+        kb.accents = null
+        kb.emojiTab(0)
+    }
+
+    /** Keeps the last emoji typed, newest first, on this device only: no text, only the emoji. */
+    private fun rememberEmoji(e: String) {
+        val list = listOf(e) + prefs.recentEmoji.split(' ').filter { it.isNotEmpty() && it != e }
+        prefs.recentEmoji = list.take(RECENT_EMOJI).joinToString(" ")
+    }
+
+    private val hearthChanged: () -> Unit = { kb.look = resolveLook(prefs, systemDark) }
+
+    /** Whether the bar under the keys (hints or touch buttons) is settled: until the keyboard closes or the screen turns, so its height never changes while someone types. */
+    private var barSettled = false
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        barSettled = false
+    }
+
+    private var lastConfig: Configuration? = null
+    /** When Android last switched between light and dark, and the field Ember was in ([fieldOf]). */
+    private var switchedAt = Long.MIN_VALUE / 2
+    private var field: Triple<String?, Int, Int>? = null
+    private fun fieldOf(info: EditorInfo) = Triple(info.packageName, info.fieldId, info.inputType)
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        val what = lastConfig?.diff(newConfig) ?: 0
+        lastConfig = Configuration(newConfig)
+        val switched = what and ActivityInfo.CONFIG_UI_MODE != 0
+        // before super: it may open the keyboard again at once, see onStartInputView
+        if (switched) switchedAt = SystemClock.uptimeMillis()
+        // light or dark alone changes no height: what stands under the keys stays as it is
+        if (!switched || what and SIZES != 0) barSettled = false
         super.onConfigurationChanged(newConfig)
-        // Android may have switched between light and dark
+        kb.look = resolveLook(prefs, systemDark)
         if (isInputViewShown && (prefs.matchHearth || prefs.hearthLayout)) HearthTheme.refresh(this, prefs)
     }
 
@@ -84,15 +205,28 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             setContent {
                 KeyboardView(
                     kb,
-                    onKey = { r, c -> kb.accents = null; kb.row = r; kb.col = c; kb.focused()?.act?.let(::perform) },
+                    onKey = ::tapKey,
                     onHint = ::pad,
                     onHold = { r, c -> kb.row = r; kb.col = c; openAccents() },
                     onAccent = { i -> kb.accentIndex = i; typeAccent() },
+                    onRemoveClip = ::removeClip,
                 )
             }
         }
         view = v
         return v
+    }
+
+    /**
+     * The clear strip above the keys is only there for the popups of the top row: for Android the keyboard starts under it.
+     * So the app behind doesn't move up for it, and a touch there goes to the app (what lies above the visible edge isn't Ember's).
+     */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        if (!isInputViewShown) return
+        outInsets.contentTopInsets += kb.strip
+        outInsets.visibleTopInsets += kb.strip
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
     }
 
     // Show the keys even when Android thinks a hardware keyboard is there (some handhelds report their buttons as one),
@@ -104,14 +238,29 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        kb.look = resolveLook(prefs)
+        // Android switched between light and dark and opens the keyboard again in the same field (before Android 12 always, later when the app
+        // behind starts again): the layer, the focus, Shift and open accents stay
+        val goesOn = SystemClock.uptimeMillis() - switchedAt < SWITCH_MS && fieldOf(info) == field
+        field = fieldOf(info)
+        kb.look = resolveLook(prefs, systemDark)
+        kb.animate = app.hearth.ember.firelight.ember.emberAnimate(this)
         if (prefs.matchHearth || prefs.hearthLayout) HearthTheme.show(this, this, prefs)
         kb.triggersCursor = prefs.triggersCursor
         kb.keySize = prefs.keySize
+        kb.layout = prefs.letters
         kb.showHints = prefs.showHints
+        kb.popups = prefs.keyPopups
+        val width = resources.configuration.screenWidthDp.dp
+        if (!barSettled) {
+            barSettled = true
+            kb.narrow = width < FireSpec.NARROW
+            kb.touch = !fireShowsHints(width, fireControllerInUse(prefs.controllerMode))
+        }
         kb.wrapRows = prefs.wrapRows
-        kb.accents = null
+        if (!goesOn) kb.accents = null
         readField(info)
+        updateClips()
+        if (goesOn) return
         if (!restarting) {
             kb.selecting = false
             val cls = info.inputType and InputType.TYPE_MASK_CLASS
@@ -132,6 +281,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         handler.removeCallbacks(openHeld)
         heldKey = null
         kb.accents = null
+        kb.pressed.clear()
         HearthTheme.hide(this, this)
         // only for "Start on the last key used", and never from a password field: the key could be its last character
         if (prefs.startLastKey && kb.layer == Layer.LETTERS && !kb.password) prefs.lastKey = "${kb.row}:${kb.col}"
@@ -140,6 +290,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).removePrimaryClipChangedListener(clipListener)
+        copied.clear()
         HearthTheme.removeListener(hearthChanged)
         HearthTheme.hide(this, this)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -206,19 +358,35 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        FireController.onKey(event)
         if (!isInputViewShown) return super.onKeyDown(keyCode, event)
         val p = mapPad(keyCode) ?: return super.onKeyDown(keyCode, event)
         if (keyCode == KeyEvent.KEYCODE_BUTTON_L2 || keyCode == KeyEvent.KEYCODE_BUTTON_R2) sawTriggerKeys = true
+        if (event.repeatCount > 0 && taken[keyCode] != event.downTime) {
+            // held since before Ember opened: the app got the press, so onKeyUp leaves it the release, and the repeats
+            // go nowhere. Repeats that Android makes from a hat or stick (FALLBACK) say that direction is an old one.
+            if ((event.flags and KeyEvent.FLAG_FALLBACK) != 0) heldBefore.oldRepeat()
+            return true
+        }
+        if (event.repeatCount == 0) echoes -= keyCode
+        // a press that Android made from a movement Ember has seen: it has moved for it already, or the push was the app's
+        if (isDirection(mapPad(keyCode)) && event.repeatCount == 0 && (event.flags and KeyEvent.FLAG_FALLBACK) != 0 && event.eventTime <= movedAt) { echoes += keyCode; return true }
         taken[keyCode] = event.downTime
-        val direction = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
+        // every press of B starts anew: what an earlier one did no longer counts
+        if (p == Pad.BACK && event.repeatCount == 0) backIsDone = false
+        val direction = isDirection(p)
         if (direction) {
             // Ember repeats the move itself, so holding can speed it up; Android's own repeats are left out
-            if (event.repeatCount == 0) startHold(p, 1f)
+            if (event.repeatCount == 0) {
+                startHold(p, 1f)
+                stickHeld = false
+                madeUp = (event.flags and KeyEvent.FLAG_FALLBACK) != 0
+            }
             return true
         }
         if (kb.accents != null && p == Pad.BACK) {
             // closes the accents only; the release must not close the keyboard as well
-            if (event.repeatCount == 0) { kb.accents = null; backClosedAccents = true }
+            if (event.repeatCount == 0) { kb.accents = null; backIsDone = true }
             return true
         }
         if (p == Pad.CONFIRM && kb.accents == null) {
@@ -237,17 +405,25 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 ((p == Pad.L2 || p == Pad.R2) && prefs.triggersCursor)
             if (!repeats) return true
         }
-        // B closes the keyboard when it is let go, so the whole press stays with Ember
+        // B closes the keyboard when it is let go, so the whole press stays with Ember. In the edit tools it goes back to the letters (or from an
+        // entry to the tools) at once, and then the release must not close the keyboard as well
+        if (p == Pad.BACK && kb.layer == Layer.EDIT) backIsDone = true
         if (p != Pad.BACK || kb.layer == Layer.EDIT) pad(p)
         return true
     }
 
+    private fun isDirection(p: Pad?) = p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT
+
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (echoes.remove(keyCode)) return true
         val down = taken[keyCode]
-        if (down != null && down == event.downTime) {
+        val p = mapPad(keyCode)
+        val direction = isDirection(p)
+        // Android makes D-pad presses from a stick that the app was given (FALLBACK); their release has a downTime of its own
+        if (down != null && (down == event.downTime || direction && (event.flags and KeyEvent.FLAG_FALLBACK) != 0)) {
             taken.remove(keyCode)
-            val p = mapPad(keyCode)
-            if (p == held && (p == Pad.UP || p == Pad.DOWN || p == Pad.LEFT || p == Pad.RIGHT)) stopHold()
+            // a stick that has taken over goes on until it is let go itself
+            if (direction && p == held && !stickHeld) stopHold()
             if (heldKey == keyCode) {
                 heldKey = null
                 handler.removeCallbacks(openHeld)
@@ -255,8 +431,8 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 kb.focused()?.act?.let(::perform)
                 return true
             }
-            if (p == Pad.BACK && backClosedAccents) { backClosedAccents = false; return true }
-            if (mapPad(keyCode) == Pad.BACK && kb.layer != Layer.EDIT && isInputViewShown) requestHideSelf(0)
+            // a press that Android cancels closes nothing
+            if (p == Pad.BACK && !backIsDone && !event.isCanceled && kb.layer != Layer.EDIT && isInputViewShown) hide()
             return true
         }
         return super.onKeyUp(keyCode, event)
@@ -264,8 +440,13 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
 
     // ---------------------------------------------------------------- accents
 
+    /** For the tests: told each time Ember closes its keyboard. */
+    internal var hidden: (() -> Unit)? = null
+    private fun hide() { hidden?.invoke(); requestHideSelf(0) }
+
     private var heldKey: Int? = null
-    private var backClosedAccents = false
+    /** The press of B that is going on has done its work already, when it went down: it closed the accents, or left the edit tools. */
+    private var backIsDone = false
     private val openHeld = Runnable {
         heldKey = null
         openAccents()
@@ -297,6 +478,16 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             return
         }
         val edit = kb.layer == Layer.EDIT
+        val emoji = kb.layer == Layer.EMOJI
+        val clip = kb.focused()?.act as? Act.Clip
+        if (clip != null && (p == Pad.X || p == Pad.BACK)) {
+            // an entry that has just run out of its hour is gone already: then there is nothing to remove
+            if (p == Pad.X) { removeClip(clip.index) }
+            // back to the tools: below the entries, or on the last one of the row
+            else if (kb.clipRows > 0) { kb.row = 2; kb.col = 2 }
+            else kb.col = kb.rows()[kb.row].indexOfLast { it.act != null && it.act !is Act.Clip }.coerceAtLeast(0)
+            return
+        }
         when (p) {
             Pad.UP -> kb.move(0, -1)
             Pad.DOWN -> kb.move(0, 1)
@@ -305,16 +496,22 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             Pad.CONFIRM -> kb.focused()?.act?.let(::perform)
             Pad.X -> perform(Act.Delete)
             Pad.Y -> perform(if (edit) Act.SelectToggle else Act.Space)
-            Pad.BACK -> if (edit) perform(Act.Letters) else requestHideSelf(0)
-            Pad.L1 -> if (!edit) perform(Act.Shift)
-            Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS) Act.Letters else Act.Symbols)
-            Pad.L2 -> if (prefs.triggersCursor) perform(Act.CursorLeft)
-            Pad.R2 -> if (prefs.triggersCursor) perform(Act.CursorRight)
+            Pad.BACK -> if (edit) perform(Act.Letters) else hide()
+            Pad.L1 -> when {
+                // the other page of symbols; Shift stays as it was on the letters
+                kb.layer == Layer.SYMBOLS || kb.layer == Layer.MORE -> { feedback(Act.MoreSymbols); kb.turnInPlace() }
+                !edit && !emoji -> perform(Act.Shift)
+            }
+            Pad.R1 -> perform(if (kb.layer == Layer.SYMBOLS || kb.layer == Layer.MORE || emoji) Act.Letters else Act.Symbols)
+            // in the emoji L2 and R2 switch groups
+            Pad.L2 -> if (emoji) kb.emojiTab(kb.emojiGroup - 1) else if (prefs.triggersCursor) perform(Act.CursorLeft)
+            Pad.R2 -> if (emoji) kb.emojiTab(kb.emojiGroup + 1) else if (prefs.triggersCursor) perform(Act.CursorRight)
             Pad.L3 -> perform(Act.FieldBack)
             Pad.R3 -> perform(Act.FieldNext)
             Pad.SELECT -> perform(Act.EditTools)
             Pad.START -> perform(Act.Enter)
             Pad.SETTINGS -> perform(Act.Settings)
+            Pad.CLOSE -> hide()
         }
     }
 
@@ -378,8 +575,30 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         handler.removeCallbacks(repeatMove)
     }
 
-    // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open.
+    // Sticks, hats and analog triggers come as motion events. Ember takes them while it is open, but the app also gets the
+    // news that everything is at rest: a press from before Ember opened would never end for it otherwise.
     private var stickHeld = false
+    /** The direction being held is a press that Android made from the stick or hat. */
+    private var madeUp = false
+
+    /**
+     * Where the stick points. Held near a diagonal it wobbles between two directions: the one it has stays until the other is clearly stronger.
+     */
+    private fun stickDirection(x: Float, y: Float): Pad {
+        val now = held.takeIf { stickHeld }
+        val sideways = when (now) {
+            Pad.LEFT, Pad.RIGHT -> abs(y) <= abs(x) * CLEARLY
+            Pad.UP, Pad.DOWN -> abs(x) > abs(y) * CLEARLY
+            else -> abs(x) > abs(y)
+        }
+        return if (sideways) (if (x < 0) Pad.LEFT else Pad.RIGHT) else (if (y < 0) Pad.UP else Pad.DOWN)
+    }
+    private val heldBefore = HeldBefore()
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        heldBefore.opened(SystemClock.uptimeMillis())
+    }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (!isInputViewShown) return super.onGenericMotionEvent(event)
@@ -387,29 +606,60 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
             (event.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
         if (!joystick || event.action != MotionEvent.ACTION_MOVE) return super.onGenericMotionEvent(event)
 
-        val hx = event.getAxisValue(MotionEvent.AXIS_HAT_X)
-        val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        val sx = if (prefs.stickMoves) event.getAxisValue(MotionEvent.AXIS_X) else 0f
-        val sy = if (prefs.stickMoves) event.getAxisValue(MotionEvent.AXIS_Y) else 0f
+        // Android bundles quick movements into one event: each moment in it counts, in its order. Looking only at the last one, a push that was let go
+        // within the event would seem never to have been there
+        var mine = false
+        for (i in 0 until event.historySize) if (moment(event.getHistoricalEventTime(i)) { event.getHistoricalAxisValue(it, i) } == Moment.Pushed) mine = true
+        val last = moment(event.eventTime) { event.getAxisValue(it) }
+        movedAt = event.eventTime
+        // The app gets the news that everything is at rest, but not with a push of Ember's inside: Android reads that too, makes a D-pad press of it,
+        // and the focus would move a second time
+        return mine || last != Moment.Rest
+    }
+
+    /** When the last movement came that Ember has seen. */
+    private var movedAt = Long.MIN_VALUE
+    /** D-pad presses that Android made from a push Ember had already seen; their release goes nowhere either. */
+    private val echoes = HashSet<Int>()
+
+    /** What a moment of the sticks was: everything at rest, a little tilt, a push of Ember's (from here on Android makes a D-pad press of it), or a push from before Ember opened ([HeldBefore]). */
+    private enum class Moment { Rest, Tilted, Pushed, Old }
+
+    /** One moment of the sticks, hats and triggers, at [time], with [axis] telling where each one is. */
+    private fun moment(time: Long, axis: (Int) -> Float): Moment {
+        val hx = axis(MotionEvent.AXIS_HAT_X)
+        val hy = axis(MotionEvent.AXIS_HAT_Y)
+        val sx = if (prefs.stickMoves) axis(MotionEvent.AXIS_X) else 0f
+        val sy = if (prefs.stickMoves) axis(MotionEvent.AXIS_Y) else 0f
         val hat = abs(hx) > 0.5f || abs(hy) > 0.5f
         val dir: Pad? = when {
             abs(hx) > 0.5f || abs(hy) > 0.5f -> if (abs(hx) > abs(hy)) (if (hx < 0) Pad.LEFT else Pad.RIGHT) else (if (hy < 0) Pad.UP else Pad.DOWN)
-            abs(sx) > 0.6f || abs(sy) > 0.6f -> if (abs(sx) > abs(sy)) (if (sx < 0) Pad.LEFT else Pad.RIGHT) else (if (sy < 0) Pad.UP else Pad.DOWN)
+            abs(sx) > 0.6f || abs(sy) > 0.6f -> stickDirection(sx, sy)
             stickHeld && held != null && (abs(sx) > 0.35f || abs(sy) > 0.35f) -> held
             else -> null
         }
+        val lt = maxOf(axis(MotionEvent.AXIS_LTRIGGER), axis(MotionEvent.AXIS_BRAKE))
+        val rt = maxOf(axis(MotionEvent.AXIS_RTRIGGER), axis(MotionEvent.AXIS_GAS))
+        val resting = HeldBefore.atRest(
+            hx, hy, axis(MotionEvent.AXIS_X), axis(MotionEvent.AXIS_Y),
+            axis(MotionEvent.AXIS_Z), axis(MotionEvent.AXIS_RZ), lt, rt,
+        )
+        val released = !hat && abs(sx) <= 0.35f && abs(sy) <= 0.35f && lt < 0.3f && rt < 0.3f
+        if (heldBefore.ignores(dir != null || lt > 0.6f || rt > 0.6f, released, time)) return Moment.Old
+
         val t = if (hat) 1f else maxOf(abs(sx), abs(sy)).coerceAtMost(1f)
-        if (dir != null && dir == held) tilt = t
-        else if (dir != null) { startHold(dir, t); stickHeld = true }
-        else if (stickHeld) { stopHold(); stickHeld = false }
+        if (dir != null) { if (dir == held) tilt = t else startHold(dir, t); stickHeld = true; madeUp = false }
+        else if (stickHeld || madeUp && released) { stopHold(); stickHeld = false; madeUp = false }
 
         if (!sawTriggerKeys && prefs.triggersCursor) {
-            val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
-            val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
             if (lt > 0.6f && !ltDown) { ltDown = true; perform(Act.CursorLeft) } else if (lt < 0.3f) ltDown = false
             if (rt > 0.6f && !rtDown) { rtDown = true; perform(Act.CursorRight) } else if (rt < 0.3f) rtDown = false
         }
-        return true
+        return when {
+            resting -> Moment.Rest
+            maxOf(abs(hx), abs(hy), abs(axis(MotionEvent.AXIS_X)), abs(axis(MotionEvent.AXIS_Y))) >= 0.5f -> Moment.Pushed
+            else -> Moment.Tilted
+        }
     }
 
     // ---------------------------------------------------------------- typing
@@ -418,20 +668,23 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         val v = view ?: return
         if (prefs.haptics) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (prefs.clickSound) {
-            val am = getSystemService(AUDIO_SERVICE) as AudioManager
-            val fx = when (a) {
-                Act.Delete -> AudioManager.FX_KEYPRESS_DELETE
-                Act.Space -> AudioManager.FX_KEYPRESS_SPACEBAR
-                Act.Enter -> AudioManager.FX_KEYPRESS_RETURN
-                else -> AudioManager.FX_KEYPRESS_STANDARD
-            }
-            am.playSoundEffect(fx, -1f)
+            // Firelight's key sounds, on the media volume (a handheld's volume keys often change only that one): as loud as
+            // Android's media volume, or as Hearth's "Sound volume" with "Follow Hearth's Sound volume"
+            FireSounds.volume = emberVolume(prefs)
+            FireSounds.play(
+                when (a) {
+                    Act.Delete -> FireSound.KeyDelete
+                    Act.Space -> FireSound.KeySpace
+                    Act.Enter -> FireSound.KeyEnter
+                    else -> FireSound.Key
+                },
+            )
         }
     }
 
     fun perform(a: Act) {
         if (a == Act.Settings) {
-            requestHideSelf(0)
+            hide()
             startActivity(android.content.Intent(this, SettingsActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
@@ -440,6 +693,7 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         when (a) {
             is Act.Text -> {
                 ic.commitText(a.s, 1)
+                if (kb.layer == Layer.EMOJI) rememberEmoji(a.s)
                 if (kb.shift == ShiftState.ONCE || kb.shift == ShiftState.AUTO) kb.shift = ShiftState.OFF
                 updateAutoCaps()
             }
@@ -475,11 +729,15 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
                 }
                 lastShiftAt = now
             }
-            Act.Symbols -> { kb.layer = Layer.SYMBOLS; kb.accents = null; kb.clampFocus() }
+            Act.Symbols -> if (kb.layer == Layer.MORE) kb.turnPage(Layer.SYMBOLS) else { kb.layer = Layer.SYMBOLS; kb.accents = null; kb.clampFocus() }
+            Act.MoreSymbols -> kb.turnPage(Layer.MORE)
+            Act.Emoji -> openEmoji()
+            is Act.Clip -> pasteClip(a.index)
             Act.Letters -> { kb.layer = Layer.LETTERS; kb.selecting = false; kb.clampFocus() }
             Act.EditTools -> {
+                updateClips()
                 kb.layer = if (kb.layer == Layer.EDIT) Layer.LETTERS else Layer.EDIT
-                if (kb.layer == Layer.EDIT) { kb.row = 1; kb.col = 2 } else kb.selecting = false
+                if (kb.layer == Layer.EDIT) { kb.row = 1 + kb.clipRows; kb.col = 2 } else kb.selecting = false
                 kb.clampFocus()
             }
             Act.CursorLeft -> key(KeyEvent.KEYCODE_DPAD_LEFT, selectMeta())
@@ -564,3 +822,18 @@ class EmberIme : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, Save
         kb.shift = if (ic.getCursorCapsMode(info.inputType) != 0) ShiftState.AUTO else ShiftState.OFF
     }
 }
+
+/** How many emoji Recent keeps. */
+private const val RECENT_EMOJI = 30
+
+/** The clipboard history keeps the last three copied, each for an hour. */
+private const val CLIPS = 3
+private const val CLIP_KEPT_MS = 60 * 60 * 1000L
+/** How long after Android switched between light and dark the same field goes on where it was. */
+private const val SWITCH_MS = 2000L
+/** What changes the keyboard's size. */
+private const val SIZES = ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_SCREEN_SIZE or ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+    ActivityInfo.CONFIG_SCREEN_LAYOUT or ActivityInfo.CONFIG_DENSITY or ActivityInfo.CONFIG_FONT_SCALE
+
+/** How much stronger the other axis of the stick has to be before the direction changes. */
+private const val CLEARLY = 1.3f

@@ -1,7 +1,6 @@
 package app.hearth.ember
 
 import android.content.Context
-import android.content.res.Configuration
 import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
@@ -87,7 +86,7 @@ object HearthTheme {
         if (running) { again = true; return }
         running = true
         val app = ctx.applicationContext
-        val dark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val dark = ctx.systemDark
         io.execute {
             runCatching { OldHearthFolder.takeOver(app, prefs) }
             val answer = ask(app, dark)
@@ -97,8 +96,10 @@ object HearthTheme {
                 status = if (answer != null) Status.FOUND else Status.MISSING
                 installed = there
                 if (answer != null) {
-                    prefs.hearthLook = answer.first.save()
-                    prefs.hearthConfirm = answer.second
+                    prefs.hearthLook = answer.look.save()
+                    prefs.hearthConfirm = answer.confirm
+                    prefs.hearthLetter = answer.letter
+                    prefs.hearthVolume = answer.volume ?: -1
                     observe(app, prefs)
                 }
                 listeners.toList().forEach { it() }
@@ -123,8 +124,11 @@ object HearthTheme {
         }
     }
 
-    /** Hearth's look and its confirm button, or null when there is no usable answer. */
-    private fun ask(app: Context, dark: Boolean): Pair<HearthLook, String>? {
+    /** Hearth's look, its confirm button, the letter on it ("" when Hearth doesn't say) and its sound volume (0 to 100, null from an older Hearth). */
+    private class Answer(val look: HearthLook, val confirm: String, val letter: String, val volume: Int?)
+
+    /** Hearth's answer, or null when there is no usable one. */
+    private fun ask(app: Context, dark: Boolean): Answer? {
         val cancel = CancellationSignal()
         val stop = Runnable { cancel.cancel() }
         main.postDelayed(stop, 3000)
@@ -138,7 +142,7 @@ object HearthTheme {
         }
     }
 
-    private fun read(c: Cursor): Pair<HearthLook, String>? {
+    private fun read(c: Cursor): Answer? {
         fun text(name: String): String? = c.getColumnIndex(name).takeIf { it >= 0 }?.let { c.getString(it) }
         fun color(name: String): Color = readColor(requireNotNull(text(name)))
         if ((text("format")?.toIntOrNull() ?: 0) < 1) return null
@@ -148,7 +152,12 @@ object HearthTheme {
         )
         // the names go into one saved line, which is split at "|"
         val look = HearthLook(pal, text("mode").orEmpty().replace("|", ""), text("accentName").orEmpty().replace("|", ""))
-        return look to text("confirm").orEmpty().takeIf { it == "bottom" || it == "right" }.orEmpty()
+        val confirm = text("confirm").orEmpty().takeIf { it == "bottom" || it == "right" }.orEmpty()
+        // Hearth's "Sound volume", which Ember's key sounds follow (the column came with Hearth 0.3.0)
+        val volume = text("soundVolume")?.toIntOrNull()?.coerceIn(0, 100)
+        // what is printed on that button (the column came with Hearth's kit 32; empty while nobody answered there)
+        val letter = text("confirmLetter").orEmpty().takeIf { it == "A" || it == "B" }.orEmpty()
+        return Answer(look, confirm, letter, volume)
     }
 
     private fun isInstalled(app: Context): Boolean = try {

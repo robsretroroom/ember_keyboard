@@ -7,19 +7,25 @@
     <!-- to ask Hearth for its theme and button layout; Ember only reads them -->
     <queries>
         <package android:name="app.hearth.home" />
+        <package android:name="app.hearth.home.firelight" />
     </queries>
 
+    <!-- no backup: what Ember saves stays on the device, and a new install always starts with the setup (a backup brought "setup done" back) -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_backup"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:supportsRtl="true"
         android:theme="@style/Ember">
 
+        <!-- not among the recent apps: "Clear all" there stops an app, and Android then chooses another keyboard for good -->
         <activity
             android:name=".SettingsActivity"
             android:exported="true"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -30,7 +36,7 @@
         <service
             android:name=".EmberIme"
             android:exported="true"
-            android:label="@string/app_name"
+            android:label="${appLabel}"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />

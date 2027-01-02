@@ -15,6 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The Firelight kit, from its own repo, at the version this app links to.
+      - name: Fetch the Firelight kit
+        run: git submodule update --init firelight_kit
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -53,6 +57,24 @@ jobs:
           name: ember-apk
           path: |
             app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # The Firelight alpha (0.2.9.9): its own app that installs beside the normal one. Only from the firelight-kit
+      # branch, never released: the APKs are on the run's page.
+      - name: Build the Firelight alpha
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle -Pfirelight=true assembleRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        with:
+          name: ember-firelight-alpha
+          path: |
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
@@ -99,3 +121,92 @@ jobs:
           gh release create latest-debug Ember.apk Ember-debug.apk Ember.sha256 \
             --prerelease --target "$GITHUB_SHA" --title "Latest debug build" \
             --notes "Rolling build of the latest commit (${GITHUB_SHA::7}), for testing. It can be unfinished. Use the numbered releases for everyday use. Ember.apk is the optimized build, Ember-debug.apk is slow and only for debugging."
+
+  # The Firelight tests and pictures, beside the build of the alpha instead of after it (as in Hearth).
+  pictures:
+    if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Firelight kit, from its own repo, at the version this app links to.
+      - name: Fetch the Firelight kit
+        run: git submodule update --init firelight_kit
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      # The library the tests run on. Its server sometimes refuses the download, so it is kept from one run to the next.
+      - uses: actions/cache/restore@v4
+        id: stored
+        continue-on-error: true
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.13-sdk34
+
+      # "[only EmberTouchTest]" in the commit's message runs only that class (or several, with spaces between), after a run that failed.
+      # The full run comes at the end, without it. The message goes through the environment and a strict pattern, never into a command.
+      - name: Which tests run
+        id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          MESSAGE=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.message)
+          ONLY=$(printf '%s' "$MESSAGE" | grep -oP '\[only \K[A-Za-z0-9_. ]+(?=\])' | head -1 || true)
+          echo "only=$ONLY" >> "$GITHUB_OUTPUT"
+          if [ -n "$ONLY" ]; then echo "::notice::Only $ONLY: this is not the full check"; else echo "The full check"; fi
+
+      - name: Only the named tests
+        if: steps.which.outputs.only != ''
+        env:
+          ONLY: ${{ steps.which.outputs.only }}
+        run: |
+          read -ra CLASSES <<< "$ONLY"
+          tools/run-tests.sh "${CLASSES[@]}"
+
+      # The buttons and the D-pad while Ember opens, is open and is let go.
+      - name: Test the controller
+        id: controller
+        if: steps.which.outputs.only == ''
+        run: tools/run-tests.sh EmberImeHeldTest EmberTouchTest
+
+      # Pictures of the Firelight screens (FirelightShotsTest). A failed test fails the job; the pictures that were drawn are still compared. A changed
+      # picture alone fails nothing. They are drawn after a failure above too, so that one run shows everything that is wrong.
+      - name: Draw the Firelight pictures
+        if: steps.which.outputs.only == '' && !cancelled() && (success() || steps.controller.outcome == 'failure')
+        run: tools/run-tests.sh FirelightShotsTest
+
+      # Kept only when it is complete: after a refused download there is nothing to keep.
+      - name: Is the test library there
+        id: library
+        run: ls ~/.m2/repository/org/robolectric/android-all-instrumented/*/*.jar && echo "there=yes" >> "$GITHUB_OUTPUT" || true
+
+      - uses: actions/cache/save@v4
+        if: steps.library.outputs.there == 'yes' && steps.stored.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.13-sdk34
+
+      # Every picture compared with its saved reference in docs/firelight-pictures: what changed, what is new, what is gone. The changed and the new ones
+      # stand in the log, a FIREPIC line each. A changed picture that was not meant to change means something else moved along. See firelight_kit/FIRELIGHT.md.
+      - name: Compare the Firelight pictures
+        if: always()
+        continue-on-error: true
+        env:
+          ONLY: ${{ steps.which.outputs.only }}
+        run: |
+          if [ ! -d app/build/screens ]; then echo "No pictures were drawn"; exit 0; fi
+          python3 -m pip install --break-system-packages --only-binary :all: pillow || true
+          python3 tools/firelight-pictures.py compare app/build/screens docs/firelight-pictures --show --noise 1 ${ONLY:+--part}

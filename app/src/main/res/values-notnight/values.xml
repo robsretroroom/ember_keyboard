@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- While Android isn't dark: the start screen of the theme "Follow system", see SettingsActivity.startScreen(). -->
+<resources>
+    <style name="EmberSystem" parent="EmberLight" />
+</resources>
