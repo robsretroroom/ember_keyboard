@@ -1246,4 +1246,16 @@ class FirelightShotsTest {
     @Test fun rc32Empty43() = empty("rc32_empty_history_43")
     @Config(qualifiers = "w740dp-h2600dp-port-mdpi")
     @Test fun rc32EmptySideways() = empty("rc32_empty_history_sideways")
+
+    // ---- 0.3.0-rc33: every sign in the middle of its key, the smaller buttons: also at the key size "Large", and "Small" on a phone held sideways
+    @Config(qualifiers = "w830dp-h5600dp-port-mdpi")
+    @Test fun rc33LargeHandheld() = sheet("rc33_large_keys_handheld", false, size = 2)
+    @Config(qualifiers = "w830dp-h5600dp-port-mdpi")
+    @Test fun rc33LargeHandheldLarge() = sheet("rc33_large_keys_handheld_large", false, large = true, size = 2)
+    @Config(qualifiers = "w411dp-h5600dp-port-mdpi")
+    @Test fun rc33LargePhone() = sheet("rc33_large_keys_phone", true, size = 2)
+    @Config(qualifiers = "w780dp-h4600dp-port-mdpi")
+    @Test fun rc33SmallSideways() = sheet("rc33_small_keys_sideways", false, size = 0)
+    @Config(qualifiers = "w780dp-h4600dp-port-mdpi")
+    @Test fun rc33SmallSidewaysLarge() = sheet("rc33_small_keys_sideways_large", false, large = true, size = 0)
 }

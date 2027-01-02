@@ -882,8 +882,8 @@ private fun ButtonsTour(a: SettingsActivity, wide: Boolean, side: Dp) {
 
 /**
  * A tour card with the real keyboard, its buttons on their keys: the whole keyboard is lit, the card stands above it. On a short screen the keys
- * are at most [highest] high; where they get too low, the card takes the next of its [texts]. [instead]: what stands there when even the shortest
- * text leaves the keys too low for every button that has room on a key of the usual height.
+ * are at most [highest] high; where they get too low, the card takes the next of its [texts]. [instead]: what stands there when a button has no room
+ * on its key even with the shortest text: this keyboard has no bar to name it in (Paul, 2 January).
  */
 @Composable
 private fun KeysTour(
@@ -932,12 +932,8 @@ private fun KeysTour(
         // lower, and before they get too low for their words or their buttons the card says less
         val high = maxHeight
         fun keyRoom(card: Int) = ((high - with(density) { card.toDp() } - FireSpec.EDGE * 3) / small - 21.dp) / 5
-        fun tooLow(h: Dp): Boolean {
-            if (instead == null) return h < 30.dp
-            fun badges(at: Dp) = rooms.plan(kb, kb.layer, false, minOf(across, 1000.dp) - 20.dp, at).badges.size
-            // the badges of the usual size: lower keys have the list
-            return h < LOW_KEYS || badges(minOf(h, highest)) < badges(highest)
-        }
+        val most = if (roomy) keyHeight(kb.keySize) else highest
+        fun missing(h: Dp) = !rooms.plan(kb, kb.layer, false, minOf(across, 1000.dp) - 20.dp, h.coerceIn(24.dp, most)).all
         var less by remember(maxWidth, maxHeight, density.fontScale) { mutableIntStateOf(0) }
         if (instead != null && less > texts.lastIndex) {
             instead()
@@ -946,7 +942,10 @@ private fun KeysTour(
         var seen by remember { mutableStateOf(-1 to 0) }
         fun measured(card: Int) {
             cardH = card
-            if (!roomy && (less < texts.lastIndex || instead != null) && tooLow(keyRoom(card))) less++
+            if (instead == null) { if (!roomy && less < texts.lastIndex && keyRoom(card) < 30.dp) less++ }
+            // no shorter text helps a card with room, nor keys that are too low at their highest
+            else if (missing(if (roomy) keyRoom(card) else most)) less = texts.size
+            else if (!roomy && missing(keyRoom(card))) less++
         }
         // heard again for every text, also when the next one leaves the card as high as it was
         val now = less
@@ -955,7 +954,7 @@ private fun KeysTour(
             if (seen != now to card.height) { seen = now to card.height; measured(card.height) }
             layout(card.width, card.height) { card.place(0, 0) }
         }
-        kb.fitHeight = if (cardH == 0) null else keyRoom(cardH).coerceIn(24.dp, if (roomy) keyHeight(kb.keySize) else highest)
+        kb.fitHeight = if (cardH == 0) null else keyRoom(cardH).coerceIn(24.dp, most)
         // on a short screen everything starts 12 under the one-row card, so the card never covers the keys
         Column(Modifier.fillMaxSize().padding(top = if (roomy) 0.dp else with(density) { cardH.toDp() } + FireSpec.EDGE * 2)) {
             // the words being edited, where there is room for them (a short screen may have none between the card and the keys)
