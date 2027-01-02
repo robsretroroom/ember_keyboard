@@ -1704,7 +1704,8 @@ class EmberTouchTest {
             rule.waitForIdle()
             // the words on the keys, not those of the bar under them
             val last = words().filter { "ABC" in texts(it) }.minOf { it.boundsInRoot.top }
-            fun high(label: String): Int = words().filter { label in texts(it) && it.boundsInRoot.bottom <= last }.minByOrNull { it.boundsInRoot.left }!!.size.height
+            // the largest: "Select" is also the small badge over "ABC"
+            fun high(label: String): Int = words().filter { label in texts(it) && it.boundsInRoot.bottom <= last }.maxOf { it.size.height }
             assertTrue("$shape $scale $touch: Select ${high("Select")}, Copy ${high("Copy")}", high("Select") >= high("Copy") - 2)
         }
     }
