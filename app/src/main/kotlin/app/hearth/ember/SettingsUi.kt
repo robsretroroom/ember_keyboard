@@ -624,6 +624,8 @@ private fun SettingsHome(a: SettingsActivity, page: Int, width: Dp, backFocused:
         animate = LocalAnim.current, hints = hints,
         cardModifier = { i ->
             Modifier
+                // whole, and clear of the soft edge above the bar
+                .reveal()
                 .then(if (i == page) Modifier.focusRequester(first) else Modifier)
                 .onFocusChanged { if (it.isFocused) { focusedCard = i; lastCard = i } else if (focusedCard == i) focusedCard = -1 }
                 .onKeyEvent { e ->

@@ -2093,7 +2093,8 @@ class EmberTouchTest {
                 fun look() {
                     val n = rule.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().last()
                     val name = texts(n).firstOrNull().orEmpty(); seen += name
-                    if (!whole(n) || n.boundsInRoot.bottom > bottom) wrong += "$shape $scale: $name is not seen whole: ${n.boundsInRoot} of ${n.size}"
+                    // the lowest 12 above the bar fade out
+                    if (!whole(n) || n.boundsInRoot.bottom > bottom - 11.5f) wrong += "$shape $scale: $name is not seen whole: ${n.boundsInRoot} of ${n.size}"
                     fun each(x: androidx.compose.ui.semantics.SemanticsNode) { if (cutOrBroken(x)) wrong += "$shape $scale: cut: ${texts(x)}"; x.children.forEach { each(it) } }
                     each(n)
                 }
