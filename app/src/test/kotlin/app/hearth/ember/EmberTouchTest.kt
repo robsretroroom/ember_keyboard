@@ -40,6 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-port-mdpi")
 class EmberTouchTest {
     @get:org.junit.Rule(order = -1) val quick = QuickClock()
+    @get:org.junit.Rule(order = -2) val fresh = FreshFrames()
 
     @get:Rule(order = 0)
     val register = object : org.junit.rules.TestWatcher() {
@@ -372,12 +373,15 @@ class EmberTouchTest {
         Prefs(RuntimeEnvironment.getApplication()).also { it.setupDone = true; prefs(it) }
         val saved = Bundle().apply { putBoolean("settingsAnyway", true); putInt("step", -1); state() }
         val made = Robolectric.buildActivity(SettingsActivity::class.java).create(saved).start().postCreate(saved).resume().visible()
+        away = { made.pause(); settle(); made.resume(); settle() }
         close = { made.pause().stop().destroy(); isOpen = false; settle() }
         isOpen = true
         return made.get().also { settle() }
     }
     /** Takes the last [screen] away, so its texts and its focus are gone too. */
     private var close = { }
+    /** Ember goes to the back and comes to the front again. */
+    private var away = { }
     private var pause = 1000L
     /** Without any screen Compose's own wait would take two seconds each time. */
     private var isOpen = true
@@ -1982,5 +1986,123 @@ class EmberTouchTest {
             }
         } finally { RuntimeEnvironment.setFontScale(1f); Prefs(RuntimeEnvironment.getApplication()).themeIndex = 1 }
         assertTrue("side by side on the G2: $side", "w830dp-h467dp-land-mdpi 1.0" in side)
+    }
+
+    // ---- 0.3.0-rc32
+
+    /** A, B and Start act when they are let go: only when they went down in Ember too, and not when Android cancels the press. */
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun aPressCountsOnlyWhenItBeganHere() {
+        val start = android.view.KeyEvent.KEYCODE_BUTTON_START
+        fun setup(step: SetupStep, asked: Boolean = true): Bundle.() -> Unit = { putInt("step", step.ordinal); putIntArray("trail", intArrayOf(0)); putBoolean("confirmAsked", asked) }
+        val places = listOf<Pair<String, Bundle.() -> Unit>>(
+            "home" to { }, "a page" to page(0), "about" to { page(5)(this); putBoolean("about", true) }, "the licences" to { page(5)(this); putBoolean("licences", true) },
+            "the list" to { page(4)(this); putInt("controllerList", 0) }, "welcome" to { putInt("step", SetupStep.WELCOME.ordinal) },
+            "the question" to setup(SetupStep.CONFIRM, false), "your keys" to setup(SetupStep.LAYOUT), "look" to setup(SetupStep.LOOK), "the themes" to { setup(SetupStep.LOOK)(this); putInt("themeList", 0) },
+            "the tour" to setup(SetupStep.TOUR_TYPE),
+        )
+        for ((name, place) in places) for (code in listOf(confirm, back, start)) {
+            val a = screen(on, place)
+            fun send(action: Int, repeat: Int = 0, flags: Int = 0) { a.dispatchKeyEvent(android.view.KeyEvent(0L, 0L, action, code, repeat, 0, 1, 0, flags)); settle() }
+            fun now() = listOf(a.step, a.tab, a.detail, a.about, a.licences, a.controllerList, a.themeList, a.isFinishing, a.prefs.layout, a.prefs.themeIndex, a.prefs.confirmRight, focused())
+            val (d, u) = android.view.KeyEvent.ACTION_DOWN to android.view.KeyEvent.ACTION_UP
+            val before = now()
+            val what = "$name, ${android.view.KeyEvent.keyCodeToString(code)}"
+            send(u); assertEquals("$what: let go here", before, now())
+            send(d, 3); send(d, 4); send(u); assertEquals("$what: held since before, then let go here", before, now())
+            send(d); send(u, flags = android.view.KeyEvent.FLAG_CANCELED); assertEquals("$what: cancelled", before, now())
+            send(d); away(); send(u); assertEquals("$what: let go elsewhere, forgotten", before.dropLast(1), now().dropLast(1))
+            close()
+        }
+        // and a press that is whole does what it always did
+        screen(on, page(0)).also { a -> a.press(back); assertTrue(!a.detail); a.press(back); assertTrue("B closes the settings", a.isFinishing); close() }
+        screen(on, page(0)).also { a -> a.press(start); assertTrue("Start too", a.isFinishing); close() }
+        screen(on) { }.also { a -> a.press(confirm); assertTrue("A opens a card", a.detail); close() }
+    }
+
+    /** Behind a window with hints the dimmed layer covers the whole screen; in the bar only the window's own hints stand, and a finger beside them does nothing. */
+    @Test fun theBarBehindAWindow() {
+        try {
+            for (shape in shapes) for (scale in listOf(1f, 1.3f)) {
+                RuntimeEnvironment.setQualifiers(shape); RuntimeEnvironment.setFontScale(scale)
+                for ((place, want) in listOf<Pair<Bundle.() -> Unit, List<String>>>(
+                    { b: Bundle -> page(5)(b); b.putBoolean("about", true) } to listOf("Close"),
+                    { b: Bundle -> page(4)(b); b.putInt("controllerList", 0) } to listOf("Select", "Back"),
+                )) {
+                    val a = screen(on, place)
+                    val high = a.resources.displayMetrics.heightPixels
+                    assertEquals("$shape $scale", want, bar(high))
+                    for (w in listOf("Page", "Start")) assertTrue("$shape $scale: the page's hint $w is gone", words().none { w in texts(it) })
+                    a.tapAt(8f, high - 28f)
+                    assertTrue("$shape $scale: beside the hints nothing happens", a.about || a.controllerList >= 0)
+                    a.tapHint(want.last(), 28f, high)
+                    assertTrue("$shape $scale: the hint closes the window", !a.about && a.controllerList < 0 && a.detail)
+                    close()
+                }
+            }
+        } finally { RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    /** "Clipboard history" is on and nothing was copied: a quiet line beside the edit tools. No key moves, the focus goes as before, and a narrow screen has none. */
+    @Config(qualifiers = "w1280dp-h720dp-land-mdpi")
+    @Test fun theEmptyClipboardHistory() {
+        val kb = Kb().apply { layer = Layer.EDIT; row = 1; col = 1 }
+        val size = androidx.compose.runtime.mutableStateOf(830 to 1f)
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, size.value.second)) {
+                Box(Modifier.width(size.value.first.dp)) { KeyboardView(kb, onKey = { _, _ -> }, onHint = {}) }
+            }
+        }
+        fun line() = words().filter { CLIPS_EMPTY in texts(it) }
+        fun keysAt() = listOf("Select", "Paste", "Word \u203A", "Line start / end", "ABC").map { w -> words().filter { w in texts(it) }.map { it.boundsInRoot } }
+        for (width in listOf(640, 740, 830, 960, 1280)) for (scale in listOf(1f, 1.3f, 2f)) for (key in 0..2) {
+            size.value = width to scale; kb.keySize = key
+            val at = "$width $scale $key"
+            kb.narrow = false
+            kb.clips = listOf("x  \u00B7  now"); rule.waitForIdle()
+            val keys = keysAt(); assertTrue("$at: gone with the first entry", line().isEmpty())
+            kb.clips = emptyList(); rule.waitForIdle()
+            assertEquals("$at: no key moves", keys, keysAt())
+            val n = line().single(); val b = n.boundsInRoot
+            assertTrue("$at: whole", !cutOrBroken(n) && whole(n))
+            val right = words().filter { "Line start / end" in texts(it) || "Word \u203A" in texts(it) || "Paste" in texts(it) }.maxOf { it.boundsInRoot.right }
+            assertTrue("$at: clear of the keys: $b, $right", b.left > right && b.right <= width - 10f && b.top >= 8f)
+            assertTrue("$at: above the last row", b.bottom < words().first { "ABC" in texts(it) }.boundsInRoot.top)
+            assertEquals("$at: no touch", 0, rule.onAllNodes(androidx.compose.ui.test.hasText(CLIPS_EMPTY) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().size)
+            for (r in 0..3) for (c in kb.rows()[r].indices) if (kb.rows()[r][c].act != null) for ((dx, dy) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+                kb.row = r; kb.col = c; kb.move(dx, dy); assertTrue("$at: never the focus", kb.focused()?.act != null)
+            }
+            kb.row = 1; kb.col = 1
+            kb.clips = null; rule.waitForIdle(); assertTrue("$at: none with the history off", line().isEmpty())
+        }
+        size.value = 411 to 1f; kb.narrow = true; kb.clips = emptyList(); rule.waitForIdle()
+        assertTrue("narrow: none", line().isEmpty())
+    }
+
+    /** The first page of the settings with the largest letters: no name and no line is cut, and each card with the focus is seen whole. */
+    @Test fun theCardsWithTheLargestLetters() {
+        val wrong = mutableListOf<String>()
+        try {
+            for (shape in shapes + listOf("w480dp-h320dp-land-mdpi", "w360dp-h780dp-port-mdpi")) for (scale in listOf(1f, 1.3f, 2f)) {
+                RuntimeEnvironment.setQualifiers(shape); RuntimeEnvironment.setFontScale(scale)
+                val a = screen(on) { }
+                val wide = a.resources.configuration.screenWidthDp >= 800
+                val bottom = a.resources.displayMetrics.heightPixels - 56
+                val right = android.view.KeyEvent.KEYCODE_DPAD_RIGHT; val left = android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                val seen = mutableSetOf<String>()
+                fun look() {
+                    val n = rule.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().last()
+                    val name = texts(n).firstOrNull().orEmpty(); seen += name
+                    if (!whole(n) || n.boundsInRoot.bottom > bottom) wrong += "$shape $scale: $name is not seen whole: ${n.boundsInRoot} of ${n.size}"
+                    fun each(x: androidx.compose.ui.semantics.SemanticsNode) { if (cutOrBroken(x)) wrong += "$shape $scale: cut: ${texts(x)}"; x.children.forEach { each(it) } }
+                    each(n)
+                }
+                look()
+                for (k in if (wide) listOf(right, right, down, left, left) else listOf(right, down, left, down, right)) { a.press(k); look() }
+                if (seen != settingsCards.map { it.title }.toSet()) wrong += "$shape $scale: only $seen"
+                close()
+            }
+        } finally { RuntimeEnvironment.setFontScale(1f) }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 }

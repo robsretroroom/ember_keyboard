@@ -35,6 +35,7 @@ import app.hearth.ember.firelight.ember.*
 @Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
 class FirelightShotsTest {
     @get:org.junit.Rule(order = -1) val quick = QuickClock()
+    @get:org.junit.Rule(order = -2) val fresh = FreshFrames()
 
     @get:Rule(order = 0)
     val register =
@@ -1162,4 +1163,87 @@ class FirelightShotsTest {
     @Test fun rc31LookStepPhone360() = lookStep("rc31_look_step_phone360")
     @Config(qualifiers = "w320dp-h640dp-port-mdpi")
     @Test fun rc31LookStepPhone320() = lookStep("rc31_look_step_phone320")
+
+    // ---- 0.3.0-rc32: kit beta
+
+    /** Several screens on one sheet, [across] beside each other. */
+    private fun sheetOf(name: String, across: Int, draw: List<() -> android.graphics.Bitmap>) = try {
+        val all = draw.map { it() }
+        val (w, h) = all[0].width to all[0].height
+        val sheet = android.graphics.Bitmap.createBitmap((w + 8) * across - 8, (h + 8) * ((all.size + across - 1) / across) - 8, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(sheet).apply { drawColor(android.graphics.Color.GRAY); all.forEachIndexed { i, b -> drawBitmap(b, (i % across) * (w + 8f), (i / across) * (h + 8f), null) } }
+        sheet.captureRoboImage("build/screens/$name.png")
+    } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f); app.hearth.ember.Prefs(org.robolectric.RuntimeEnvironment.getApplication()).themeIndex = 1 }
+    private fun one(scale: Float, theme: app.hearth.ember.ThemeMode = app.hearth.ember.ThemeMode.DARK, setup: Boolean = false, press: List<android.view.KeyEvent> = emptyList(), state: android.os.Bundle.() -> Unit): () -> android.graphics.Bitmap = {
+        lateinit var b: android.graphics.Bitmap
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        realEmber("", prefs = { it.setupDone = !setup; it.themeIndex = app.hearth.ember.emberThemes.indexOfFirst { t -> t.name.equals(theme.name, ignoreCase = true) }; it.controllerMode = app.hearth.ember.firelight.FireControllerMode.On }, press = press, draw = { v ->
+            b = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) }
+        }, state = state)
+        b
+    }
+
+    // the dimmed layer covers the bar: both windows in the three themes, then with large letters
+    private val aboutOpen: android.os.Bundle.() -> Unit = { page(5)(this); putBoolean("about", true) }
+    private val listOpen: android.os.Bundle.() -> Unit = { page(4)(this); putInt("controllerList", 0) }
+    private fun windows(name: String) = sheetOf(name, 2, listOf(app.hearth.ember.ThemeMode.DARK, app.hearth.ember.ThemeMode.LIGHT, app.hearth.ember.ThemeMode.AMOLED).flatMap { t -> listOf(one(1f, t, state = aboutOpen), one(1f, t, state = listOpen)) } + listOf(one(1.3f, state = aboutOpen), one(1.3f, state = listOpen)))
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc32WindowsHandheld() = windows("rc32_windows_handheld")
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc32Windows43() = windows("rc32_windows_43")
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc32WindowsSquare() = windows("rc32_windows_square")
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc32WindowsSideways() = windows("rc32_windows_sideways")
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun rc32WindowsPhone() = windows("rc32_windows_phone")
+
+    // the settings' cards at 1.3 and with the largest letters: the first card with the focus, and the last one
+    private fun homes(name: String, wide: Boolean) {
+        val (r, d) = android.view.KeyEvent.KEYCODE_DPAD_RIGHT to android.view.KeyEvent.KEYCODE_DPAD_DOWN
+        val last = (if (wide) listOf(r, r, d) else listOf(r, d, d)).map { key(it) }
+        val home: android.os.Bundle.() -> Unit = { putBoolean("settingsAnyway", true) }
+        sheetOf(name, 2, listOf(1.3f, 2f).flatMap { s -> listOf(one(s, state = home), one(s, press = last, state = home)) })
+    }
+    @Config(qualifiers = "w830dp-h467dp-land-mdpi")
+    @Test fun rc32HomeHandheld() = homes("rc32_home_largest_handheld", true)
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc32Home43() = homes("rc32_home_largest_43", false)
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc32HomeSquare() = homes("rc32_home_largest_square", false)
+    @Config(qualifiers = "w830dp-h411dp-land-mdpi")
+    @Test fun rc32HomeSideways() = homes("rc32_home_largest_sideways", true)
+    @Config(qualifiers = "w411dp-h830dp-port-mdpi")
+    @Test fun rc32HomePhone() = homes("rc32_home_largest_phone", false)
+
+    // the first step of the setup, where the small logo gives way: the welcome and Hearth's question, in three sizes of letters
+    private fun first(name: String) = sheetOf(name, 2, listOf(1f, 1.3f, 2f).flatMap { s -> listOf(app.hearth.ember.SetupStep.WELCOME, app.hearth.ember.SetupStep.HEARTH).map { step -> one(s, setup = true) { putInt("step", step.ordinal) } } })
+    @Config(qualifiers = "w622dp-h467dp-land-mdpi")
+    @Test fun rc32First43() = first("rc32_first_step_43")
+    @Config(qualifiers = "w480dp-h480dp-land-mdpi")
+    @Test fun rc32FirstSquare() = first("rc32_first_step_square")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun rc32First960() = first("rc32_first_step_960")
+
+    // the edit tools with an empty clipboard history: normal, large letters, the key sizes "Small" and "Large", Light and AMOLED
+    private fun empty(name: String) {
+        fun kb(size: Int = 1, mode: app.hearth.ember.ThemeMode = app.hearth.ember.ThemeMode.DARK) = app.hearth.ember.Kb().apply {
+            editOn(); clips = emptyList(); keySize = size; enter = app.hearth.ember.EnterInfo("Search", app.hearth.ember.Ic.Search, null)
+            look = app.hearth.ember.Look(app.hearth.ember.palette(mode, 0), confirmRight = false, lettersSwapped = false)
+        }
+        val all = listOf(kb() to 1f, kb() to 1.3f, kb(0) to 1f, kb(0) to 1.3f, kb(2) to 1f, kb(mode = app.hearth.ember.ThemeMode.LIGHT) to 1f, kb(mode = app.hearth.ember.ThemeMode.AMOLED) to 1f)
+        rule.setContent {
+            Column(Modifier.testTag("sheet")) { all.forEach { (k, scale) ->
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, scale)) { app.hearth.ember.KeyboardView(k, onKey = { _, _ -> }, onHint = {}) }
+            } }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("sheet").captureRoboImage("build/screens/$name.png")
+    }
+    @Config(qualifiers = "w830dp-h2600dp-port-mdpi")
+    @Test fun rc32EmptyHandheld() = empty("rc32_empty_history_handheld")
+    @Config(qualifiers = "w960dp-h2600dp-port-mdpi")
+    @Test fun rc32Empty43() = empty("rc32_empty_history_43")
+    @Config(qualifiers = "w740dp-h2600dp-port-mdpi")
+    @Test fun rc32EmptySideways() = empty("rc32_empty_history_sideways")
 }

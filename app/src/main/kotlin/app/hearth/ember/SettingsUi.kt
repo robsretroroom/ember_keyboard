@@ -105,22 +105,27 @@ import app.hearth.ember.firelight.ember.*
 @Composable
 fun EmberApp(a: SettingsActivity) {
     val look = a.look
-    SideEffect { a.colorBars(look.pal) }
     // Firelight: the palette, the type and the warm room behind every screen (Ember has no artwork, and never uses glass's blur)
     ProvideFire(look.pal) {
         // tick: the setting "Controller" may have changed; a controller that is noticed or gone tells Compose itself
         val hints = a.tick.let { fireShowsHints(LocalConfiguration.current.screenWidthDp.dp, fireControllerInUse(a.prefs.controllerMode)) }
         CompositionLocalProvider(LocalTapSound provides a::tapSound, LocalBackButtons provides a.backButtons, LocalConfirmTap provides a.confirmTap, LocalOwnSound provides a.ownSound, LocalHintsShown provides hints, LocalFireBand provides false /* only the keyboard has the warm band */) {
-            FireBackdrop(LocalFire.current) {
-                Box(
-                    // clear of Android's bars, and on a phone held sideways of the camera (the kit's gap beside it)
-                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                        .windowInsetsPadding(WindowInsets.systemBars.exclude(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)).fireClearOfCamera(),
-                ) {
-                    val step = a.step
+            val step = a.step
+            val fp = LocalFire.current
+            // a window over the settings whose hints stand in the bar: its dimmed layer covers the whole screen, the bar and Android's own bars too
+            val dimmed = a.tick.let { hints && step == null && windowHints(a) != null }
+            SideEffect { a.colorBars(look.pal, if (dimmed) fp.scrim else null) }
+            // clear of Android's bars, and on a phone held sideways of the camera (the kit's gap beside it)
+            val clear = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+                .windowInsetsPadding(WindowInsets.systemBars.exclude(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)).fireClearOfCamera()
+            FireBackdrop(fp) {
+                Box(clear) {
                     // the licences are a page over the settings, which stay there unseen, so their focus and scrolling stay too
                     if (step != null) key(step) { SetupScreen(a, step) } else Box(if (a.licences) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier) { SettingsScreen(a) }
                     if (a.licences) LicencesScreen(a)
+                }
+                if (dimmed) FireScrim(fp, Modifier.pointerInput(Unit) { detectTapGestures { } })
+                Box(clear) {
                     if (a.about) AboutEmber(a)
                     a.tick.let { a.pick }?.let { ChoiceList(a, it) }
                     Messages(a, step)
@@ -537,7 +542,7 @@ internal fun inOrder(look: Look, hints: List<FireHint>): List<FireHint> = fireIn
     when (it.key) { look.letter(Pad.CONFIRM) -> "A"; look.letter(Pad.BACK) -> "B"; else -> it.key }
 }
 
-/** The hints of the window that is open over the settings; they stand in the bar in place of the page's. Null: no window is open. */
+/** The hints of the window that is open over the settings; they stand where the page's stood, see [WindowBar]. Null: no window is open. */
 private fun windowHints(a: SettingsActivity): List<FireHint>? {
     val ok = a.look.letter(Pad.CONFIRM)
     val list = a.pick
@@ -552,8 +557,17 @@ private fun windowHints(a: SettingsActivity): List<FireHint>? {
     }
 }
 
-/** The hints of the settings, with the controller's real letters; each also works as a tap. [confirm] null: A does nothing right now, so it has no hint. [pages] is what L1 (-1) and R1 (1) do; null: there are none to change. */
-private fun settingsHints(a: SettingsActivity, confirm: String?, pages: ((Int) -> Unit)?): List<FireHint> = inOrder(a.look, windowHints(a) ?: listOfNotNull(
+/** The hints of the window that is open, bright on the dimmed layer, where the page's bar is; the page shows none meanwhile ([settingsHints]). */
+@Composable
+internal fun BoxScope.WindowBar(a: SettingsActivity) {
+    if (!LocalHintsShown.current || a.step != null) return
+    BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        FireBottomBar(LocalFire.current, inOrder(a.look, windowHints(a).orEmpty()), side = if (maxWidth >= 600.dp) 28.dp else 16.dp, band = false)
+    }
+}
+
+/** The hints of the settings, with the controller's real letters; each also works as a tap. None while a window is open: its own stand there ([WindowBar]). [confirm] null: A does nothing right now, so it has no hint. [pages] is what L1 (-1) and R1 (1) do; null: there are none to change. */
+private fun settingsHints(a: SettingsActivity, confirm: String?, pages: ((Int) -> Unit)?): List<FireHint> = if (windowHints(a) != null) emptyList() else inOrder(a.look, listOfNotNull(
     pages?.let { FireHint("L1/R1", "Page", 4, onFirst = { a.tapSound(FireSound.Tab); it(-1) }) { a.tapSound(FireSound.Tab); it(1) } },
     confirm?.let { FireHint(a.look.letter(Pad.CONFIRM), it, 0) { a.confirmTap.tap() } },
     FireHint(a.look.letter(Pad.BACK), "Back", 3) { a.tapBack() },
@@ -1021,11 +1035,11 @@ private fun ChoiceList(a: SettingsActivity, list: SettingsActivity.Pick) {
         val by = fireAirScroll(list.at * row - scroll.value.toFloat(), row.toFloat(), scroll.viewportSize.toFloat(), air)
         if (anim) scroll.animateScrollBy(by) else scroll.scrollBy(by)
     }
-    // over the settings it ends above the bar, which holds the window's hints ([windowHints]); the setup has none, its buttons are dimmed too
+    // over the settings the window ends above its hints, and the dimmed layer behind them covers the whole screen (EmberApp); the setup has no hints, its buttons are dimmed too
     val bar = if (LocalHintsShown.current && a.step == null) FireSpec.BAR else 0.dp
     Box(Modifier.fillMaxSize()) {
         // the dimmed layer keeps touches away from what is behind it
-        FireScrim(fp, Modifier.padding(bottom = bar).pointerInput(Unit) { detectTapGestures { } })
+        if (bar == 0.dp) FireScrim(fp, Modifier.pointerInput(Unit) { detectTapGestures { } })
         FireDialogCard(
             list.title, fp, Modifier.align(Alignment.Center).padding(bottom = bar),
             content = {
@@ -1039,5 +1053,6 @@ private fun ChoiceList(a: SettingsActivity, list: SettingsActivity.Pick) {
         ) {
             FireButton("Cancel", fp, list.at == list.cancel, Modifier.semantics(mergeDescendants = true) { }, style = FireButtonStyle.Quiet, animate = anim, onTap = { a.tapSound(FireSound.Back); close(list.cancel) })
         }
+        WindowBar(a)
     }
 }
