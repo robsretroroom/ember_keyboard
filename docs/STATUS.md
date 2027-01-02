@@ -2,9 +2,7 @@
 
 Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc32**, version code 34, commit `9081872` on `release-0.3.0`, kit beta (`d27003c`, 45 in the code). Newest full release: 0.2.2.
-
-**The second build of 0.3.0-rc32** (version code 35, commit `b481ebd` on `release-0.3.0`, one push of the stick is one move) is to replace the first one (Paul, 2 January). It is built and tested, but not released: a chat may not delete a release. Paul deletes the release and the tag `v0.3.0-rc32` on GitHub, then the same build is run again and publishes it. Or it gets a new number, on his word.
+**Newest test version: 0.3.0-rc32**, second build, version code 35, commit `b481ebd` on `release-0.3.0`, kit beta (`d27003c`, 45 in the code). It replaced the first one (code 34, `9081872`) on Paul's word; he deleted that himself, because a chat may not delete a release. Newest full release: 0.2.2.
 
 ## List for the next version
 
@@ -16,7 +14,7 @@ Build only on Paul's "start". Nothing else is on it yet.
 
 Ember has never been tried on a phone, or on any device held upright or with a 4:3 screen. He hasn't reported on any of this yet:
 
-- **G2, new in rc32:** Select, then B: back to the letters, and the keyboard stays. B, A or Start held while Ember's settings come to the front do nothing there. "What you copy shows here" in the edit tools. Android's own bars are dimmed too behind "About Ember" and the "Controller" list: no picture shows them.
+- **G2, new in rc32:** the left stick, pushed quickly, diagonally and held, in "Try it" and in another app: one push, one key. Select, then B: back to the letters, and the keyboard stays. B, A or Start held while Ember's settings come to the front do nothing there. "What you copy shows here" in the edit tools. Android's own bars are dimmed too behind "About Ember" and the "Controller" list: no picture shows them.
 - **G2, new in rc31:** "Follow system": Android switches between light and dark while the keyboard is open over an app, and while it is closed; Android's start screen afterwards. The preview beside the theme rows. "Private by design" is whole, also with his letter size. On a row that Hearth sets a tap says so, and A does nothing. "Clear all" in the recent apps, also straight from Ember's settings: Ember stays the keyboard. The chime of a message ("Source code" without a browser).
 - **Phone or small screen, new in rc31:** the setup's row "Theme" and its list; card 3 of the tour: the buttons beside the words on the low keys.
 - **G2, new in rc24:** the left stick in "Try it" from the settings and in other apps, also pushed while the keyboard opens, and held diagonally: it stops when it is let go. The buttons on the keys at key size "Small".
